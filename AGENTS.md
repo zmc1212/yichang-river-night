@@ -1,0 +1,8 @@
+# 宜昌 · 长江夜航
+
+- 双击本目录的 `index.html` 即可打开。也可以从 Sites 工作区运行 `python -m http.server 8080 --bind 127.0.0.1`，再访问 `http://127.0.0.1:8080/yichang-river-night/index.html`。两种入口共用 `assets/night.js`，无需外部请求即可进入主场景。
+- 改动 JS 后运行 `npm ci`、`npm run check` 和 `npm run build`。主要入口是 `src/main.js`，路线上四个站点和成片机位在 `src/tour.js`。在网页中切镇江阁、滨江步道、长江夜航和夷陵长江大桥，再点「江边走」「船上看」「航拍」。拖动画面转头。在步行模式，按 W/S 或触屏方向键移动。
+- 从本站目录运行 `python scripts/verify.py`，使用 Chrome 和 Python Playwright 实测 `file://`、HTTP 和 390px 手机宽度。本开放场景使用 WebGL 2。加入 `--film` 可同时核验总览和本站的成片播放。
+- 运行 `python ../tools/render_ep78_yichang_night.py --preview` 抽取各镜的首、中、尾帧，去掉 `--preview` 重建 1080p、24 fps 成片。依赖 Chrome、Python 的 `playwright`、`edge-tts`、`numpy`、`scipy` 和 FFmpeg。全片由网页逐帧录制，配音用云希 `+10%`。验收时检查镇江阁四层檐口、船尾 V 形水纹随船移动、三塔同框以及桥下过渡。
+- 场景以镇江阁为坐标原点，沿江方向为 X，水位为 Y=0。`src/map.json` 保留岸线和楼体轮廓，来源见 [场景资料](README.md)；`scripts/bake-map.py` 可从相邻宜昌词云站的数据重新生成。
+- 更新本集时按[系列创作规则](../video-series/AGENTS.md)维护总览卡片和[成片索引](../video-series/manifest.md)。

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111a26">
+  <meta name="description" content="从镇江阁走到夷陵长江大桥，搭一班可以自己选机位的宜昌长江夜游。">
+  <title>宜昌 · 长江夜航</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="assets/night.js" onerror="document.getElementById('loadStatus').textContent='入口文件加载失败。请保留 assets 目录，或运行 npm run build。'"></script>
+</head>
+<body>
+  <main id="stage" aria-label="宜昌长江夜游三维场景">
+    <canvas id="view" aria-label="可拖动转向的三维视野"></canvas>
+    <div class="veil" aria-hidden="true"></div>
+
+    <header class="top">
+      <a class="identity" href="../index.html"><span class="route-icon" aria-hidden="true"><i></i></span><span>沿江档案 <small>YICHANG RIVERFRONT</small></span></a>
+      <div class="utilities">
+        <button type="button" id="lights" aria-pressed="false" title="切换黄昏和夜景">夜景</button>
+        <button type="button" id="sound" aria-pressed="false" title="打开江风和船声">声音 关</button>
+        <button type="button" id="photo" title="保存当前场景照片" aria-label="拍照">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <aside class="intro">
+      <div class="overline">湖北 · 宜昌<span></span>长江北岸</div>
+      <h1>长江夜航</h1>
+      <p>从镇江阁到夷陵大桥，沿着江灯走一程。</p>
+      <div class="intro-links">
+        <button id="watch" type="button" data-local-film>▶ 看这一集</button>
+        <button id="sources" type="button">场景资料</button>
+      </div>
+    </aside>
+
+    <div class="location" aria-live="polite">
+      <span class="location-dot" aria-hidden="true"></span>
+      <div><strong id="place">镇江阁</strong><p id="place-note">从江面看四层飞檐和沿江灯火。</p></div>
+    </div>
+
+    <section class="dock" aria-label="夜游路线与视角">
+      <div class="route">
+        <div class="route-head">
+          <span class="route-title">沿江路线</span>
+          <span class="route-hint" id="hint">拖动画面转头 · 方向键切换机位</span>
+          <span id="travel-text" class="km">镇江阁 → 夷陵大桥</span>
+        </div>
+        <label class="visually-hidden" for="progress">夜游路线进度</label>
+        <input type="range" id="progress" min="0" max="1000" value="0" step="1">
+        <nav class="stops" aria-label="路线站点">
+          <button type="button" data-stop="0" aria-current="location">镇江阁</button>
+          <button type="button" data-stop="1">滨江步道</button>
+          <button type="button" data-stop="2">长江夜航</button>
+          <button type="button" data-stop="3">夷陵大桥</button>
+        </nav>
+      </div>
+      <div class="actions">
+        <button class="play" id="play" type="button" aria-pressed="false"><span aria-hidden="true">▷</span> 自动夜游</button>
+        <div class="modes" aria-label="自由视角">
+          <button type="button" data-mode="walk" aria-pressed="false">江边走</button>
+          <button type="button" data-mode="boat" aria-pressed="false">船上看</button>
+          <button type="button" data-mode="aerial" aria-pressed="false">航拍</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="movement" id="movement" hidden aria-label="步道移动">
+      <button type="button" id="back" aria-label="沿江后退">‹</button>
+      <button type="button" id="forward" aria-label="沿江前进">›</button>
+    </div>
+    <a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
+    <p id="toast" class="toast" role="status" hidden></p>
+  </main>
+
+  <div id="loading" class="loading"><div class="load-line" aria-hidden="true"></div><span id="loadStatus" role="status">正在载入江岸与灯光…</span></div>
+  <noscript><p class="loading">请启用 JavaScript，再打开夜游场景。</p></noscript>
+
+  <dialog id="source-dialog" class="modal">
+    <form method="dialog"><button class="close" aria-label="关闭">×</button></form>
+    <h2>场景资料</h2>
+    <p>夜游取景自宜昌滨江公园、镇江阁和夷陵长江大桥。岸线与部分建筑轮廓采用 OpenStreetMap 数据。背景楼层、灯光、船型与机位经过取景调整，六十余秒导览压缩了实际航程。</p>
+    <ul>
+      <li>江岸与建筑轮廓 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a></li>
+      <li>镇江阁形制 <a href="https://ylj.yichang.gov.cn/content-43970-961458-1.html" target="_blank" rel="noopener">宜昌市城市园林绿化建设管护中心</a></li>
+      <li>夷陵长江大桥结构 <a href="https://www.hbbidcloud.cn/shengbenji/jyxx/004001/004001003/20240716/19fe53bc-3d2a-4920-8662-e325de050014.html" target="_blank" rel="noopener">湖北省公共资源交易中心</a></li>
+      <li>夜景与游船 <a href="https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm" target="_blank" rel="noopener">中国新闻网《长江星河》</a></li>
+    </ul>
+  </dialog>
+  <dialog id="film-dialog" class="modal film" data-local-film>
+    <form method="dialog"><button class="close" aria-label="关闭">×</button></form>
+    <h2>宜昌 · 长江夜航</h2>
+    <video id="film-player" controls playsinline preload="metadata"></video>
+    <p id="film-status" role="status" hidden>无法读取成片。请确认工作区的 video-series 目录中有本集 MP4。</p>
+  </dialog>
+</body>
+</html>

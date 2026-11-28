@@ -1,0 +1,16 @@
+{
+  "name": "yichang-river-night",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=assets/night.js",
+    "check": "node --check src/main.js && node --check src/world.js && node --check src/river.js && node --check src/tour.js"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

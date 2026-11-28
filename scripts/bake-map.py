@@ -1,0 +1,115 @@
+"""Project the nearby OSM shore and building outlines to the scene's metre grid."""
+
+import json
+import math
+import random
+import re
+import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "yichang-word-city-3d/data/raw"
+
+
+def read(name):
+    return json.loads((SOURCE / f"{name}.json").read_text(encoding="utf-8"))["elements"]
+
+
+def project(point):
+    east = (point["lon"] - 111.27095) * 95680
+    north = (point["lat"] - 30.70334) * 110860
+    return round(.66 * east - .7513 * north, 1), round(-.7513 * east - .66 * north, 1)
+
+
+def slice_at(x, line):
+    values = []
+    for (a, z), (b, w) in zip(line, line[1:]):
+        if min(a, b) <= x < max(a, b):
+            values.append(z + (w - z) * (x - a) / (b - a))
+    return values
+
+
+def interpolate(x, line):
+    if x <= line[0][0]:
+        return line[0][1]
+    if x >= line[-1][0]:
+        return line[-1][1]
+    return slice_at(x, line)[0]
+
+
+relation = next(el for el in read("water") if str(el["id"]) == "3151691")
+outlines = [list(map(project, member["geometry"])) for member in relation["members"]
+            if member["role"] == "outer" and len(member.get("geometry", [])) > 100]
+north_guide = [(-1550, -3500), (-1000, -1950), (-620, -980), (-340, -430),
+               (0, 23), (450, 174), (950, 176), (1500, 99), (2750, -340), (4700, -822)]
+south_guide = [(-1550, -1140), (-1000, -180), (-600, 510), (-300, 743),
+               (0, 840), (660, 1010), (1050, 1015), (2000, 688), (2750, 430), (4700, 340)]
+
+
+def shoreline(guide):
+    points = []
+    for x in range(-1580, 4981, 20):
+        target = interpolate(x, guide)
+        options = [z for line in outlines for z in slice_at(x, line)]
+        value = min(options, key=lambda z: abs(z - target), default=target)
+        points.append((x, round(value if abs(value - target) < 330 else target, 2)))
+    return points
+
+
+north = shoreline(north_guide)
+south = shoreline(south_guide)
+
+
+def number(value):
+    match = re.match(r"\d+(?:\.\d+)?", str(value))
+    return float(match.group()) if match else 0
+
+
+def polygon_area(pts):
+    return abs(sum(x * b - a * z for (x, z), (a, b) in zip(pts, pts[1:] + pts[:1]))) / 2
+
+
+buildings = []
+for element in read("buildings"):
+    geometry = element.get("geometry", [])
+    tags = element.get("tags", {})
+    if len(geometry) < 4 or tags.get("name") == "镇江阁":
+        continue
+    points = list(map(project, geometry[:-1] if geometry[0] == geometry[-1] else geometry))
+    x = sum(p[0] for p in points) / len(points)
+    z = sum(p[1] for p in points) / len(points)
+    inland = interpolate(x, north) - z
+    area = polygon_area(points)
+    if not (-1250 < x < 4550 and 54 < inland < 1750 and area > 95):
+        continue
+    if max(p[1] - interpolate(p[0], north) for p in points) > -13:
+        continue
+    rng = random.Random(int(element["id"]))
+    height = number(tags.get("height"))
+    floors = number(tags.get("building:levels"))
+    if not height:
+        if floors:
+            height = 3.25 * floors
+        else:
+            height = 3.15 * (2 + rng.choices([1, 3, 5, 9, 15, 23, 30], [2, 6, 7, 4, 1.9, 1.1, .4])[0])
+            if area < 240 or inland < 80:
+                height = min(height, 19)
+    if tags.get("name") == "均瑶广场":
+        height = 103
+    importance = (area ** .3 * height ** .45) / (1 + inland / 620)
+    buildings.append((importance, [points, round(height, 1), rng.randrange(7)]))
+
+bridge = next(el for el in read("roads") if str(el["id"]) == "118117484")
+ends = [project(bridge["geometry"][i]) for i in (0, -1)]
+mid = [round((a + b) / 2, 1) for a, b in zip(*ends)]
+angle = math.atan2(ends[0][1] - ends[1][1], ends[1][0] - ends[0][0])
+data = {
+    "north": north,
+    "south": south,
+    "bridge": [mid, round(angle, 5)],
+    "buildings": [row for _, row in sorted(buildings, key=lambda item: -item[0])[:690]],
+}
+destination = ROOT / "src/map.json"
+destination.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+print(f"{destination.name}: {len(data['buildings'])} footprints, bridge {data['bridge']}")

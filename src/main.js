@@ -1,0 +1,355 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { addRiver, addSky } from './river.js';
+import { makeWorld } from './world.js';
+import { aerialView, bankView, boatView, filmShots, filmView, navigate, routeState, station, stops, tourView } from './tour.js';
+
+const $=id=>document.getElementById(id);
+const canvas=$('view'), stage=$('stage');
+const recording=new URLSearchParams(location.search).has('film');
+const routeButtons=[...document.querySelectorAll('[data-stop]')];
+const modeButtons=[...document.querySelectorAll('[data-mode]')];
+const clamp=THREE.MathUtils.clamp;
+const state={
+  progress:0, mode:'route', playing:false, time:0, dusk:0,
+  yaw:0, pitch:0, walkX:-47, boatX:11,
+};
+
+function setup() {
+  const scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2('#3b4b64',.00036);
+  const camera=new THREE.PerspectiveCamera(45,1,.18,12000);
+  const renderer=new THREE.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false});
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.19;
+  const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:true});
+  target.samples=4;
+  const composer=new EffectComposer(renderer,target);
+  const beauty=new RenderPass(scene,camera);
+  const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.48,.51,.71);
+  composer.addPass(beauty);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+  const sky=addSky(scene);
+  const river=addRiver(scene,renderer);
+  const world=makeWorld(scene);
+  const direction=new THREE.Vector3(), forward=new THREE.Vector3(), euler=new THREE.Euler(0,0,0,'YXZ');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const touch=matchMedia('(pointer:coarse)');
+  const held=new Set();
+  let currentView, ready=false, previous=performance.now(), pointer=null, toastTimer;
+
+  function resize() {
+    const width=stage.clientWidth, height=stage.clientHeight;
+    const renderScale=recording?1:Math.min(1.45,window.devicePixelRatio||1,1800/width,1300/height);
+    renderer.setPixelRatio(renderScale);
+    renderer.setSize(width,height,false);
+    composer.setPixelRatio(renderScale);
+    composer.setSize(width,height);
+    river.resize(width*renderScale,height*renderScale,touch.matches?.52:.66);
+    camera.aspect=width/height;
+    camera.updateProjectionMatrix();
+  }
+
+  function draw(view, {yaw=0,pitch=0,distortion=1,wake=1}={}) {
+    currentView=view;
+    camera.position.set(...view.eye);
+    if (camera.aspect<.84) camera.position.z+=1.1;
+    direction.set(...view.target).sub(camera.position).normalize();
+    euler.set(clamp(Math.asin(direction.y)+pitch,-1.32,1.32),Math.atan2(-direction.x,-direction.z)+yaw,0,'YXZ');
+    camera.rotation.copy(euler);
+    camera.fov=view.fov+(camera.aspect<.84?8:0);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const dusk=view.dusk??state.dusk;
+    scene.fog.color.set('#34435d').lerp(new THREE.Color('#62657c'),dusk);
+    sky.value=dusk;
+    river.driver.clock.value=view.time;
+    river.driver.dusk.value=dusk;
+    river.driver.distortion.value=distortion;
+    river.driver.wake.value=wake;
+    world.update({...view,dusk},river);
+    river.reflect(camera);
+    composer.render();
+  }
+
+  function getView() {
+    const route=routeState(state.progress,state.time);
+    if(state.mode==='walk') return {...route,...bankView(state.walkX)};
+    if(state.mode==='aerial') return {...route,...aerialView(state.progress)};
+    if(state.mode==='boat') return {...route,...boatView(state.boatX,state.time,route.channel),boatX:state.boatX};
+    return {...route,...tourView(state.progress)};
+  }
+
+  function refresh() {
+    const i=station(state.progress);
+    const stop=stops[i];
+    $('place').textContent=stop.title;
+    $('place-note').textContent=stop.sub;
+    $('hint').textContent=state.mode==='walk'?'W / S 移动 · 拖动转头':state.mode==='boat'?'随船前进 · 拖动看两岸':'拖动画面转头 · 方向键切换机位';
+    $('progress').value=Math.round(state.progress*1000);
+    $('progress').setAttribute('aria-valuetext',stop.title);
+    $('play').setAttribute('aria-pressed',String(state.playing));
+    $('play').innerHTML=state.playing?'<span aria-hidden="true">Ⅱ</span> 暂停夜游':'<span aria-hidden="true">▷</span> 自动夜游';
+    stage.dataset.mode=state.mode;
+    $('movement').hidden=state.mode!=='walk';
+    routeButtons.forEach((button,j)=>{
+      if(i===j)button.setAttribute('aria-current','location');
+      else button.removeAttribute('aria-current');
+    });
+    modeButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode)));
+    document.body.classList.toggle('film-hide-title',state.mode!=='route'||state.progress>.15);
+  }
+
+  function setStop(index) {
+    state.progress=stops[index].mark;
+    state.mode='route';
+    state.playing=false;
+    state.yaw=state.pitch=0;
+    refresh();
+  }
+
+  function setMode(mode) {
+    if (state.mode===mode) {
+      state.mode='route';
+    } else {
+      const i=station(state.progress);
+      state.mode=mode;
+      if(mode==='walk') {
+        state.walkX=[41,34,1501,2548][i];
+        state.yaw=i===0||i===1?Math.PI+.26:i===3?-.81:0;
+      }
+      if(mode==='boat') state.boatX=routeState(state.progress,state.time).boatX;
+    }
+    state.playing=false;
+    state.pitch=0;
+    if(mode!=='walk'||state.mode==='route') state.yaw=0;
+    refresh();
+  }
+
+  function animate(now) {
+    const dt=Math.min(.050,(now-previous)/1000);
+    previous=now;
+    if(!document.hidden&&!document.querySelector('dialog[open]')) {
+      state.time+=dt;
+      if(state.playing) {
+        const was=station(state.progress);
+        state.progress=Math.min(1,state.progress+dt/64);
+        if(state.progress===1) {
+          state.playing=false;
+          refresh();
+        } else if(was!==station(state.progress)) {
+          state.yaw=state.pitch=0;
+          refresh();
+        } else {
+          $('progress').value=Math.round(state.progress*1000);
+        }
+      }
+      if(state.mode==='boat') {
+        const next=state.boatX+6.1*dt;
+        if(next>4210) state.boatX=stops[station(state.progress)].boatX;
+        else state.boatX=next;
+      }
+      if(state.mode==='walk') {
+        const move=Number(held.has('forward'))-Number(held.has('back'));
+        state.walkX=navigate(state.walkX,move*dt*4.6);
+      }
+      const turn=Number(held.has('right'))-Number(held.has('left'));
+      state.yaw-=turn*dt*1.24;
+      draw(getView(),state);
+    }
+    requestAnimationFrame(animate);
+  }
+
+  function togglePlay() {
+    if(state.progress>=1) state.progress=0;
+    state.mode='route';
+    state.playing=!state.playing;
+    state.yaw=state.pitch=0;
+    refresh();
+  }
+
+  function toast(message) {
+    clearTimeout(toastTimer);
+    $('toast').textContent=message;
+    $('toast').hidden=false;
+    toastTimer=setTimeout(()=>$('toast').hidden=true,2100);
+  }
+
+  async function audioToggle() {
+    const pressed=$('sound').getAttribute('aria-pressed')==='true';
+    try{
+      if(!ambientAudio) ambientAudio=createAudio();
+      if(pressed) await ambientAudio.suspend();
+      else await ambientAudio.resume();
+      $('sound').setAttribute('aria-pressed',String(!pressed));
+      $('sound').textContent=pressed?'声音 关':'声音 开';
+    }catch{
+      toast('当前浏览器无法播放环境声');
+    }
+  }
+
+  function takePhoto() {
+    try{
+      draw(recording?currentView:getView(),state);
+      const link=document.createElement('a');
+      link.download=`宜昌夜航-${stops[station(state.progress)].title}.png`;
+      link.href=canvas.toDataURL('image/png');
+      link.click();
+      toast('已保存当前机位');
+    }catch{
+      toast('当前浏览器无法保存画面');
+    }
+  }
+
+  $('play').addEventListener('click',togglePlay);
+  $('progress').addEventListener('input',event=>{
+    state.progress=Number(event.target.value)/1000;
+    state.mode='route';
+    state.playing=false;
+    state.yaw=state.pitch=0;
+    refresh();
+  });
+  routeButtons.forEach(button=>button.addEventListener('click',()=>setStop(Number(button.dataset.stop))));
+  modeButtons.forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.mode)));
+  $('lights').addEventListener('click',()=>{
+    state.dusk=state.dusk?0:1;
+    $('lights').textContent=state.dusk?'黄昏':'夜景';
+    $('lights').setAttribute('aria-pressed',String(Boolean(state.dusk)));
+  });
+  let ambientAudio;
+  $('sound').addEventListener('click',audioToggle);
+  $('photo').addEventListener('click',takePhoto);
+  $('sources').addEventListener('click',()=>$('source-dialog').showModal());
+
+  const player=$('film-player'), dialog=$('film-dialog');
+  $('watch')?.addEventListener('click',()=>{
+    if(!player.getAttribute('src'))player.src='../video-series/ep78-yichang-river-night.mp4';
+    dialog.showModal();
+    player.play().catch(()=>{});
+  });
+  player?.addEventListener('error',()=>$('film-status').hidden=false);
+  dialog?.addEventListener('close',()=>player.pause());
+
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0||pointer) return;
+    pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+    canvas.setPointerCapture(pointer.id);
+  });
+  canvas.addEventListener('pointermove',event=>{
+    if(!pointer||pointer.id!==event.pointerId)return;
+    state.yaw+=(event.clientX-pointer.x)*.0044;
+    state.pitch=clamp(state.pitch+(event.clientY-pointer.y)*.0037,-1.14,1.14);
+    pointer.x=event.clientX;
+    pointer.y=event.clientY;
+  });
+  canvas.addEventListener('lostpointercapture',()=>pointer=null);
+  for(const [id,direction] of [['back','back'],['forward','forward']]){
+    const button=$(id);
+    button.addEventListener('pointerdown',event=>{button.setPointerCapture(event.pointerId);held.add(direction);});
+    button.addEventListener('lostpointercapture',()=>held.delete(direction));
+    button.addEventListener('click',event=>{
+      if(event.detail===0)state.walkX=navigate(state.walkX,direction==='forward'?2.5:-2.5);
+    });
+  }
+  const keys={w:'forward',s:'back',a:'left',d:'right'};
+  addEventListener('keydown',event=>{
+    const active=document.activeElement.tagName;
+    if(document.querySelector('dialog[open]')||event.altKey||event.ctrlKey||event.metaKey||
+        active==='INPUT')return;
+    if(event.code==='Space'){
+      if(active==='BUTTON'||active==='A')return;
+      event.preventDefault();
+      if(!event.repeat)togglePlay();
+    }else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+      if(event.repeat)return;
+      event.preventDefault();
+      const step=event.key==='ArrowLeft'?-1:1;
+      setStop((station(state.progress)+step+stops.length)%stops.length);
+    }else if(keys[event.key.toLowerCase()]){
+      held.add(keys[event.key.toLowerCase()]);
+    }else if(/^[1-4]$/.test(event.key)){
+      setStop(Number(event.key)-1);
+    }
+  });
+  addEventListener('keyup',event=>held.delete(keys[event.key.toLowerCase()]));
+  addEventListener('blur',()=>held.clear());
+  addEventListener('resize',()=>{
+    resize();
+    if(recording&&ready)draw(currentView);
+  });
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    $('loadStatus').textContent='三维渲染已暂停。可刷新页面恢复场景。';
+    $('loading').hidden=false;
+  });
+  canvas.addEventListener('webglcontextrestored',()=>{
+    resize();
+    draw(currentView);
+    $('loading').hidden=true;
+  });
+
+  resize();
+  const opening=getView();
+  draw(opening);
+  refresh();
+  ready=true;
+  $('loading').hidden=true;
+  document.body.dataset.ready='true';
+
+  if(!recording) requestAnimationFrame(animate);
+  window.riverNight={
+    film(shot,fraction=0,elapsed=0,{hud=false,dusk=0,distortion=1,wake=1,walk=false}={}){
+      const view=filmView(filmShots[shot],clamp(fraction,0,1),elapsed);
+      state.progress=view.progress;
+      state.mode=walk?'walk':'route';
+      if(!hud||shot!=='opening')state.playing=false;
+      document.body.classList.toggle('film-clean',!hud);
+      refresh();
+      draw({...view,dusk},{distortion,wake});
+    },
+    frame(){
+      return {
+        ready, progress:state.progress, mode:state.mode, camera:camera.position.toArray(),
+        direction:camera.getWorldDirection(forward).toArray(), boat:world.boat.position.toArray(),
+        size:[canvas.width,canvas.height], bridge:{towers:world.info.towerLocations,span:world.info.mainSpan}, reduced,
+      };
+    },
+  };
+}
+
+function createAudio() {
+  const audio=new AudioContext();
+  const seconds=6, length=audio.sampleRate*seconds;
+  const buffer=audio.createBuffer(2,length,audio.sampleRate);
+  for(let k=0;k<2;k++){
+    const data=buffer.getChannelData(k);
+    let slow=0, state=31+k*431;
+    for(let i=0;i<length;i++){
+      state=(Math.imul(1664525,state)+1013904223)>>>0;
+      slow=.96*slow+.04*(state/2147483648-1);
+      const t=i/audio.sampleRate;
+      data[i]=(.44+.18*Math.sin(t*Math.PI)+.17*Math.cos(t*4*Math.PI/3+k))*slow;
+    }
+  }
+  const noise=audio.createBufferSource(), filter=audio.createBiquadFilter(), volume=audio.createGain();
+  noise.buffer=buffer;
+  noise.loop=true;
+  filter.type='lowpass';
+  filter.frequency.value=610;
+  volume.gain.value=.38;
+  noise.connect(filter).connect(volume).connect(audio.destination);
+  noise.start();
+  return audio;
+}
+
+requestAnimationFrame(()=>{
+  try{setup();}
+  catch(error){
+    console.error(error);
+    $('loadStatus').textContent='无法启动三维场景。请用支持 WebGL 2 的浏览器打开，并检查硬件加速。';
+  }
+});
