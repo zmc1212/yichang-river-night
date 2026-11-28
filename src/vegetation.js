@@ -1,0 +1,149 @@
+import * as THREE from 'three';
+import { group, instances, randomFrom, texture } from './geometry.js';
+
+const UP=new THREE.Vector3(0,1,0);
+const TURN=Math.PI*(3-Math.sqrt(5));
+
+function branches(start,end,radius) {
+  const a=new THREE.Vector3(...start), b=new THREE.Vector3(...end);
+  const direction=b.clone().sub(a);
+  return {
+    pos:a.lerp(b,.5).toArray(),scale:[radius,direction.length(),radius],
+    quaternion:new THREE.Quaternion().setFromUnitVectors(UP,direction.normalize()),
+  };
+}
+
+export function buildVegetation(parent, mat, maps, land) {
+  const {left,max,south,hill,park,road,pathY,bankHeight}=land;
+  const parkway=group(parent,'滨江林带与细枝叶冠');
+  const random=randomFrom(78192);
+  const bark=mat('滨江乔木树皮','#6c5e4f',{surface:'wood',normalMap:maps.barkNormal,
+    normalScale:new THREE.Vector2(.65,.65),roughness:.98});
+  const leaves=new THREE.MeshStandardMaterial({
+    name:'香樟、栾树与乌桕的扫描叶簇',
+    map:maps.sprig,color:'#ffffff',side:THREE.DoubleSide,alphaTest:.42,
+    roughness:.87,emissive:'#25342a',emissiveIntensity:.28,
+  });
+  const clock={value:0};
+  leaves.onBeforeCompile=shader=>{
+    shader.uniforms.leafClock=clock;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float leafClock;')
+      .replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec2 rootXZ=instanceMatrix[3].xz;
+          float phase=dot(rootXZ,vec2(.13,.37));
+          float gust=sin(leafClock*.98+phase)+.38*sin(leafClock*2.8+phase*1.73);
+          transformed.x+=gust*.037*(position.y+.48);
+          transformed.z+=gust*.062*(position.y+.52);
+        #endif
+      `);
+  };
+  const stems=[], limbs=[], cards=[], shadows=[];
+  const tints=['#d2d5a8','#bdc79b','#c8caa5','#a9bd94','#b7c6a1','#d6bd8f'];
+
+  function tuft(center,width,height,depth,count,tint) {
+    for(let i=0;i<count;i++) {
+      const angle=i*TURN+random()*.79, level=random()*2-1;
+      const reach=Math.sqrt(1-level*level)*Math.cbrt(random());
+      const scale=width*(.64+random()*.64);
+      const hue=tint.clone().multiplyScalar(.70+random()*.52);
+      cards.push({
+        pos:[center[0]+Math.cos(angle)*width*reach,center[1]+level*height,center[2]+Math.sin(angle)*depth*reach],
+        scale:[scale,Math.min(scale*1.28,height*1.73),1],
+        rotation:[(random()-.5)*2.23,random()*Math.PI*2,(random()-.5)*1.78],
+        color:hue,
+      });
+    }
+  }
+
+  function tree(x,z,y,height,near,index) {
+    const kind=index%7;
+    const lean=(random()-.5)*height*.11;
+    const windward=(random()-.5)*height*.09;
+    const crownWidth=height*(kind===0?.32:kind===3?.48:.39);
+    const tint=new THREE.Color(tints[kind%tints.length]);
+    const pathSide=park(x)-z;
+    if(pathSide>0&&pathSide<11) tint.lerp(new THREE.Color('#f2d49c'),.22);
+    const root=[x,y-.078,z];
+    const fork=[x+lean*.48,y+height*.49,z+windward*.32];
+    const top=[x+lean,y+height*.79,z+windward];
+    const strength=height*(kind===5?.033:.026);
+    stems.push(branches(root,fork,strength));
+    limbs.push(branches(fork,top,strength*.56));
+    for(let branch=0;branch<(near?15:9);branch++) {
+      const a=branch*TURN+random()*.73;
+      const level=branch/(near?14:8);
+      const section=Math.pow(Math.sin((.14+level*.85)*Math.PI),.65);
+      const step=crownWidth*section*(.56+random()*.43);
+      const shoulder=[x+lean*level,y+height*(.29+level*.40),z+windward*level];
+      const end=[shoulder[0]+Math.cos(a)*step,y+height*(.47+.47*level)+(random()-.5)*height*.09,
+        shoulder[2]+Math.sin(a)*step];
+      const width=crownWidth*(.25+random()*.19)*(.64+.36*section);
+      if(near || branch<4) {
+        const elbow=[(shoulder[0]+end[0])*.50,shoulder[1]+(end[1]-shoulder[1])*.41,(shoulder[2]+end[2])*.50];
+        limbs.push(branches(shoulder,elbow,strength*(.46-level*.24)));
+        limbs.push(branches(elbow,end,strength*(.24-level*.13)));
+      }
+      tuft(end,width,width*(.75+.34*random()),width*(.83+.30*random()),near?22:12,tint);
+    }
+    if(near&&pathSide>1&&pathSide<37) shadows.push({
+      pos:[x+.40,y+.019,z+.30],scale:[height*.97,height*.81,1],rotation:[-Math.PI/2,0,0],
+    });
+  }
+
+  let index=0;
+  for(let x=left+24;x<max-27;x+=5+random()*8){
+    const close=(x>-310&&x<515)||(x>2290&&x<2940);
+    const upper=park(x)-12-random()*10;
+    const behind=road(x)-15-random()*17;
+    if(x<-30||x>29) tree(x,upper,pathY-.15,(close?5.2:4.3)+random()*5.7,close,index++);
+    if((x<-34||x>41)&&random()>.11) tree(x+3.3,behind,pathY-.14,6.2+random()*6.5,close,index++);
+    if(random()>.39) {
+      const z=park(x)+9+random()*8;
+      const y=bankHeight(x,z);
+      if(close) tuft([x,y+.58,z],1.49,.72,1.14,22,new THREE.Color('#acbc91'));
+      else tuft([x,y+.59,z],1.67,.89,1.40,10,new THREE.Color('#a6b98a'));
+    }
+  }
+  // The lower bank uses smaller shrubs. Tree trunks start at the actual revetment or terrace height.
+  for(let i=0;i<110;i++){
+    const x=-225+random()*590;
+    const z=park(x)-6.8-random()*14;
+    if(Math.abs(x)<22&&z>2)continue;
+    tuft([x,bankHeight(x,z)+.49,z],.72+random()*1.05,.46+random()*.24,.80,16,new THREE.Color(tints[i%3]));
+  }
+  for(let x=-197;x<275;x+=1.94+random()*1.14){
+    if(Math.abs(x)<39||Math.abs(x+132)<7||Math.abs(x-68)<8||Math.sin(x*.061)>.64)continue;
+    const z=park(x)+11.7+random()*3.1;
+    const r=.74+random()*.88;
+    tuft([x,bankHeight(x,z)+.31+r*.19,z],r,.65+r*.23,r*.83,19,new THREE.Color(tints[index++%4]));
+  }
+  for(let i=0;i<2520;i++){
+    const x=-1370+random()*6240;
+    const z=south(x)+18+random()*1120;
+    if(Math.sin(x*.071+z*.023)*Math.cos(z*.088)<-.52)continue;
+    const height=hill(x,z)-.14;
+    const width=2.4+random()*3.2;
+    tuft([x,height+width*.42,z],width,width*.77,width*.91,7,
+      new THREE.Color(tints[i%4]).multiplyScalar(.66+random()*.46));
+  }
+
+  const stemGeo=new THREE.CylinderGeometry(.48,1,1,9,1);
+  const limbGeo=new THREE.CylinderGeometry(.44,1,1,6,1);
+  instances(parkway,stemGeo,bark,stems);
+  instances(parkway,limbGeo,bark,limbs);
+  instances(parkway,new THREE.PlaneGeometry(1,1),leaves,cards);
+
+  const ao=texture(96,96,(ctx,w,h)=>{
+    const dark=ctx.createRadialGradient(w*.5,h*.5,0,w*.5,h*.5,w*.5);
+    dark.addColorStop(0,'rgba(7,10,8,.46)');
+    dark.addColorStop(.55,'rgba(7,10,8,.28)');
+    dark.addColorStop(1,'rgba(7,10,8,0)');
+    ctx.fillStyle=dark;
+    ctx.fillRect(0,0,w,h);
+  });
+  instances(parkway,new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ao,transparent:true,
+    depthWrite:false,opacity:.82,polygonOffset:true,polygonOffsetFactor:-2}),shadows);
+  return clock;
+}

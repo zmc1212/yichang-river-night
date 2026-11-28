@@ -3,7 +3,7 @@ import { boatPose } from './boat.js';
 import { north, park, pathY } from './city.js';
 
 export const stops = [
-  {title:'镇江阁', sub:'从江面看四层飞檐和沿江灯火。', mark:0, boatX:-72, channel:.046},
+  {title:'镇江阁', sub:'从江面看四层飞檐和沿江灯火。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'顺着石栏往前走，听江水拍岸。', mark:.24, boatX:96, channel:.155},
   {title:'长江夜航', sub:'上船，顺着水纹看向点军一侧的磨基山。', mark:.51, boatX:1628, channel:.37},
   {title:'夷陵长江大桥', sub:'三座倒 Y 形桥塔，把城市两岸连在一起。', mark:.78, boatX:2638, channel:.50},
@@ -80,7 +80,7 @@ export function aerialView(progress) {
 }
 
 export const filmShots = {
-  opening: {progress:.043, a:tracks[0][0], b:tracks[0][1], boatX:-72, channel:.046},
+  opening: {progress:.043, a:tracks[0][0], b:tracks[0][1], boatX:-62, channel:.026},
   pavilion: {progress:.11, a:aim([40,22,83],[-6,24,7],49), b:aim([31,20,69],[-5,24,5],48), boatX:71, channel:.10},
   shore: {progress:.29, a:aim([46,11.04,park(46)-3.1],[-5,17,-1],62), b:aim([35,11.40,park(35)-2.6],[-4,18,-1],62), boatX:117, channel:.13},
   wake: {progress:.59,a:aim([1428,23,302],[1543,14,396],51),b:aim([1473,25,307],[1563,13,392],52),boatX:1530,channel:.388, speed:5},

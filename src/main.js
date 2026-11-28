@@ -4,6 +4,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { addRiver, addSky } from './river.js';
+import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
 import { aerialView, bankView, boatView, filmShots, filmView, navigate, routeState, station, stops, tourView } from './tour.js';
 
@@ -18,24 +19,25 @@ const state={
   yaw:0, pitch:0, walkX:-47, boatX:11,
 };
 
-function setup() {
+async function setup() {
   const scene=new THREE.Scene();
   scene.fog=new THREE.FogExp2('#3b4b64',.00036);
   const camera=new THREE.PerspectiveCamera(45,1,.18,12000);
   const renderer=new THREE.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.19;
+  renderer.toneMappingExposure=1.16;
   const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:true});
   target.samples=4;
   const composer=new EffectComposer(renderer,target);
   const beauty=new RenderPass(scene,camera);
-  const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.48,.51,.71);
+  const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.28,.51,.98);
   composer.addPass(beauty);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const sky=addSky(scene);
   const river=addRiver(scene,renderer);
-  const world=makeWorld(scene);
+  const maps=await loadSurfaces();
+  const world=makeWorld(scene,maps);
   const direction=new THREE.Vector3(), forward=new THREE.Vector3(), euler=new THREE.Euler(0,0,0,'YXZ');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch=matchMedia('(pointer:coarse)');
@@ -347,9 +349,8 @@ function createAudio() {
 }
 
 requestAnimationFrame(()=>{
-  try{setup();}
-  catch(error){
+  setup().catch(error=>{
     console.error(error);
     $('loadStatus').textContent='无法启动三维场景。请用支持 WebGL 2 的浏览器打开，并检查硬件加速。';
-  }
+  });
 });

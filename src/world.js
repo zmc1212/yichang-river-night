@@ -40,12 +40,17 @@ function surface(kind) {
   });
 }
 
-function materials() {
+function materials(maps) {
   const cache = new Map(), textures = new Map();
+  const scanned={
+    ashlar:{map:maps.stone,normalMap:maps.stoneNormal,normalScale:new THREE.Vector2(.57,.57)},
+    pavers:{map:maps.pavers,normalMap:maps.paversNormal,roughnessMap:maps.paversRoughness,
+      normalScale:new THREE.Vector2(.47,.47)},
+  };
   return function mat(key,color,options={}) {
     if (cache.has(key)) return cache.get(key);
     const { surface: kind, repeat, meters, normal, ...standard }=options;
-    if(kind&&!textures.has(kind)) {
+    if(kind&&!scanned[kind]&&!textures.has(kind)) {
       const map=surface(kind);
       map.wrapS=map.wrapT=THREE.RepeatWrapping;
       textures.set(kind,map);
@@ -56,7 +61,8 @@ function materials() {
       map.repeat.set(...repeat);
       map.needsUpdate=true;
     }
-    const result=new THREE.MeshStandardMaterial({color,roughness:.80,...(map?{map,bumpMap:map,bumpScale:kind==='wood'?.025:.038}:{}),...standard});
+    const surfaceOptions=scanned[kind]??(map?{map,bumpMap:map,bumpScale:kind==='wood'?.025:.038}:{});
+    const result=new THREE.MeshStandardMaterial({color,roughness:.80,...surfaceOptions,...standard});
     result.name=key;
     cache.set(key,result);
     return result;
@@ -199,21 +205,21 @@ function walkers(parent, mat) {
   };
 }
 
-export function makeWorld(scene) {
-  const mat=materials();
-  const ambient=new THREE.HemisphereLight('#a6c5ff','#514638',1.2);
-  const moon=new THREE.DirectionalLight('#a7bedc',1.77);
+export function makeWorld(scene, maps) {
+  const mat=materials(maps);
+  const ambient=new THREE.HemisphereLight('#9baccc','#786352',1.06);
+  const moon=new THREE.DirectionalLight('#b0bcd2',1.21);
   moon.position.set(-120,125,110);
   scene.add(ambient,moon);
   const city=group(scene,'宜昌北岸与点军山体');
-  buildCity(city,mat);
+  const breeze=buildCity(city,mat,maps);
   const pavilion=group(scene,'镇江阁');
   pavilion.position.set(-3,pathY,7);
   pavilion.rotation.y=Math.PI-.48;
   buildPavilion(pavilion,mat);
   batchStatic(pavilion);
   const floodlights = [
-    [-13,16,19,214],[-8,14,-4,130],[13,17,12,240],[10,25,24,195],[-1,26,-8,182],
+    [-13,14,22,184],[-8,13,-4,94],[13,16,14,133],[10,22,24,193],[-1,24,-12,145],
   ];
   for (const [x,y,z,intensity] of floodlights) {
     const light=new THREE.PointLight('#ffb275',intensity,35,2);
@@ -250,8 +256,9 @@ export function makeWorld(scene) {
     animateBridge(time);
     animateStreet(time);
     animatePeople(time);
-    ambient.intensity=1.16+dusk*.65;
-    moon.intensity=1.55+dusk*.68;
+    breeze.value=time;
+    ambient.intensity=1.03+dusk*.65;
+    moon.intensity=1.13+dusk*.68;
   }
   return {update, boat, info};
 }

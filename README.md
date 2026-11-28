@@ -16,3 +16,10 @@
 镇江阁和主桥按已公布的形制制作。岸线、建筑高度、磨基山坡形、游船和照明使用了适合取景的估算与简化。站点的约 64 秒导览压缩了实际航程。运行办法见 [AGENTS.md](AGENTS.md)，配音和镜头见 [EP78 分镜](../video-series/ep78-宜昌长江夜航-分镜脚本.md)。
 
 Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景使用可复现的几何、材质和程序环境声。
+
+## 夜景精修版 · 2026-11-29
+
+- 镇江阁后方的玻璃楼按航拍中的弧顶和竖向灯带重新成形，近岸住宅用带进深的阳台、栏杆和楼顶退台。住宅和玻璃幕墙使用可重复采样的分层立面材质，底商增加门廊和入口灯光。楼高、建筑内部和远岸形状仍按外部资料估算。
+- 滨江树冠由独立枝杈和扫描叶片组成。护岸增加台阶剖面，花岗岩铺面接收不同范围的路灯和墙面光。石材、木材、铺面与叶片复用《宜昌十景》的贴图。[ambientCG 许可](https://docs.ambientcg.com/license/) · [Poly Haven 叶片来源](https://polyhaven.com/a/tree_small_02)
+- 水面根据波纹方向扰动实时镜像。近处显示细碎高光，远处的桥灯和窗口倒影随距离合并，船尾的碎浪随船移动。
+- 立面原稿由 Codex 原生生图生成。官方 Images API 请求返回 `expired_secret_key` 后改用原生工具。成功的[提示词](scripts/material-source/riverfront-facade-v2.txt)与[原稿](scripts/material-source/riverfront-facade-v2.png)随项目保存。原稿 SHA-256 为 `7707292748dc9cde165ec6c6116872c0a23cc522b839d9c06e5cdd980a0d4f91`。

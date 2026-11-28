@@ -5,4 +5,5 @@
 - 从本站目录运行 `python scripts/verify.py`，使用 Chrome 和 Python Playwright 实测 `file://`、HTTP 和 390px 手机宽度。本开放场景使用 WebGL 2。加入 `--film` 可同时核验总览和本站的成片播放。
 - 运行 `python ../tools/render_ep78_yichang_night.py --preview` 抽取各镜的首、中、尾帧，去掉 `--preview` 重建 1080p、24 fps 成片。依赖 Chrome、Python 的 `playwright`、`edge-tts`、`numpy`、`scipy` 和 FFmpeg。全片由网页逐帧录制，配音用云希 `+10%`。验收时检查镇江阁四层檐口、船尾 V 形水纹随船移动、三塔同框以及桥下过渡。
 - 场景以镇江阁为坐标原点，沿江方向为 X，水位为 Y=0。`src/map.json` 保留岸线和楼体轮廓，来源见 [场景资料](README.md)；`scripts/bake-map.py` 可从相邻宜昌词云站的数据重新生成。
+- 沿江楼体和树冠分别在 `src/architecture.js`、`src/vegetation.js`；河面镜像、波纹方向和尾流在 `src/river.js`。修改材质后运行 `python scripts/bake-facades.py scripts/material-source/riverfront-facade-v2.png`，再运行 `npm run build`。可用 7.9 秒、13 秒和 23.25 秒对照立面、步道树冠与桥灯倒影。
 - 更新本集时按[系列创作规则](../video-series/AGENTS.md)维护总览卡片和[成片索引](../video-series/manifest.md)。

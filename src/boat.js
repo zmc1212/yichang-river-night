@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { batchStatic, beam, box, cylinder, group, lettering, mesh } from './geometry.js';
+import { batchStatic, beam, box, cylinder, group, lettering, mesh, randomFrom, texture } from './geometry.js';
 import { north, south } from './city.js';
 
 export function boatPose(x, time, channel) {
@@ -10,6 +10,50 @@ export function boatPose(x, time, channel) {
   return {x, z, angle, y:.22+Math.sin(time*1.27)*.13};
 }
 
+function cabinGlass(index) {
+  const warm=index!==3&&index!==6;
+  const map=texture(144,80,(ctx,w,h)=>{
+    const rng=randomFrom(389+index*543);
+    const room=ctx.createLinearGradient(0,0,0,h);
+    room.addColorStop(0,warm?'#e6c48f':'#5c6c75');
+    room.addColorStop(.29,warm?'#b8885b':'#435663');
+    room.addColorStop(.65,warm?'#a4764c':'#25313a');
+    room.addColorStop(1,warm?'#48332c':'#1b242d');
+    ctx.fillStyle=room;
+    ctx.fillRect(0,0,w,h);
+    ctx.fillStyle=warm?'#f5d5a2':'#83919a';
+    ctx.fillRect(8,5,w-16,1.6);
+    ctx.fillStyle=warm?'rgba(51,31,24,.52)':'rgba(14,24,31,.58)';
+    ctx.fillRect(0,h*.71,w,h*.29);
+    for(let i=0;i<3;i++){
+      const x=(i+.23+rng()*.38)*w/3, y=h*.62+rng()*9;
+      ctx.fillStyle=warm?'#633f32':'#27343c';
+      ctx.fillRect(x-3,y-10,10,h*.31);
+      ctx.fillStyle=warm?'#a88c72':'#535c60';
+      ctx.fillRect(x+12,y+4,15,2.2);
+    }
+    if(index%2===0){
+      const width=23+rng()*38;
+      ctx.fillStyle=warm?'rgba(211,174,133,.57)':'rgba(81,93,102,.53)';
+      ctx.fillRect(w-width,0,width,h);
+      for(let x=w-width;x<w;x+=4){
+        ctx.fillStyle='rgba(35,33,30,.19)';
+        ctx.fillRect(x,0,1.5,h);
+      }
+    }
+    ctx.fillStyle='rgba(188,205,214,.12)';
+    ctx.beginPath();
+    ctx.moveTo(0,0);ctx.lineTo(w*.80,0);ctx.lineTo(w*.21,h);ctx.lineTo(0,h);ctx.fill();
+    ctx.fillStyle='rgba(37,48,58,.67)';
+    ctx.fillRect(w*.49,0,1.7,h);
+  });
+  return new THREE.MeshStandardMaterial({
+    color:'#d4d9d4',map,emissiveMap:map,emissive:warm?'#ffe2b8':'#8fb3c9',
+    emissiveIntensity:warm?1.32+(index%3)*.18:.19,
+    roughness:.32,metalness:.20,
+  });
+}
+
 export function buildBoat(parent, mat) {
   const boat=group(parent,'滨江夜游船');
   const white=mat('游轮白色舷板','#bdc7c8',{roughness:.49,metalness:.18});
@@ -18,9 +62,8 @@ export function buildBoat(parent, mat) {
   const deck=mat('游轮甲板木色','#655343',{surface:'wood',roughness:.68});
   const chrome=mat('甲板护栏','#a5b4b6',{metalness:.44,roughness:.54});
   const glass=mat('深色驾驶舱窗','#233947',{metalness:.35,roughness:.25});
-  const window=mat('暖色舱窗','#d49c5b',{emissive:'#f0a45c',emissiveIntensity:1.85});
-  const unlit=mat('暗色舱窗','#323e4d',{roughness:.42});
-  const amber=mat('游轮甲板暖光','#ffc890',{emissive:'#ffad57',emissiveIntensity:3.1});
+  const cabinWindows=Array.from({length:7},(_,i)=>cabinGlass(i));
+  const amber=mat('游轮甲板暖光','#ffc890',{emissive:'#ffb46c',emissiveIntensity:2.47});
   const ice=mat('游轮水线蓝色反光','#7daed8',{emissive:'#5299dd',emissiveIntensity:2.0});
   const red=mat('港舷灯','#d4403c',{emissive:'#ff2c27',emissiveIntensity:4.3});
   const green=mat('右舷灯','#408f6e',{emissive:'#42f586',emissiveIntensity:3.0});
@@ -48,7 +91,9 @@ export function buildBoat(parent, mat) {
     for(let i=1;i<railLine.length;i++){
       const a=railLine[i-1],b=railLine[i];
       beam(boat,rub,[a[0],2.45,a[2]],[b[0],2.45,b[2]],.13,.17);
+      beam(boat,chrome,[a[0],3.44,a[2]],[b[0],3.44,b[2]],.046,.064);
       beam(boat,chrome,[a[0],4.54,a[2]],[b[0],4.54,b[2]],.061);
+      beam(boat,chrome,[a[0],4.12,a[2]],[b[0],4.12,b[2]],.038);
       beam(boat,ice,[a[0],1.59,a[2]*1.006],[b[0],1.59,b[2]*1.006],.064,.10);
       const posts=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.60);
       for(let k=0;k<posts;k++) {
@@ -71,12 +116,14 @@ export function buildBoat(parent, mat) {
       const bays = story<2?15:11;
       for(let i=0;i<bays;i++){
         const xx=x+((i+.5)/bays-.5)*d;
-        box(boat,(i+2*story)%6===2?unlit:window,xx,y+.10,s*(w+.025),d/bays-.29,1.18,.08);
+        const window=cabinWindows[(i*5+story*3+Number(s>0))%cabinWindows.length];
+        box(boat,window,xx,y+.10,s*(w+.025),d/bays-.29,1.18,.08);
         box(boat,white,xx+d/bays*.5,y+.10,s*(w+.10),.114,1.42,.085);
         if(i%3===1 && story<2) box(boat,chrome,xx,y-.27,s*(w+.103),d/bays-.36,.038,.05);
       }
     }
     for(const end of [-1,1])for(let i=-2;i<=2;i++){
+      const window=cabinWindows[(i+story*2+2)%cabinWindows.length];
       box(boat,end===1&&story===2?glass:window,x+end*(d*.501),y+.15,i*w*.38,.067,1.15,w*.32);
     }
   }

@@ -41,16 +41,18 @@ export function addSky(scene) {
         vec3 d = normalize(skyPoint - cameraPosition);
         float elevation = max(d.y, 0.0);
         float west = pow(max(0.0, dot(normalize(vec2(d.x, d.z) + vec2(.0001)), vec2(-.97,.243))), 3.2);
-        vec3 upper = mix(vec3(.008,.023,.068), vec3(.030,.063,.133), dusk);
-        vec3 horizon = mix(vec3(.036,.052,.098), vec3(.090,.123,.197), dusk);
+        vec3 upper = mix(vec3(.012,.018,.039), vec3(.033,.055,.104), dusk);
+        vec3 horizon = mix(vec3(.044,.052,.078), vec3(.099,.121,.180), dusk);
         vec3 sunset = mix(vec3(.049,.022,.010), vec3(.31,.111,.044), dusk);
         vec3 color = mix(horizon, upper, 1.0 - exp(-elevation * 4.5));
         color += sunset * west * exp(-elevation * 7.8);
+        float cityGlow = smoothstep(.02,.88,d.x*.31-d.z*.61+.38) * exp(-elevation*7.5);
+        color += vec3(.029,.019,.021) * cityGlow;
         vec2 uv = d.xz / (max(.018, d.y) + .19);
         vec2 cloud = uv * vec2(2.8,6.8) + vec2(3.7,1.9);
         float vapor = fbm(cloud + 1.65 * vec2(fbm(cloud*.44),fbm(cloud*.41+13.6)));
         float layer = smoothstep(.41,.70,vapor) * smoothstep(-.025,.14,d.y) * (1.0 - smoothstep(.45,1.0,d.y));
-        color = mix(color, color * .54 + vec3(.005,.004,.012) + sunset * .24 * west, layer * .67);
+        color = mix(color, color * .54 + vec3(.007,.006,.012) + sunset * .30 * west, layer * .65);
         gl_FragColor = vec4(color, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -69,8 +71,9 @@ export function addRiver(scene, renderer) {
   const reflection = new THREE.WebGLRenderTarget(768, 432, {
     type: THREE.HalfFloatType,
     depthBuffer: true,
-    minFilter: THREE.LinearFilter,
+    minFilter: THREE.LinearMipmapLinearFilter,
     magFilter: THREE.LinearFilter,
+    generateMipmaps: true,
   });
   const mirrored = new THREE.PerspectiveCamera();
   const textureMatrix = new THREE.Matrix4();
@@ -105,49 +108,78 @@ export function addRiver(scene, renderer) {
       uniform float dusk;
       uniform vec4 boat;
       uniform float wake;
+      uniform mat4 reflectedTransform;
       varying vec3 positionOnRiver;
       varying vec4 mirrorUV;
       ${noise}
+
+      // Derivatives of several travelling gravity and capillary waves. Coordinate warping
+      // distributes short waves across their crests instead of giving the river a repeating tile.
+      vec2 surfaceSlope(vec2 p, float resolved, float footprint) {
+        float swell=noise2(p*vec2(.067,.127));
+        float shift=noise2(p*vec2(.21,.44)+vec2(21.,13.));
+        vec2 bend=p+vec2(3.1,-4.5)*(swell-.5)+vec2(1.0,2.08)*(shift-.5);
+        vec2 slope=vec2(.12,.39)*cos(dot(bend,vec2(.14,.47))+clock*.52);
+        slope+=vec2(-.16,.35)*cos(dot(bend,vec2(-.44,.92))+clock*1.08+shift*2.2);
+        slope+=vec2(.21,-.29)*cos(dot(bend,vec2(.71,-1.74))+clock*1.58+swell*2.0)
+          *(1.0-smoothstep(.62,2.7,footprint));
+        slope+=vec2(.20,.18)*cos(dot(bend,vec2(-1.83,-3.41))+clock*2.48+shift*4.0)*resolved;
+        slope+=vec2(.24,-.15)*cos(dot(bend,vec2(3.8,-7.23))+clock*3.35+swell*5.0)*resolved;
+        return slope*(1.-.71*smoothstep(3.6,13.,footprint));
+      }
+
+      vec3 mirrorColor(vec2 uv, float mip) {
+        return texture2DLodEXT(reflected,clamp(uv,.002,.998),mip).rgb;
+      }
+
       void main() {
-        vec2 p = positionOnRiver.xz, current = p - vec2(clock * .83, clock * .12);
+        vec2 p = positionOnRiver.xz, current = p - vec2(clock * 1.11, clock * .14);
         vec3 eye = cameraPosition - positionOnRiver;
         float distanceToEye = length(eye);
         vec3 view = eye / distanceToEye;
-        float fine = 1. - smoothstep(100., 440., distanceToEye);
-        float broad = noise2(current * vec2(.033,.16));
-        float warp = noise2(current * vec2(.18,.31) + vec2(2.3,4.0));
-        float r1 = sin(dot(current,vec2(.19,.78)) + broad * 6. + warp * 5.7);
-        float r2 = sin(dot(current,vec2(-.37,1.54)) + clock * .52 + broad * 4.0 + warp * 9.8);
-        float detail = (noise2(current * vec2(.58,1.69))-.5) * fine;
+        float footprint=max(length(dFdx(p)),length(dFdy(p)));
+        float fine=1.0-smoothstep(.085,.82,footprint);
+        float broad=noise2(current*vec2(.044,.104));
+        float flecks=noise2(current*vec2(1.3,3.7));
 
         vec2 fromBoat = p - boat.xy;
         float behind = -dot(fromBoat, boat.zw) - 22.;
         float across = dot(fromBoat, vec2(-boat.w, boat.z));
-        float crest = abs(abs(across)-3.4 - .235 * max(0., behind));
-        float hullWave = exp(-crest*crest / (1.7 + .035*max(0.,behind)));
-        hullWave *= smoothstep(0.,8.,behind) * (1.0-smoothstep(40.,155.,behind)) * wake;
-        float foam = (sin(behind * .73 - abs(across) * .87 + broad * 5.) * .5 + .5) * hullWave;
-        float churn = (1.-smoothstep(1.,5.8 + .09 * clamp(behind,0.,80.),abs(across)));
-        churn *= smoothstep(0.,4.,behind)*(1.-smoothstep(8.,82.,behind))*wake*noise2(current*.61);
+        float stern=max(0.,behind), side=abs(across);
+        float boundary=side-3.5-.236*stern;
+        float wakeFade=smoothstep(0.,8.,behind)*(1.-smoothstep(42.,154.,behind))*wake;
+        float hullWave=exp(-boundary*boundary/(1.45+.050*stern))*wakeFade;
+        float innerWave=exp(-pow((boundary+3.5)/2.3,2.))*wakeFade*.32;
+        float foam=hullWave*smoothstep(.35,.83,noise2(vec2(behind*.36,across*.81)-vec2(clock*.62,0.)));
+        float wash=(1.-smoothstep(.8,3.8+.076*stern,side))*wakeFade*(1.-smoothstep(13.,77.,behind));
+        wash*=.4+.6*flecks;
 
-        vec2 uv = mirrorUV.xy / max(.0001, mirrorUV.w);
-        vec2 slope = vec2(.67*r1-.50*r2+detail*.72, .60*r1+.45*r2+detail);
-        slope += vec2(across>0.?1.:-1.,-1.) * foam * .35;
-        float shimmer = .67 + .5 * broad + .26 * fine;
-        uv += slope * vec2(.0100,.0049) * shimmer * distortion * (.68 + .38 * view.y);
-        vec2 kernel = texel * (1.2 + 1.35 * broad + min(2.,distanceToEye*.005));
-        vec3 light = texture2D(reflected, clamp(uv, .001, .999)).rgb * .41;
-        light += texture2D(reflected, clamp(uv + kernel * vec2(1.,.63), .001, .999)).rgb * .15;
-        light += texture2D(reflected, clamp(uv - kernel * vec2(1.,.63), .001, .999)).rgb * .15;
-        light += texture2D(reflected, clamp(uv + kernel * vec2(-.71,1.), .001, .999)).rgb * .145;
-        light += texture2D(reflected, clamp(uv - kernel * vec2(-.71,1.), .001, .999)).rgb * .145;
-        float fresnel = .37 + .68 * pow(1.0 - clamp(view.y,0.,1.), 3.6);
-        vec3 deep = mix(vec3(.007,.017,.026),vec3(.023,.039,.055),dusk);
-        vec3 color = deep + light * fresnel * vec3(.96,.89,1.02) * (.82+.36*broad);
-        color += vec3(.018,.032,.041) * max(0.,r1*.25+r2*.30+detail*.56) * (fine*.56+.19)*warp;
-        color += vec3(.103,.143,.155) * (foam * .60 + churn * .51);
-        float fog = 1.0 - exp(-distanceToEye*.00023);
-        color = mix(color, mix(vec3(.027,.038,.063),vec3(.072,.093,.133),dusk), fog*.73);
+        vec2 slope=surfaceSlope(current,fine,footprint);
+        slope+=vec2(sign(across),-.37)*(hullWave-innerWave)*.37;
+        float amplitude=(.022+view.y*.045)*distortion;
+        vec3 normal=normalize(vec3(slope.x*amplitude,1.,slope.y*amplitude));
+        vec3 ray=reflect(-view,normal);
+        vec4 roughProjection=reflectedTransform*vec4(ray,0.);
+        vec2 flatUV=mirrorUV.xy/max(.0001,mirrorUV.w);
+        vec2 uv=roughProjection.xy/max(.0001,roughProjection.w);
+        vec2 boundaryUV=min(flatUV,1.-flatUV);
+        uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
+        float mip=.8+min(2.9,footprint*.47)+.45*broad;
+        vec2 kernel=texel*vec2(1.8+broad*2.5,4.8+broad*7.7)*(.88+.55*view.y);
+        vec3 sharp=mirrorColor(uv,mip);
+        vec3 spread=mirrorColor(uv+vec2(0.,kernel.y*1.72),mip+1.22)*.24;
+        spread+=mirrorColor(uv-vec2(0.,kernel.y*1.72),mip+1.22)*.24;
+        spread+=mirrorColor(uv+kernel*vec2(.82,.58),mip+1.72)*.16;
+        spread+=mirrorColor(uv+kernel*vec2(-.82,-.58),mip+1.72)*.16;
+        spread+=mirrorColor(uv,mip+2.1)*.20;
+        vec3 light=mix(spread,sharp,.38+.18*fine);
+        float fresnel=.027+.973*pow(1.-clamp(dot(view,normal),0.,1.),4.52);
+        float ripple=clamp(.78+.32*broad+flecks*fine*.15,.65,1.15);
+        vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
+        vec3 color=darkWater + light*(.37+.61*fresnel)*ripple*vec3(1.025,.98,.95);
+        color+=vec3(.065,.084,.093)*(foam*.53+wash*.44);
+        float fog=1.-exp(-distanceToEye*.00020);
+        color=mix(color,mix(vec3(.027,.033,.048),vec3(.072,.089,.121),dusk),fog*.71);
         gl_FragColor = vec4(color,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -160,6 +192,7 @@ export function addRiver(scene, renderer) {
   scene.add(surface);
   const direction = new THREE.Vector3();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const waterPlane = new THREE.Plane();
   const clip = new THREE.Vector4(), q = new THREE.Vector4();
 
   function resize(width, height, scale) {
@@ -181,7 +214,7 @@ export function addRiver(scene, renderer) {
     textureMatrix.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
     textureMatrix.multiply(mirrored.projectionMatrix).multiply(mirrored.matrixWorldInverse);
 
-    const waterPlane = plane.clone().applyMatrix4(mirrored.matrixWorldInverse);
+    waterPlane.copy(plane).applyMatrix4(mirrored.matrixWorldInverse);
     clip.set(waterPlane.normal.x, waterPlane.normal.y, waterPlane.normal.z, waterPlane.constant);
     const p = mirrored.projectionMatrix.elements;
     q.set((Math.sign(clip.x)+p[8])/p[0], (Math.sign(clip.y)+p[9])/p[5], -1, (1+p[10])/p[14]);
