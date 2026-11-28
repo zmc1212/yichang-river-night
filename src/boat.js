@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { batchStatic, beam, box, cylinder, group, lettering, mesh, randomFrom, texture } from './geometry.js';
+import { TAU, batchStatic, beam, box, cylinder, grid, group, lettering, mesh, randomFrom, texture, tube } from './geometry.js';
 import { north, south } from './city.js';
 
 export function boatPose(x, time, channel) {
@@ -50,102 +50,236 @@ function cabinGlass(index) {
   return new THREE.MeshStandardMaterial({
     color:'#d4d9d4',map,emissiveMap:map,emissive:warm?'#ffe2b8':'#8fb3c9',
     emissiveIntensity:warm?1.32+(index%3)*.18:.19,
-    roughness:.32,metalness:.20,
+    roughness:.32,metalness:.20,side:THREE.DoubleSide,
   });
+}
+
+function roundedPlan(a,b,w,stern,bow) {
+  const shape=new THREE.Shape();
+  shape.moveTo(a+stern,-w);
+  shape.lineTo(b-bow,-w);
+  shape.quadraticCurveTo(b,-w,b,w*-.24);
+  shape.lineTo(b,w*.24);
+  shape.quadraticCurveTo(b,w,b-bow,w);
+  shape.lineTo(a+stern,w);
+  shape.quadraticCurveTo(a,w,a,w*.48);
+  shape.lineTo(a,-w*.48);
+  shape.quadraticCurveTo(a,-w,a+stern,-w);
+  return shape;
+}
+
+function deckSlab(parent,outline,y,thickness,material, bevel=.075) {
+  const geo=new THREE.ExtrudeGeometry(outline,{depth:thickness,bevelEnabled:bevel>0,bevelSegments:2,
+    bevelSize:bevel,bevelThickness:bevel,curveSegments:12});
+  geo.rotateX(-Math.PI/2);
+  return mesh(parent,geo,material,0,y,0);
+}
+
+function liner(parent,plan,material,y,radius,offset=0) {
+  const planPoints=plan.getPoints(10);
+  const middle=(planPoints[0].x+Math.max(...planPoints.map(p=>p.x)))*.5;
+  tube(parent,material,planPoints.map(p=>{
+    const nx=p.x-middle, nz=p.y*3.5;
+    const length=Math.hypot(nx,nz);
+    return [p.x+offset*nx/length,y,-p.y-offset*nz/length];
+  }),radius,6);
+}
+
+function buildHull(parent,materials) {
+  const realSections=[
+    [-27.1,.06],[-26.6,2.20],[-25.7,3.46],[-24.4,4.30],[-22.2,4.94],[-18,5.38],
+    [-12,5.72],[-4,5.84],[5.7,5.80],[12.4,5.26],[17.5,4.60],[21.5,3.67],
+    [24.85,2.41],[26.42,1.42],[27.35,.53],[27.62,.05],
+  ].map(pair=>new THREE.Vector2(...pair));
+  const side=new THREE.SplineCurve(realSections).getPoints(74);
+  const contour=side.concat(side.slice().reverse().map(p=>new THREE.Vector2(p.x,-p.y)));
+  const bands=[
+    [-1.16,.28,.908,'#132327'],[-.73,.69,.941,'#192b31'],
+    [-.16,.86,.972,'#213a3d'],[.32,.92,.980,'#20363b'],
+    [.47,.935,.983,'#31454b'],[.70,.955,.987,'#3b575c'],
+    [1.09,.977,.993,'#647a7b'],[2.11,.993,.996,'#93a2a0'],
+    [2.92,1.0,1.00,'#b3bbb4'],[3.10,1.0,1.00,'#adb6ae'],
+  ];
+  function at(row,p) {
+    const [y,w,length]=bands[row];
+    const sheer=.18*Math.pow(Math.abs(p.x)/27.62,3)+.85*Math.pow(Math.max(0,p.x)/27.62,4);
+    return [p.x*length,y+sheer*(.30+.70*row/(bands.length-1)),p.y*w];
+  }
+  const positions=[],uvs=[],colors=[],indices=[];
+  for(let row=0;row<bands.length;row++){
+    const color=new THREE.Color(bands[row][3]);
+    contour.forEach((p,i)=>{
+      const [x,y,z]=at(row,p);
+      positions.push(x,y,z);
+      uvs.push((x+28)/2.7,y/1.65);
+      const tone=.92+.081*Math.sin(i*.31+row*.82);
+      colors.push(color.r*tone,color.g*tone,color.b*tone);
+      if(row){
+        const next=(i+1)%contour.length;
+        const a=(row-1)*contour.length+i, b=(row-1)*contour.length+next;
+        const c=row*contour.length+i, d=row*contour.length+next;
+        indices.push(a,c,b,b,c,d);
+      }
+    });
+  }
+  const shell=new THREE.BufferGeometry();
+  shell.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  shell.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(positions.length),3));
+  shell.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  shell.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  shell.setIndex(indices);
+  shell.computeVertexNormals();
+  mesh(parent,shell,materials.hull);
+  const top=contour.map(p=>at(bands.length-1,p));
+  const boundary=new THREE.Shape(top.map(([x,,z])=>new THREE.Vector2(x,-z)));
+  const deck=new THREE.ShapeGeometry(boundary);
+  deck.rotateX(-Math.PI/2);
+  const vertices=deck.getAttribute('position');
+  for(let i=0;i<vertices.count;i++){
+    const x=vertices.getX(i);
+    const sheer=.18*Math.pow(Math.abs(x)/27.62,3)+.85*Math.pow(Math.max(0,x)/27.62,4);
+    vertices.setY(i,3.10+sheer);
+  }
+  deck.computeVertexNormals();
+  mesh(parent,deck,materials.deck);
+  for(const sign of [-1,1]){
+    const points=side.map(p=>[p.x,p.y*sign]);
+    const rowPath=(row,raise,out)=>points.map(([x,z])=>{
+      const [xx,y,zz]=at(row,new THREE.Vector2(x,z));
+      return [xx,y+raise,zz+sign*out];
+    });
+    tube(parent,materials.rub,rowPath(6,.01,.016),.077);
+    tube(parent,materials.ice,rowPath(8,.025,.039),.049);
+    tube(parent,materials.copper,rowPath(7,.033,.025),.034);
+    tube(parent,materials.chrome,rowPath(9,.89,.008),.039);
+    tube(parent,materials.chrome,rowPath(9,.52,.009),.024);
+    for(const [x,y,z] of rowPath(9,0,0).filter((_,i)=>i%3===1)){
+      cylinder(parent,materials.chrome,x,y+.41,z,.027,.037,.82,7);
+    }
+  }
+}
+
+function cabin(parent,level,materials) {
+  const {a,b,width,floor,height,bow,stern,steps}=level;
+  const outer=roundedPlan(a-.16,b+.26,width+.34,stern,bow+.29);
+  const cabinSkin=roundedPlan(a+.11,b-.11,width,stern,bow);
+  deckSlab(parent,outer,floor-.16,.16,materials.white);
+  deckSlab(parent,cabinSkin,floor,height,materials.glass,0);
+  const roof=roundedPlan(a-.03,b+.28,width+.17,stern+.11,bow+.16);
+  deckSlab(parent,roof,floor+height,.16,materials.white);
+  liner(parent,outer,materials.ice,floor-.084,.047,.123);
+  liner(parent,roof,level.number===0?materials.copper:materials.ice,floor+height+.044,.042,.099);
+  painterWindows(parent,level,materials);
+
+  const railing=roundedPlan(a-.15,b+.14,width+.26,stern,bow);
+  liner(parent,railing,materials.chrome,floor+.89,.034);
+  const railingPath=new THREE.CurvePath();
+  railing.getPoints(10).slice(1).reduce((previous,next)=>{
+    railingPath.add(new THREE.LineCurve(previous,next));
+    return next;
+  },railing.getPoint(0));
+  const spaces=Math.ceil(railingPath.getLength()/1.34);
+  for(let i=0;i<spaces;i++){
+    const point=railingPath.getPoint(i/spaces);
+    cylinder(parent,materials.chrome,point.x,floor+.434,-point.y,.025,.027,.84,7);
+  }
+  const [stair,side]=steps;
+  for(let i=0;i<6;i++){
+    box(parent,materials.deck,stair-i*.22,floor+.08+i*.175,side*(width-.41),.24,.135,.72);
+  }
+}
+
+function painterWindows(parent,level,materials) {
+  const {a,b,width,floor,height,bow,stern,number}=level;
+  const start=a+stern*.99, end=b-bow*.86, bays=Math.ceil((end-start)/2.24);
+  for(const side of [-1,1]){
+    for(let i=0;i<bays;i++){
+      const x=THREE.MathUtils.lerp(start,end,(i+.5)/bays);
+      const thick=(end-start)/bays;
+      const surface=materials.windows[(i*5+number*3+Number(side>0))%materials.windows.length];
+      const glass=mesh(parent,new THREE.PlaneGeometry(thick-.15,height*.62),surface,
+        x,floor+height*.58,side*(width+.017));
+      glass.rotation.y=side>0?0:Math.PI;
+      box(parent,materials.chrome,x-thick*.5,floor+height*.56,side*(width+.023),.052,height*.72,.061);
+      box(parent,materials.panels,x,floor+height*.23,side*(width+.004),thick-.11,height*.115,.043);
+    }
+    const bridgeWindow=[
+      [b-bow*.64,side*(width-.07)],[b-bow*.28,side*(width-.22)],
+      [b-bow*.067,side*width*.71],[b-.004,side*width*.25],
+    ];
+    bridgeWindow.forEach(([x,z],i)=>{
+      const tangent=i<bridgeWindow.length-1?bridgeWindow[i+1]:[x,z-side*.77];
+      const yaw=-Math.atan2(tangent[1]-z,tangent[0]-x);
+      const pane=mesh(parent,new THREE.PlaneGeometry(.99,height*.56),
+        number===2?materials.glass:materials.windows[(i+number+1)%materials.windows.length],
+        x+.016,floor+height*.57,z+side*.044);
+      pane.material.side=THREE.DoubleSide;
+      pane.rotation.y=yaw;
+    });
+  }
 }
 
 export function buildBoat(parent, mat) {
   const boat=group(parent,'滨江夜游船');
-  const white=mat('游轮白色舷板','#bdc7c8',{roughness:.49,metalness:.18});
-  const hull=mat('游轮下部船壳','#172e40',{roughness:.53,metalness:.25});
-  const rub=mat('游轮船舷防撞条','#14212a',{roughness:.79});
-  const deck=mat('游轮甲板木色','#655343',{surface:'wood',roughness:.68});
-  const chrome=mat('甲板护栏','#a5b4b6',{metalness:.44,roughness:.54});
-  const glass=mat('深色驾驶舱窗','#233947',{metalness:.35,roughness:.25});
-  const cabinWindows=Array.from({length:7},(_,i)=>cabinGlass(i));
-  const amber=mat('游轮甲板暖光','#ffc890',{emissive:'#ffb46c',emissiveIntensity:2.47});
-  const ice=mat('游轮水线蓝色反光','#7daed8',{emissive:'#5299dd',emissiveIntensity:2.0});
+  const white=mat('游轮舷板与层间饰条','#aebcba',{roughness:.43,metalness:.34});
+  const hull=mat('水线以上喷涂船板','#fff',{roughness:.48,metalness:.23,vertexColors:true,side:THREE.DoubleSide});
+  const rub=mat('游轮船舷防撞条','#202d31',{roughness:.79});
+  const deck=mat('游轮甲板木色','#7a6553',{surface:'wood',roughness:.71,repeat:[2,2]});
+  const chrome=mat('甲板护栏','#a5b4b6',{metalness:.53,roughness:.40});
+  const glass=mat('深色驾驶舱窗','#33464f',{metalness:.27,roughness:.25,side:THREE.DoubleSide});
+  const panels=mat('舱窗下喷涂铝板','#4c6469',{metalness:.31,roughness:.64});
+  const windows=Array.from({length:7},(_,i)=>cabinGlass(i));
+  const copper=mat('游轮甲板铜色灯线','#e3b477',{emissive:'#f6a952',emissiveIntensity:1.52});
+  const ice=mat('游轮层间冷色轮廓灯','#8acad5',{emissive:'#3aabc9',emissiveIntensity:2.30});
   const red=mat('港舷灯','#d4403c',{emissive:'#ff2c27',emissiveIntensity:4.3});
   const green=mat('右舷灯','#408f6e',{emissive:'#42f586',emissiveIntensity:3.0});
   const ring=mat('救生圈橙红织带','#a73e2b',{roughness:.75});
-  const profile=[
-    [-25,2.9],[-22,4.8],[-15,5.5],[-6,5.75],[7,5.76],[15,5.25],
-    [20,4.12],[24.2,2.64],[27,.16],
+  const canopy=mat('甲板酒红篷布','#a34c36',{surface:'wood',roughness:.92,side:THREE.DoubleSide,
+    emissive:'#a83920',emissiveIntensity:.38});
+  const materials={white,hull,rub,deck,chrome,glass,panels,windows,copper,ice};
+  buildHull(boat,materials);
+  const decks=[
+    {a:-23.8,b:21.0,width:4.73,floor:3.26,height:1.97,bow:4.9,stern:2.3,steps:[-22.0,1],number:0},
+    {a:-22.4,b:19.4,width:4.40,floor:5.55,height:1.92,bow:4.55,stern:2.4,steps:[-20.5,-1],number:1},
+    {a:-21.0,b:17.9,width:3.95,floor:7.77,height:1.77,bow:4.38,stern:2.4,steps:[-19.2,1],number:2},
   ];
-
-  function bow(x, width, y, height, material) {
-    const shape = new THREE.Shape(profile.map(([p,w])=>new THREE.Vector2(p*x,w*width))
-      .concat(profile.slice().reverse().map(([p,w])=>new THREE.Vector2(p*x,-w*width))));
-    const geometry = new THREE.ExtrudeGeometry(shape,{
-      depth:height,steps:1,bevelEnabled:true,bevelSegments:2,bevelSize:.23,bevelThickness:.18,
+  for(const level of decks)cabin(boat,level,materials);
+  deckSlab(boat,roundedPlan(8.3,15.65,2.79,1.18,2.14),9.67,1.36,glass,.074);
+  deckSlab(boat,roundedPlan(7.99,15.98,3.06,1.20,2.20),11.07,.118,white,.085);
+  box(boat,red,13.95,10.47,-3.10,.20,.22,.25);
+  box(boat,green,13.95,10.47,3.10,.20,.22,.25);
+  cylinder(boat,chrome,11.1,12.25,0,.045,.070,2.22,8);
+  beam(boat,chrome,[11.10,12.47,-1.32],[11.10,12.47,1.32],.048);
+  box(boat,copper,11.10,13.39,0,.14,.18,.14);
+  grid(boat,canopy,22,15,(u,v)=>{
+    const long=Math.sin(Math.PI*u), cross=Math.sin(Math.PI*v);
+    const width=2.96+.51*long;
+    return [-19.6+17.4*u,10.19+long*.46+cross*(.43+.77*long)+.15*Math.sin(u*TAU*3)*cross,(v-.5)*width*2];
+  },{texture:(_,u,v)=>[u*4,v*2.2]});
+  for(const s of [-1,1]){
+    const edge=Array.from({length:23},(_,i)=>{
+      const u=i/22, q=Math.sin(u*Math.PI);
+      return [-19.6+17.4*u,10.19+.46*q,s*(2.96+.51*q)];
     });
-    geometry.rotateX(-Math.PI/2);
-    mesh(boat,geometry,material,0,y,0);
-  }
-
-  bow(.984,.92,-.62,2.53,hull);
-  bow(1,1,1.69,1.80,white);
-  bow(.94,.95,3.39,.24,deck);
-  for(const sign of [-1,1]) {
-    const railLine=profile.map(([x,z])=>[x,3.78,sign*z]);
-    for(let i=1;i<railLine.length;i++){
-      const a=railLine[i-1],b=railLine[i];
-      beam(boat,rub,[a[0],2.45,a[2]],[b[0],2.45,b[2]],.13,.17);
-      beam(boat,chrome,[a[0],3.44,a[2]],[b[0],3.44,b[2]],.046,.064);
-      beam(boat,chrome,[a[0],4.54,a[2]],[b[0],4.54,b[2]],.061);
-      beam(boat,chrome,[a[0],4.12,a[2]],[b[0],4.12,b[2]],.038);
-      beam(boat,ice,[a[0],1.59,a[2]*1.006],[b[0],1.59,b[2]*1.006],.064,.10);
-      const posts=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.60);
-      for(let k=0;k<posts;k++) {
-        const u=k/posts;
-        box(boat,chrome,THREE.MathUtils.lerp(a[0],b[0],u),4.15,THREE.MathUtils.lerp(a[2],b[2],u),.044,.82,.052);
-      }
+    tube(boat,copper,edge,.034);
+    for(const x of [-19.0,-14.7,-10.4,-6.1,-2.78])cylinder(boat,chrome,x,9.98,s*2.99,.043,.043,.78,8);
+    for(const x of [-20.5,-10.6,6.9,21.7]) {
+      const r=x>20?3.55:5.14;
+      mesh(boat,new THREE.TorusGeometry(.31,.092,8,24),ring,x,3.93,s*r);
     }
-    for(const x of [-21,-9,7,21]) mesh(boat,new THREE.TorusGeometry(.38,.115,8,20),ring,x,4.23,sign*(x>17?3.9:5.62));
-  }
-
-  for(let story=0;story<3;story++) {
-    const y=4.44+story*2.23, w=story<2?4.39:3.62, d=story<2?32.7:23.0;
-    const x=-2.3-story*.43;
-    box(boat,white,x,y+1.12,0,d+.22,.19,w*2+.84);
-    box(boat,deck,x,y-.89,0,d+1.65,.18,w*2+.96);
-    box(boat,white,x,y,0,d,2.22,w*2-.13);
-    box(boat,glass,x,y+.12,0,d+.08,1.27,w*2+.055);
-    for(const s of [-1,1]) {
-      box(boat,amber,x,y+1.035,s*(w+.43),d+.40,.062,.079);
-      const bays = story<2?15:11;
-      for(let i=0;i<bays;i++){
-        const xx=x+((i+.5)/bays-.5)*d;
-        const window=cabinWindows[(i*5+story*3+Number(s>0))%cabinWindows.length];
-        box(boat,window,xx,y+.10,s*(w+.025),d/bays-.29,1.18,.08);
-        box(boat,white,xx+d/bays*.5,y+.10,s*(w+.10),.114,1.42,.085);
-        if(i%3===1 && story<2) box(boat,chrome,xx,y-.27,s*(w+.103),d/bays-.36,.038,.05);
-      }
-    }
-    for(const end of [-1,1])for(let i=-2;i<=2;i++){
-      const window=cabinWindows[(i+story*2+2)%cabinWindows.length];
-      box(boat,end===1&&story===2?glass:window,x+end*(d*.501),y+.15,i*w*.38,.067,1.15,w*.32);
+    for(let i=0;i<6;i++) {
+      const x=-18.2+i*3.6;
+      box(boat,chrome,x,3.82,s*5.1,.19,.14,.27);
+      box(boat,rub,x-.28,2.76,s*4.96,.32,.23,.20);
     }
   }
-
-  box(boat,white,-7.3,10.74,0,11,.26,6.22);
-  box(boat,glass,7.2,10.35,0,3.55,1.2,5.43);
-  box(boat,white,7.2,10.98,0,4.10,.19,6.12);
-  box(boat,red,12.70,8.48,4.73,.22,.25,.30);
-  box(boat,green,12.70,8.48,-4.73,.22,.25,.30);
-  cylinder(boat,chrome,9.0,12.53,0,.056,.078,2.60,7);
-  beam(boat,chrome,[9.02,12.9,-1.6],[9.02,12.9,1.6],.063);
-  box(boat,amber,9.02,13.85,0,.19,.20,.21);
   for (const s of [-1,1]) {
-    const sign=lettering(boat,'长江夜游',-6.5,9.92,s*3.68,8.1,.84,{glow:.9,backing:'#29404f'});
+    const sign=lettering(boat,'长江夜游',5.54,8.56,s*4.023,7.0,.55,{glow:.64,backing:'#29404f'});
     sign.rotation.y=s===1?0:Math.PI;
   }
-  for (let i=0;i<4;i++) {
-    const x=-14.4+i*2.76;
-    for(const z of [-2.33,2.33]){
-      cylinder(boat,deck,x,10.88,z,.42,.40,.115,10);
-      cylinder(boat,chrome,x,10.55,z,.055,.057,.64,8);
-    }
+  for(const z of [-1.02,1.02]) {
+    cylinder(boat,rub,23.33,4.03,z,.112,.146,.55,8);
+    beam(boat,chrome,[22.9,4.26,z],[24.46,4.08,z*.74],.038);
   }
   batchStatic(boat);
   return boat;

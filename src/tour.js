@@ -61,7 +61,7 @@ export function routeState(progress, time) {
 export function boatView(x, time, channel, angle=0) {
   const pose=boatPose(x,time,channel);
   const dx=Math.cos(pose.angle), dz=Math.sin(pose.angle);
-  const eye=[x+dx*9,pose.y+10.6,pose.z+dz*9];
+  const eye=[x+dx*14.7,pose.y+12.12,pose.z+dz*14.7];
   const heading=pose.angle + angle - .53;
   return aim(eye,[eye[0]+Math.cos(heading)*110,eye[1]+3.2,eye[2]+Math.sin(heading)*110],62);
 }

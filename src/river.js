@@ -143,7 +143,8 @@ export function addRiver(scene, renderer) {
         float flecks=noise2(current*vec2(1.3,3.7));
 
         vec2 fromBoat = p - boat.xy;
-        float behind = -dot(fromBoat, boat.zw) - 22.;
+        float along=dot(fromBoat,boat.zw);
+        float behind=-along-25.;
         float across = dot(fromBoat, vec2(-boat.w, boat.z));
         float stern=max(0.,behind), side=abs(across);
         float boundary=side-3.5-.236*stern;
@@ -153,9 +154,13 @@ export function addRiver(scene, renderer) {
         float foam=hullWave*smoothstep(.35,.83,noise2(vec2(behind*.36,across*.81)-vec2(clock*.62,0.)));
         float wash=(1.-smoothstep(.8,3.8+.076*stern,side))*wakeFade*(1.-smoothstep(13.,77.,behind));
         wash*=.4+.6*flecks;
+        float bowDistance=along-26.5;
+        float bowCurl=side-(.85+.57*max(0.,-bowDistance)+.059*pow(max(0.,-bowDistance),1.40));
+        float bowWash=exp(-pow(bowCurl/1.2,2.))*smoothstep(-15.,-8.,bowDistance)
+          *(1.-smoothstep(.1,2.2,bowDistance))*wake;
 
         vec2 slope=surfaceSlope(current,fine,footprint);
-        slope+=vec2(sign(across),-.37)*(hullWave-innerWave)*.37;
+        slope+=vec2(sign(across),-.37)*((hullWave-innerWave)*.37+bowWash*.38);
         float amplitude=(.022+view.y*.045)*distortion;
         vec3 normal=normalize(vec3(slope.x*amplitude,1.,slope.y*amplitude));
         vec3 ray=reflect(-view,normal);
@@ -177,7 +182,7 @@ export function addRiver(scene, renderer) {
         float ripple=clamp(.78+.32*broad+flecks*fine*.15,.65,1.15);
         vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
         vec3 color=darkWater + light*(.37+.61*fresnel)*ripple*vec3(1.025,.98,.95);
-        color+=vec3(.065,.084,.093)*(foam*.53+wash*.44);
+        color+=vec3(.065,.084,.093)*(foam*.53+wash*.44+bowWash*fine*.41);
         float fog=1.-exp(-distanceToEye*.00020);
         color=mix(color,mix(vec3(.027,.033,.048),vec3(.072,.089,.121),dusk),fog*.71);
         gl_FragColor = vec4(color,1.0);

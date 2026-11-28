@@ -46,6 +46,13 @@ function materials(maps) {
     ashlar:{map:maps.stone,normalMap:maps.stoneNormal,normalScale:new THREE.Vector2(.57,.57)},
     pavers:{map:maps.pavers,normalMap:maps.paversNormal,roughnessMap:maps.paversRoughness,
       normalScale:new THREE.Vector2(.47,.47)},
+    concrete:{map:maps.concrete,normalMap:maps.concreteNormal,roughnessMap:maps.concreteRoughness,
+      normalScale:new THREE.Vector2(.56,.56)},
+    tile:{map:maps.tile,normalMap:maps.tileNormal,roughnessMap:maps.tileRoughness,
+      normalScale:new THREE.Vector2(.62,.62)},
+    wood:{map:maps.wood,normalMap:maps.woodNormal,roughnessMap:maps.woodRoughness,
+      normalScale:new THREE.Vector2(.48,.48)},
+    grass:{map:maps.grass,normalMap:maps.grassNormal,normalScale:new THREE.Vector2(.43,.43)},
   };
   return function mat(key,color,options={}) {
     if (cache.has(key)) return cache.get(key);
@@ -61,7 +68,14 @@ function materials(maps) {
       map.repeat.set(...repeat);
       map.needsUpdate=true;
     }
-    const surfaceOptions=scanned[kind]??(map?{map,bumpMap:map,bumpScale:kind==='wood'?.025:.038}:{});
+    const surfaceOptions=scanned[kind]?{...scanned[kind]}:(map?{map,bumpMap:map,bumpScale:.038}:{});
+    if (scanned[kind]&&repeat) for (const channel of ['map','normalMap','roughnessMap']) {
+      if(!surfaceOptions[channel])continue;
+      const texture=surfaceOptions[channel].clone();
+      texture.repeat.set(...repeat);
+      texture.needsUpdate=true;
+      surfaceOptions[channel]=texture;
+    }
     const result=new THREE.MeshStandardMaterial({color,roughness:.80,...surfaceOptions,...standard});
     result.name=key;
     cache.set(key,result);
@@ -75,7 +89,9 @@ function bridgeModel(scene, mat) {
   bridge.position.set(center[0],0,center[1]);
   bridge.rotation.y=angle;
   const rnd=n=>{const a=Math.sin(n*127.1+19.71)*43758.5453;return a-Math.floor(a);};
-  const material=(color,options={})=>mat(color+JSON.stringify(options),color,options);
+  const concreteColors=new Set(['#c5c9c3','#e0e1d7','#9ca49f']);
+  const material=(color,options={})=>mat(color+JSON.stringify(options),color,
+    concreteColors.has(color)?{surface:'concrete',...options}:options);
   const api={
     group:bridge,
     DECK:24, rnd, font:(size,weight)=>`${weight} ${size}px "Microsoft YaHei",sans-serif`,
@@ -93,6 +109,12 @@ function bridgeModel(scene, mat) {
       const shape=new THREE.Shape(zy.map(([z,y])=>new THREE.Vector2(-z,y)));
       const geo=new THREE.ExtrudeGeometry(shape,{depth:x1-x0,bevelEnabled:false,curveSegments:1});
       geo.rotateY(Math.PI/2);
+      const uv=geo.getAttribute('uv'), pos=geo.getAttribute('position');
+      const normals=geo.getAttribute('normal');
+      for(let i=0;i<uv.count;i++){
+        if(Math.abs(normals.getY(i))>.53)uv.setXY(i,(x0+pos.getX(i))/4.1,pos.getZ(i)/3.25);
+        else uv.setXY(i,(x0+pos.getX(i))/4.7,pos.getY(i)/2.15);
+      }
       return mesh(bridge,geo,ma,x0);
     },
     texture, material,
@@ -110,13 +132,17 @@ function bridgeModel(scene, mat) {
   info.cableMaterial.emissive.set('#79b6d2');
   info.cableMaterial.emissiveIntensity=.79;
   const deckRed=mat('桥面红色泛光','#d14139',{emissive:'#ff3727',emissiveIntensity:1.46});
-  const lowerIce=mat('桥墩蓝绿近水光','#619cb4',{emissive:'#39a6d1',emissiveIntensity:.82});
+  const lowerIce=mat('桥墩蓝绿近水光','#619cb4',{surface:'concrete',emissive:'#39a6d1',emissiveIntensity:.66});
+  const joints=mat('桥腹节段接缝','#626868',{surface:'concrete',roughness:.93});
   for(const side of [-1,1]){
     for(let x=-462;x<462;x+=34){
       const length=Math.min(34,462-x);
       box(bridge,deckRed,x+length/2,22.96,side*10.61,length-.14,.28,.19);
     }
     for(const x of [-348,0,348]) box(bridge,lowerIce,x,3.6,side*5.77,9.6,6.7,.26);
+  }
+  for(let x=-435;x<449;x+=18){
+    box(bridge,joints,x,21.349,0,.066,.021,17.3);
   }
   batchStatic(bridge);
   return {bridge,info};
@@ -166,24 +192,36 @@ function walkers(parent, mat) {
   const palette=['#5f4c43','#5e6369','#8b6f5c','#384b51','#858681','#394252','#815047'];
   const dark=mat('散步行人长裤','#373a43');
   const skin=mat('散步行人面色','#a9826d');
+  const soles=mat('散步行人鞋面','#292c31');
+  const torso=new THREE.SphereGeometry(1,12,9);
+  const head=new THREE.SphereGeometry(1,12,9);
+  const upperLeg=new THREE.CylinderGeometry(.057,.085,.405,9);
+  const lowerLeg=new THREE.CylinderGeometry(.048,.063,.398,9);
+  const upperArm=new THREE.CylinderGeometry(.048,.070,.305,9);
+  const lowerArm=new THREE.CylinderGeometry(.042,.053,.246,9);
   const people=[];
   for(let i=0;i<30;i++){
     const person=group(parent,'滨江行人');
     const top=mat(palette[i%palette.length],palette[i%palette.length]);
     const h=.86+(i%13)*.014;
     person.scale.setScalar(h);
-    box(person,top,0,1.16,0,.28,.53,.42);
-    mesh(person,new THREE.SphereGeometry(.13,8,6),skin,.015,1.55,0);
-    mesh(person,new THREE.SphereGeometry(.118,8,5),dark,-.02,1.61,0);
+    mesh(person,torso,top,0,1.12,0).scale.set(.151,.315,.209);
+    cylinder(person,skin,.019,1.429,0,.051,.061,.13,9);
+    mesh(person,head,skin,.032,1.56,0).scale.set(.106,.136,.104);
+    mesh(person,head,dark,-.006,1.606,0).scale.set(.109,.105,.108);
+    mesh(person,torso,dark,0,.858,0).scale.set(.124,.148,.171);
     const legs=[], arms=[];
     for(const side of [-1,1]){
-      const thigh=group(person,'');thigh.position.set(0,.83,side*.11);
-      box(thigh,dark,0,-.27,0,.133,.58,.149);
-      box(thigh,dark,.036,-.62,0,.20,.11,.143);
-      legs.push(thigh);
-      const arm=group(person,'');arm.position.set(0,1.38,side*.245);
-      box(arm,top,0,-.145,0,.13,.32,.13);
-      box(arm,skin,0,-.36,0,.094,.15,.108);
+      const thigh=group(person,'');thigh.position.set(0,.853,side*.095);
+      mesh(thigh,upperLeg,dark,0,-.18,0);
+      const shin=group(thigh,'');shin.position.set(0,-.38,0);
+      mesh(shin,lowerLeg,dark,0,-.191,0);
+      mesh(shin,torso,soles,.053,-.433,0).scale.set(.136,.047,.066);
+      legs.push({thigh,shin});
+      const arm=group(person,'');arm.position.set(.013,1.366,side*.199);
+      mesh(arm,upperArm,top,0,-.106,side*.013);
+      mesh(arm,lowerArm,top,.039,-.351,side*.024).rotation.z=.19;
+      mesh(arm,head,skin,.075,-.49,side*.023).scale.set(.044,.075,.047);
       arms.push(arm);
     }
     const origin=i<18?-106+i*17.7:2422+(i-18)*13.5;
@@ -198,8 +236,10 @@ function walkers(parent, mat) {
       person.rotation.y=-Math.atan2(park(x+1)-park(x-1),2)+(facing<0?Math.PI:0);
       const stride=Math.sin(time*5.1+phase)*.36;
       for(let i=0;i<2;i++){
-        legs[i].rotation.z=i===0?stride:-stride;
-        arms[i].rotation.z=i===0?-stride*.73:stride*.73;
+        const step=i===0?stride:-stride;
+        legs[i].thigh.rotation.z=step;
+        legs[i].shin.rotation.z=Math.max(0,-step)*.64;
+        arms[i].rotation.z=-step*.68;
       }
     }
   };
@@ -218,13 +258,22 @@ export function makeWorld(scene, maps) {
   pavilion.rotation.y=Math.PI-.48;
   buildPavilion(pavilion,mat);
   batchStatic(pavilion);
-  const floodlights = [
-    [-13,14,22,184],[-8,13,-4,94],[13,16,14,133],[10,22,24,193],[-1,24,-12,145],
+  pavilion.traverse(node=>{
+    if(!node.isMesh||node.material.transparent)return;
+    node.castShadow=node.material.emissiveIntensity<1.5;
+    node.receiveShadow=true;
+  });
+  const wash = [
+    {position:[21,11.6,29],target:[1.8,23,4.5],color:'#ffb67c',intensity:365},
+    {position:[-24,14.6,25],target:[-4,25,6.3],color:'#ffab70',intensity:405},
+    {position:[1.9,13,-11],target:[1,25.5,-1],color:'#ffc28d',intensity:270},
+    {position:[27,24,2],target:[4,24.5,5],color:'#ffd3a7',intensity:220},
   ];
-  for (const [x,y,z,intensity] of floodlights) {
-    const light=new THREE.PointLight('#ffb275',intensity,35,2);
-    light.position.set(x,y,z);
-    scene.add(light);
+  for (const {position,target,color,intensity} of wash) {
+    const light=new THREE.SpotLight(color,intensity,50,.65,.83,2);
+    light.position.set(...position);
+    light.target.position.set(...target);
+    scene.add(light,light.target);
   }
 
   const {bridge,info}=bridgeModel(scene,mat);

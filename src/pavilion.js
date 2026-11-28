@@ -1,63 +1,92 @@
 import * as THREE from 'three';
-import { TAU, beam, box, cylinder, grid, group, lettering, mesh, orb, tube } from './geometry.js';
+import { TAU, beam, box, cylinder, grid, group, lettering, mesh, orb, randomFrom, texture, tube } from './geometry.js';
 
 // Photograph-informed eaves, stone plinth, lattice and ceremonial gate from 宜昌十景.
-export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style = 'pavilion', ribs = true }) {
+export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style = 'pavilion', ribs = true, gabled = false }) {
   const pavilion = style === 'pavilion';
-  const tile = set.mat(`屋瓦 ${style}`, pavilion ? '#716052' : '#514a42', {
-    side: THREE.DoubleSide, surface: 'tile', roughness: .71, normal: .49,
-    emissive:'#a85123', emissiveIntensity: .22,
+  const tile = set.mat(`屋瓦 ${style}`, pavilion ? '#b98556' : '#776351', {
+    side: THREE.DoubleSide, surface: 'tile', roughness: .74,
+    emissive:'#773418', emissiveIntensity: .24,
   });
   const trim = set.mat(`檐口 ${style}`, pavilion ? '#a3854f' : '#534a3f', {
     surface: 'wood', roughness: .76, metalness: pavilion ? .19 : 0,
-    emissive: pavilion ? '#df832f' : '#000000', emissiveIntensity: pavilion ? .83 : 0,
+    emissive: pavilion ? '#c4712f' : '#000000', emissiveIntensity: pavilion ? .48 : 0,
   });
-  const edge = set.mat(`滴水瓦 ${style}`, pavilion ? '#7c755f' : '#504e45', { surface: 'tile', normal: .33 });
-  const rafters = set.mat(`椽木 ${style}`, pavilion ? '#79432b' : '#4e4033', {
-    surface: 'wood', normal: .61, emissive:'#bf5d21', emissiveIntensity:.48,
+  const edge = set.mat(`滴水瓦 ${style}`, pavilion ? '#a68151' : '#66574a', { surface: 'tile', roughness:.78 });
+  const rafters = set.mat(`椽木 ${style}`, pavilion ? '#96593b' : '#5a4638', {
+    surface: 'wood', emissive:'#8d3e21', emissiveIntensity:.29,
   });
-  const strip = set.mat('檐口下沿照明', '#dfac6a', { emissive:'#ff9e40', emissiveIntensity:2.08 });
+  const ridge = set.mat('正脊浅色琉璃', '#d1ad78', { surface: 'tile', emissive:'#d99750',emissiveIntensity:.34 });
+  const panel = set.mat('山花粉墙与木板', '#d8bc93', { surface: 'wood',roughness:.88,side:THREE.DoubleSide });
+  const strip = set.mat('檐口下沿照明', '#d8a168', { emissive:'#ffc26d', emissiveIntensity:1.68 });
   const halfWidth = width / 2, halfDepth = depth / 2;
+  const hip = gabled ? .55 : 1;
+  const shoulder = 1 - hip * .39;
   function point(side, u, v) {
     const along = u * 2 - 1;
     const curve = y + rise * Math.pow(v, 1.48) + lift * Math.pow(Math.abs(along) * (1 - v), 6);
-    if (side < 2) return [x + along * halfWidth * (1 - v * .39), curve, z + (side ? -1 : 1) * halfDepth * (1 - v)];
-    return [x + (side === 2 ? 1 : -1) * halfWidth * (1 - v * .39), curve, z + along * halfDepth * (1 - v)];
+    const taper=1-Math.min(hip,v)*.39;
+    if (side < 2) return [x + along * halfWidth * taper, curve, z + (side ? -1 : 1) * halfDepth * (1 - v)];
+    return [x + (side === 2 ? 1 : -1) * halfWidth * taper, curve, z + along * halfDepth * (1 - v)];
   }
   for (let face = 0; face < 4; face++) {
-    grid(parent, tile, 42, 15, (u, v) => point(face, u, v), {
-      texture: (_, u, v) => [u * (face < 2 ? width : depth) / 2.9, v * (face < 2 ? depth : width) / 5.8],
+    const end=face<2?1:hip;
+    grid(parent, tile, 46, 22, (u, v) => point(face, u, v*end), {
+      texture: (_, u, v) => [u * (face < 2 ? width : depth) / 3.4, v*end * (face < 2 ? depth : width) / 4.15],
     });
     const eave = Array.from({ length: 17 }, (_, i) => point(face, i / 16, 0));
-    tube(parent, trim, eave, width * .008);
+    tube(parent, trim, eave, width * .0066);
     if (pavilion) {
-      const line = eave.map(([px, py, pz]) => [px, py - .13, pz]);
-      tube(parent, strip, line, width * .0032);
+      const line = eave.map(([px, py, pz]) => [px + (x-px)*.013, py-.134, pz+(z-pz)*.023]);
+      tube(parent, strip, line, width * .0021);
     }
     if (!ribs) continue;
     const count = Math.round((face < 2 ? width : depth) / (pavilion ? .275 : .38));
     for (let i = 0; i <= count; i++) {
-      const line = Array.from({ length: 5 }, (_, j) => {
-        const [px, py, pz] = point(face, i / count, j / 4);
-        return [px, py + .025 * (width / 14), pz];
+      const line = Array.from({ length: 8 }, (_, j) => {
+        const [px, py, pz] = point(face, i / count, j / 7 * end);
+        return [px, py + .04*(width/20), pz];
       });
-      const radius = width * (pavilion ? .0030 : .0035);
+      const radius = width * (pavilion ? .00375 : .0035);
       tube(parent, edge, line, radius, 5);
       const [px, py, pz] = point(face, i / count, 0);
-      const start = line[0], end = line[1];
-      const vx = start[0] - end[0], vz = start[2] - end[2], length = Math.hypot(vx, vz);
+      const start = line[0], tip = line[1];
+      const vx = start[0] - tip[0], vz = start[2] - tip[2], length = Math.hypot(vx, vz);
       beam(parent, rafters, [px + vx / length * .13, py - .09, pz + vz / length * .13],
-        [end[0], end[1] - .23, end[2]], radius * 1.25);
+        [tip[0], tip[1] - .19, tip[2]], radius * 1.43);
       const cap = cylinder(parent, edge, px + vx / length * .048, py - .007, pz + vz / length * .048, radius * 1.24, radius, .104, 8);
       cap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(vx, 0, vz).normalize());
     }
   }
-  beam(parent, trim, [x - halfWidth * .63, y + rise, z], [x + halfWidth * .63, y + rise, z], width * .025);
+  beam(parent, ridge, [x-halfWidth*shoulder,y+rise,z], [x+halfWidth*shoulder,y+rise,z], width*.016);
+  for (const face of [0,1]) for (const side of [-1,1]) {
+    const tiles=Array.from({length:13},(_,i)=>point(face,side>0?1:0,i/12)
+      .map((component,j)=>j===1?component+.114:component));
+    tube(parent,ridge,tiles,width*.006);
+  }
+  if(gabled)for(const side of [-1,1]){
+    const short=side>0?2:3;
+    const a=point(short,0,hip), c=point(short,1,hip), b=[a[0],y+rise,z];
+    const gable=new THREE.BufferGeometry();
+    gable.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c],3));
+    gable.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,.5,1,1,0],2));
+    gable.computeVertexNormals();
+    mesh(parent,gable,panel);
+    beam(parent,trim,a,b,.133);
+    beam(parent,trim,b,c,.133);
+    beam(parent,rafters,a,c,.141);
+    for(let i=-2;i<=2;i++){
+      const zz=z+i*(c[2]-a[2])*.123;
+      const top=b[1]-(b[1]-a[1])*Math.abs(i)/4.08;
+      beam(parent,rafters,[a[0]+side*.027,a[1]+.05,zz],[a[0]+side*.027,top-.12,zz],.067);
+    }
+    orb(parent,ridge,b[0]+side*.11,(b[1]+a[1])*.5+.16,z,.13,.24,.24);
+  }
   if (pavilion) {
     for (const s of [-1, 1]) {
-      tube(parent, trim, [[x + s * halfWidth * .51, y + rise, z],
-        [x + s * halfWidth * .64, y + rise + lift * .32, z],
-        [x + s * halfWidth * .66, y + rise + lift * .72, z]], width * .013);
+      tube(parent, ridge, [[x+s*halfWidth*(shoulder-.12),y+rise,z],
+        [x+s*halfWidth*(shoulder+.02),y+rise+lift*.32,z],
+        [x+s*halfWidth*(shoulder+.04),y+rise+lift*.65,z]], width*.010);
       for (const face of [0, 1]) {
         const [px, py, pz] = point(face, s > 0 ? 1 : 0, 0);
         const inward = face ? 1 : -1;
@@ -142,23 +171,98 @@ function steps(parent, material, x, top, front, w, run, count) {
 }
 
 function lantern(set, parent, x, y, z, radius) {
-  const silk = set.mat('朱红灯笼', '#a83721', { emissive: '#a92b15', emissiveIntensity: .37, roughness: .74 });
+  const silk = set.mat('朱红灯笼', '#bd4b29', { emissive: '#c74323', emissiveIntensity: .59, roughness: .74 });
+  const ribs = set.mat('灯笼篾条', '#a45130', { roughness:.72 });
   const gold = set.mat('灯笼铜箍', '#c08d48', { metalness: .32 });
   orb(parent, silk, x, y, z, radius, radius * 1.07, radius);
+  for(let i=0;i<9;i++){
+    const a=i/9*TAU;
+    const arc=Array.from({length:9},(_,j)=>{
+      const p=(.11+j/8*.78)*Math.PI;
+      return [x+Math.cos(a)*radius*1.015*Math.sin(p),y+Math.cos(p)*radius*1.075,z+Math.sin(a)*radius*1.015*Math.sin(p)];
+    });
+    tube(parent,ribs,arc,.009,5);
+  }
   cylinder(parent, gold, x, y + radius, z, radius * .38, radius * .38, .07, 10);
   cylinder(parent, gold, x, y - radius, z, radius * .37, radius * .30, .13, 10);
+  cylinder(parent, ribs, x, y-radius-.20, z, radius*.055, radius*.128, .31, 7);
   beam(parent, gold, [x, y + radius, z], [x, y + radius * 1.84, z], .023);
 }
 
+function parchment(index) {
+  const glow = texture(144,112,(ctx,w,h)=>{
+    const rnd=randomFrom(541+index*16);
+    const gradient=ctx.createRadialGradient(w*(.27+index*.16),h*.55,3,w*.46,h*.58,w*.62);
+    gradient.addColorStop(0,['#e2c6a1','#c99872','#ecd8b4','#837356'][index]);
+    gradient.addColorStop(.55,['#ab7e58','#9d6543','#c5a178','#654638'][index]);
+    gradient.addColorStop(1,'#51372c');
+    ctx.fillStyle=gradient;
+    ctx.fillRect(0,0,w,h);
+    for(let i=0;i<620;i++){
+      ctx.fillStyle=i%2?'rgba(248,219,176,.09)':'rgba(43,31,24,.10)';
+      ctx.fillRect(rnd()*w,rnd()*h,.75+rnd()*3,.65+rnd()*.7);
+    }
+  });
+  return new THREE.MeshStandardMaterial({name:'格扇透纸与室内光',map:glow,emissiveMap:glow,
+    color:'#d3b691',emissive:'#ffd7a4',emissiveIntensity:[1.08,.73,1.26,.35][index],roughness:.96});
+}
+
+function plinthRelief(set, parent, run, depth, frontStairs) {
+  const tile=set.mat('台基青石面板','#a69b86',{surface:'ashlar',roughness:.93});
+  const frame=set.mat('台基线脚磨边','#c3b198',{surface:'concrete',roughness:.89});
+  const shadow=set.mat('台基压缝','#423c32',{surface:'concrete',roughness:.96});
+  const carving=set.mat('台基浅浮雕','#b6a48b',{surface:'concrete',roughness:.92});
+  for(const [y,h,w] of [[.24,.23,.24],[.52,.09,.15],[1.97,.15,.21],[2.33,.098,.28],[2.66,.17,.18]]){
+    box(parent,frame,0,y,depth,run,h,w);
+  }
+  const count=Math.round(run/2.63), span=run/count;
+  for(let i=0;i<count;i++){
+    const x=(i+.5)*span-run*.5;
+    if(frontStairs&&Math.abs(x)<4.53)continue;
+    box(parent,shadow,x,1.24,depth-.011,span-.06,1.28,.087);
+    box(parent,tile,x,1.24,depth+.05,span-.125,1.18,.075);
+    const border=[
+      [x-span*.409,.75,depth+.096],[x+span*.409,.75,depth+.096],
+      [x+span*.409,1.74,depth+.096],[x-span*.409,1.74,depth+.096],
+    ];
+    for(let j=0;j<border.length;j++)beam(parent,frame,border[j],border[(j+1)%border.length],.039);
+    const scroll=Array.from({length:21},(_,j)=>{
+      const u=j/20;
+      return [x+(u-.5)*span*.69,1.24+.127*Math.sin(u*TAU*1.68),depth+.105];
+    });
+    tube(parent,carving,scroll,.035,5);
+    for(const sign of [-1,1]){
+      const points=Array.from({length:15},(_,j)=>{
+        const a=j/14*TAU*1.18, r=.025+.16*j/14;
+        return [x+sign*(span*.21+r*Math.cos(a)),1.32+r*.67*Math.sin(a),depth+.112];
+      });
+      tube(parent,carving,points,.026,5);
+    }
+  }
+}
 
 export function buildPavilion(root, mat) {
   const set = { mat };
   const base = group(root, '青石须弥座与汉白玉栏');
-  const stone = mat('须弥座青石', '#a6a094', { surface: 'concrete', meters: 1.98, normal: .53 });
+  const stone = mat('须弥座青石', '#a6a094', { surface: 'ashlar', repeat:[4,1],roughness:.88 });
   const rim = mat('青石浮雕', '#b8ad9b', { surface: 'concrete', meters: 1.43, normal: .64 });
   box(base, stone, 0, 1.42, -6.7, 28.4, 2.84, 20.8);
   box(base, rim, 0, 2.46, -6.7, 29.6, .38, 21.7);
   box(base, stone, 0, 3.01, -6.7, 30.5, .38, 22.1);
+  const northBase=group(base,'江侧须弥座正面雕板');
+  northBase.rotation.y=Math.PI;
+  northBase.position.z=-17.03;
+  plinthRelief(set,northBase,28.35,.09,false);
+  plinthRelief(set,base,28.35,3.73,true);
+  for(const sign of [-1,1]){
+    const side=group(base,'须弥座山向雕板');
+    side.position.set(sign*14.13,0,-6.7);
+    side.rotation.y=sign*Math.PI*.5;
+    plinthRelief(set,side,20.62,.10,false);
+    carvedRail(set,side,-9.65,9.62,.51,3.21,10);
+  }
+  rail(set,base,-14.66,-17.43,14.66,-17.43,3.20,.88,'stone',15);
+  carvedRail(set,northBase,-14.66,14.66,.45,3.20,15);
   steps(base, stone, 0, 3.11, 4.15, 7.2, 6.5, 16);
   const ramp = box(base, rim, 0, 1.65, 7.43, 1.45, .21, 7.34);
   ramp.rotation.x = .441;
@@ -186,7 +290,7 @@ export function buildPavilion(root, mat) {
   const plaster = mat('檐下灰白粉墙', '#c9b49a', { surface: 'concrete', meters: 2.80, normal: .29 });
   const gold = mat('走金彩绘', '#b49057', { roughness: .45, emissive: '#af6b23', emissiveIntensity: .23 });
   const teal = mat('青绿色额枋', '#365959', { surface: 'wood', normal: .44 });
-  const warm = mat('格窗内暖光', '#b17c53', { emissive: '#e3974a', emissiveIntensity: 1.12 });
+  const warm=Array.from({length:4},(_,i)=>parchment(i));
   const thresholds = mat('格扇门槛与浮雕', '#674539', { surface: 'wood', meters: 2.5, normal: .53 });
   for (const [i, level] of [[3.2, 19.1, 13.2, 5.3], [8.8, 16.7, 11.7, 4.65], [13.65, 13.4, 9.5, 3.95], [17.75, 10.9, 7.6, 3.8]].entries()) {
     const [floor, width, depth, height] = level, z = -6.7, eave = floor + height;
@@ -196,19 +300,22 @@ export function buildPavilion(root, mat) {
       const front = z + face * depth / 2;
       for (let j = 0; j <= 4; j++) {
         const x = (j / 4 - .5) * width;
-        cylinder(facade, red, x, floor + height / 2, front, .25, .30, height, 12);
+        cylinder(facade, red, x, floor + height / 2, front, .25, .30, height, 18);
         const coil = Array.from({ length: 20 }, (_, k) => {
           const a = k * .81;
           return [x + Math.cos(a) * .278, floor + .31 + k / 19 * (height - .65), front + Math.sin(a) * .278];
         });
         tube(facade, dragon, coil, .050, 4);
+        const dragonHead=coil[coil.length-1];
+        orb(facade,dragon,...dragonHead,.14,.12,.16);
         box(facade, plaster, x, floor + .11, front, .70, .21, .71);
         brackets(set, facade, x, eave - .98, front + face * .19, face, i ? .85 : 1.02);
         if (j > 3) continue;
         const cx = x + width * .125, span = width * .25;
         box(facade, plaster, cx, floor + height * .43, front - face * .59, span, height * .82, .23);
         box(facade, oak, cx, floor + height * .42, front - face * .42, span * .78, height * .72, .18);
-        box(facade, j % 3 !== 1 || i === 1 ? warm : oak, cx, floor + height * .53, front - face * .30, span * .69, height * .42, .05);
+        box(facade, j % 3 !== 1 || i === 1 ? warm[(i+j+(face>0?1:0))%4] : oak,
+          cx, floor + height * .53, front - face * .30, span * .69, height * .42, .05);
         for (let k = -3; k <= 3; k++) {
           box(facade, oak, cx + k * span * .091, floor + height * .53, front - face * .215, .10, height * .44, .13);
         }
@@ -232,18 +339,25 @@ export function buildPavilion(root, mat) {
     for (const sign of [-1, 1]) {
       const x = sign * width * .5;
       for (const column of [-.25, 0, .25]) cylinder(facade, red, x, floor + height * .5, z + depth * column, .23, .29, height, 12);
+      const decorative=group(facade,'山向额枋与斜出斗拱');
+      decorative.position.set(x,0,z);
+      decorative.rotation.y=sign*Math.PI*.5;
+      paintBand(set,decorative,0,eave-.59,.25,depth+.17,.36,i%2===0);
+      for(const point of [-.43,-.25,0,.25,.43])brackets(set,decorative,point*depth,eave-1.03,.13,1,.67);
       for (let j = 0; j < 4; j++) {
         const center = z + (j - 1.5) * depth * .25;
         const front = x - sign * .34, pitch = depth * .25;
         box(facade, oak, front, floor + height * .46, center, .18, height * .83, pitch * .93);
-        box(facade, (i + j) % 5 === 2 ? oak : warm, front + sign * .11, floor + height * .54, center, .07, height * .41, pitch * .82);
+        box(facade, (i+j)%5===2?oak:warm[(i*3+j+(sign>0?2:0))%4],front+sign*.11,
+          floor+height*.54,center,.07,height*.41,pitch*.82);
         for (let k = -2; k <= 2; k++) box(facade, oak, front + sign * .16, floor + height * .54, center + k * pitch * .15, .11, height * .45, .074);
         for (const r of [.31,.48,.65,.76]) box(facade, thresholds, front + sign * .17, floor + height * r, center, .11, .09, pitch * .85);
       }
       box(facade, teal, x, eave - .53, z, .37, .41, depth+.4);
     }
     const tiles = group(hall, `第 ${i + 1} 层歇山瓦顶`);
-    roof(set, tiles, { y: eave, z, width: width + (i ? 3.9 : 5.2), depth: depth + 4.8, rise: i === 3 ? 3.64 : 1.42, lift: 1.37 - i * .068 });
+    roof(set,tiles,{y:eave,z,width:width+(i?3.9:5.2),depth:depth+4.8,
+      rise:i===3?3.64:1.42,lift:1.37-i*.068,gabled:i===3});
   }
   box(hall, red, 0, 16.09, -1.44, 2.62, 3.06, .21);
   lettering(hall, '鎮江閣', 0, 16.09, -1.315, 2.25, 2.78, { vertical: true, serif: true, backing: '#3d2721', glow: .18 });
@@ -263,16 +377,18 @@ export function buildPavilion(root, mat) {
     ink: '#e5bd71', backing: '#413a32', serif: true, glow: .19,
   });
   for (const x of [-6.73, -3.13, -1.64, 0, 1.64, 3.13, 6.73]) brackets(set, portal, x, 5.87, 16.47, 1, .96);
-  roof(set, portal, { y: 6.26, z: 16.16, width: 18.24, depth: 4.75, rise: 1.30, lift: .69 });
+  roof(set, portal, { y: 6.26, z: 16.16, width: 18.24, depth: 4.75, rise: 1.30, lift: .69, gabled:true });
 }
 
 function rail(set, parent, x0, z0, x1, z1, y, height, style, count) {
-  const stone = set.mat('汉白玉栏杆', '#c1b7a1', { roughness: .86 });
+  const stone = set.mat('汉白玉栏杆', '#d1c3aa', { surface:'concrete',roughness: .87 });
   for (let i = 0; i <= count; i++) {
     const u = i / count;
     const x = THREE.MathUtils.lerp(x0, x1, u), z = THREE.MathUtils.lerp(z0, z1, u);
-    box(parent, stone, x, y + height * .5, z, .25, height, .27);
-    box(parent, stone, x, y + height, z, .34, .13, .35);
+    box(parent,stone,x,y+height*.49,z,.23,height*.92,.26);
+    box(parent,stone,x,y+height*.12,z,.32,height*.24,.34);
+    box(parent,stone,x,y+height*.91,z,.30,.10,.32);
+    orb(parent,stone,x,y+height+.017,z,.163,.099,.162);
   }
   beam(parent, stone, [x0, y + height * .67, z0], [x1, y + height * .67, z1], .14);
 }

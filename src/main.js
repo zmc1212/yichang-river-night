@@ -35,6 +35,10 @@ async function setup() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const sky=addSky(scene);
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(scene,.032,.1,18000).texture;
+  scene.environmentIntensity=.54;
+  pmrem.dispose();
   const river=addRiver(scene,renderer);
   const maps=await loadSurfaces();
   const world=makeWorld(scene,maps);
@@ -290,11 +294,16 @@ async function setup() {
   });
   canvas.addEventListener('webglcontextrestored',()=>{
     resize();
+    renderer.shadowMap.needsUpdate=true;
     draw(currentView);
     $('loading').hidden=true;
   });
 
   resize();
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
   const opening=getView();
   draw(opening);
   refresh();

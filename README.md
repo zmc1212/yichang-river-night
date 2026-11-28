@@ -23,3 +23,8 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 - 滨江树冠由独立枝杈和扫描叶片组成。护岸增加台阶剖面，花岗岩铺面接收不同范围的路灯和墙面光。石材、木材、铺面与叶片复用《宜昌十景》的贴图。[ambientCG 许可](https://docs.ambientcg.com/license/) · [Poly Haven 叶片来源](https://polyhaven.com/a/tree_small_02)
 - 水面根据波纹方向扰动实时镜像。近处显示细碎高光，远处的桥灯和窗口倒影随距离合并，船尾的碎浪随船移动。
 - 立面原稿由 Codex 原生生图生成。官方 Images API 请求返回 `expired_secret_key` 后改用原生工具。成功的[提示词](scripts/material-source/riverfront-facade-v2.txt)与[原稿](scripts/material-source/riverfront-facade-v2.png)随项目保存。原稿 SHA-256 为 `7707292748dc9cde165ec6c6116872c0a23cc522b839d9c06e5cdd980a0d4f91`。
+
+## 第三版 · 临江近景
+
+- 补建镇江阁歇山侧面的三角山花、檐下额枋与斗拱，以及朝江台基的石雕栏板。屋瓦、漆木、草地和桥腹混凝土沿用《宜昌十景》的 CC0 材质。阁体投光与步道灯分别照亮墙面、石材和近处树冠。 [镇江阁建筑形制](https://ylj.yichang.gov.cn/content-43970-961458-1.html) · [湖北日报夜间航拍](https://news.hubeidaily.net/pc/c_5464648.html)
+- 游船按宜昌夜游船实拍重做了弧形船艏、层层收进的甲板和冷暖舱灯。船型和内部布局采用取景近似。船艏的短波与船尾水纹使用同一船位，过桥时可从水面同时看到桥灯与船灯。 [新华网首航图片](https://hb.cri.cn/n/20250527/a87893ec-18ff-f21f-e3c8-43121cf1c608.html)

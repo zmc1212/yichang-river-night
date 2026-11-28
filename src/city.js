@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildSkyline } from './architecture.js';
-import { batchStatic, beam, box, group, instances, mesh, randomFrom, texture } from './geometry.js';
+import { batchStatic, beam, box, cylinder, group, instances, mesh, randomFrom, texture, tube } from './geometry.js';
 import { buildVegetation } from './vegetation.js';
 import map from './map.json';
 
@@ -83,18 +83,34 @@ function makeTerrain(parent, mat) {
   slope.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 hillside;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nhillside=position;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 hillside;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
+      #include <common>
+      varying vec3 hillside;
+      float canopyHash(vec2 p) {
+        vec3 state=fract(vec3(p.xyx)*.1031);
+        state+=dot(state,state.yzx+19.19);
+        return fract((state.x+state.y)*state.z);
+      }
+      float canopyNoise(vec2 p) {
+        vec2 corner=floor(p), blend=fract(p);
+        blend=blend*blend*(3.-2.*blend);
+        return mix(mix(canopyHash(corner),canopyHash(corner+vec2(1,0)),blend.x),
+          mix(canopyHash(corner+vec2(0,1)),canopyHash(corner+1.),blend.x),blend.y);
+      }
+    `)
       .replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
         vec2 p=hillside.xz;
         float hillGlow=exp(-dot((p-vec2(1760.,980.))/vec2(248.,154.),(p-vec2(1760.,980.))/vec2(248.,154.)));
         float second=exp(-dot((p-vec2(1985.,895.))/vec2(201.,110.),(p-vec2(1985.,895.))/vec2(201.,110.)));
-        float crown=clamp(.54+.22*sin(p.x*.24+cos(p.y*.23))+.23*sin(p.y*.66+p.x*.53)
-          +.10*sin(p.x*1.71+p.y*1.47),.19,1.0);
-        float scallops=.62+.38*sin(p.x*.041+p.y*.026+sin(p.y*.049));
-        diffuseColor.rgb*=.46+.76*crown;
-        totalEmissiveRadiance+=hillGlow*crown*scallops*vec3(.016,.042,.033)
-          +second*(.29+.71*crown)*vec3(.008,.023,.032);
+        float footprint=max(length(dFdx(p)),length(dFdy(p)));
+        float fine=1.-smoothstep(1.7,4.2,footprint);
+        float groves=canopyNoise(p*vec2(.081,.124));
+        float crowns=canopyNoise(p*.29+vec2(groves*2.2,groves*1.3));
+        float density=.26+.50*groves+.24*mix(.47,crowns,fine);
+        diffuseColor.rgb*=.45+.80*density;
+        totalEmissiveRadiance+=hillGlow*density*(.40+.60*groves)*vec3(.017,.047,.035)
+          +second*(.27+.73*density)*vec3(.008,.026,.034);
       `);
   };
   mesh(land, geometry, slope);
@@ -136,7 +152,7 @@ function waterfront(parent, mat) {
   const gravel=mat('季节性露滩','#807667',{surface:'ashlar',side:THREE.DoubleSide});
   const walk=mat('江滩步道花岗岩','#989185',{surface:'pavers',side:THREE.DoubleSide});
   const parkStone=mat('滨江广场','#a29a8e',{surface:'pavers',side:THREE.DoubleSide});
-  const parkGround=mat('沿江公园地被','#47523b',{surface:'rock',side:THREE.DoubleSide});
+  const parkGround=mat('沿江公园地被','#565a45',{surface:'grass',side:THREE.DoubleSide});
   const asphalt=mat('沿江大道沥青','#393c3d',{surface:'rock',side:THREE.DoubleSide});
   const rail=mat('栏杆铁件','#494845',{metalness:.25});
   const rim=mat('沿江扶手暖光','#a28669',{emissive:'#ad6933',emissiveIntensity:.38});
@@ -167,6 +183,7 @@ function waterfront(parent, mat) {
     });
   }
   strip(shore,parkStone,left,max,x=>[[pathY-.13,park(x)+5],[pathY-.12,park(x)-7]]);
+  strip(shore,walk,left,max,x=>[[pathY-.095,park(x)-6.95],[pathY-.092,park(x)-7.23]]);
   strip(shore,parkGround,left,max,x=>[[pathY-.13,park(x)-7],[pathY-.16,road(x)+13]]);
   strip(shore,asphalt,left,max,x=>[[pathY-.17,road(x)+12.9],[pathY-.16,road(x)-13.2]]);
   strip(shore,parkStone,left,max,x=>[[pathY-.13,road(x)-13],[pathY-.14,road(x)-18]]);
@@ -188,7 +205,7 @@ function waterfront(parent, mat) {
     c.fillStyle=glow;
     c.fillRect(0,0,w,h);
   });
-  const glowMaterial=new THREE.MeshBasicMaterial({map:glowMap,transparent:true,opacity:.49,
+  const glowMaterial=new THREE.MeshBasicMaterial({map:glowMap,transparent:true,opacity:.46,
     depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
   const glowGeometry=new THREE.PlaneGeometry(1,1);
   const glowInstances=[];
@@ -200,19 +217,40 @@ function waterfront(parent, mat) {
       beam(shore,rail,[x,pathY+.27,z],[x+8,pathY+.27,park(x+8)+4.25],.040,.06);
     }
   }
+  const shade=mat('滨江灯铸铝灯罩','#4a4b48',{metalness:.37,roughness:.51});
   for(let x=left+15;x<max-15;x+=23.5) {
     const z=park(x)-3.9;
-    poles.push({pos:[x,pathY+2.22,z],scale:[.095,4.40,.095]});
-    lamps.push({pos:[x,pathY+4.45,z-.16],scale:[.19,.12,.58]});
-    if(x>-170 && x<290) {
-      box(shore,rail,x,pathY+.16,z,.30,.56,.30);
-      beam(shore,rail,[x,pathY+3.94,z],[x,pathY+4.45,z-.43],.064);
+    const architectural=x>-153&&x<183;
+    if(architectural) {
+      cylinder(shore,rail,x,pathY+2.06,z,.040,.075,4.18,11);
+      cylinder(shore,rail,x,pathY+.18,z,.124,.155,.36,12);
+      const arm=[[x,pathY+4.0,z],[x,pathY+4.30,z+.137],[x,pathY+4.44,z+.47],[x,pathY+4.41,z+.85]];
+      tube(shore,rail,arm,.037);
+      box(shore,shade,x,pathY+4.404,z+.86,.19,.085,.36);
+      box(shore,warm,x,pathY+4.347,z+.87,.12,.018,.28);
+    }else{
+      poles.push({pos:[x,pathY+2.22,z],scale:[.095,4.40,.095]});
+      lamps.push({pos:[x,pathY+4.45,z-.16],scale:[.19,.12,.58]});
+    }
+    if(x>=-45&&x<=61){
+      const pool=new THREE.SpotLight('#ffcc92',x>20&&x<40?131:96,21,.88,.92,2);
+      pool.position.set(x,pathY+4.32,z+.86);
+      pool.target.position.set(x+.38,pathY-.08,z+3.11);
+      if(x>20&&x<40){
+        pool.castShadow=true;
+        pool.shadow.mapSize.set(1536,1536);
+        pool.shadow.camera.near=.28;
+        pool.shadow.bias=-.00027;
+        pool.shadow.normalBias=.036;
+        pool.shadow.radius=2.4;
+      }
+      shore.add(pool,pool.target);
     }
     const lane=road(x)+.27, laneNext=road(x+6)+.27;
     beam(shore,rim,[x,pathY-.121,lane],[x+6,pathY-.121,laneNext],.065,.076);
     const edge=park(x)+4.88;
     markers.push({pos:[x,pathY-.06,edge],scale:[1.1,.075,.063]});
-    glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
+    if(x<-45||x>61)glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
   }
   instances(shore,new THREE.CylinderGeometry(.72,1,1,8),rail,poles);
   instances(shore,new THREE.BoxGeometry(),rail,balusters);
@@ -231,6 +269,14 @@ function waterfront(parent, mat) {
     for(const xx of [-.77,.77])box(shore,rail,x+xx,pathY+.21,z,.093,.44,.59).rotation.y=yaw;
     box(shore,mat('步道木椅','#644733',{surface:'wood'}),x,pathY+.71,z-.45,2.25,.16,.10).rotation.y=yaw;
   }
+  for(const x of [-46,58,74,108]) {
+    const z=park(x)-12.8;
+    const uplight=new THREE.SpotLight('#ffca84',65,15,.66,.93,2);
+    uplight.position.set(x,pathY+.21,z+2.11);
+    uplight.target.position.set(x+.65,pathY+5.72,z-1.9);
+    box(shore,shade,x,pathY-.07,z+2.11,.22,.11,.23);
+    shore.add(uplight,uplight.target);
+  }
   for(const x of [-132,68,2454,2653]){
     for(let j=0;j<17;j++){
       const z=park(x)+5+j*1.50;
@@ -238,6 +284,11 @@ function waterfront(parent, mat) {
     }
   }
   batchStatic(shore);
+  shore.traverse(node=>{
+    if(!node.isMesh||node.material.transparent)return;
+    node.receiveShadow=true;
+    node.castShadow=node.material===rail||node.material===shade;
+  });
 }
 
 export function buildCity(root, mat, maps) {

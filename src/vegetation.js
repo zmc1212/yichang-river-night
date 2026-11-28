@@ -17,7 +17,7 @@ export function buildVegetation(parent, mat, maps, land) {
   const {left,max,south,hill,park,road,pathY,bankHeight}=land;
   const parkway=group(parent,'滨江林带与细枝叶冠');
   const random=randomFrom(78192);
-  const bark=mat('滨江乔木树皮','#6c5e4f',{surface:'wood',normalMap:maps.barkNormal,
+  const bark=mat('滨江乔木树皮','#6c5e4f',{surface:'wood',normalMap:maps.woodNormal,
     normalScale:new THREE.Vector2(.65,.65),roughness:.98});
   const leaves=new THREE.MeshStandardMaterial({
     name:'香樟、栾树与乌桕的扫描叶簇',
@@ -128,12 +128,22 @@ export function buildVegetation(parent, mat, maps, land) {
     tuft([x,height+width*.42,z],width,width*.77,width*.91,7,
       new THREE.Color(tints[i%4]).multiplyScalar(.66+random()*.46));
   }
+  for(let i=0;i<670;i++){
+    const x=1060+random()*1710;
+    const setback=29+random()*581;
+    const z=south(x)+setback;
+    if(Math.sin(x*.057+setback*.082)+Math.sin(setback*.022-x*.043)<-.56)continue;
+    const width=2.35+random()*3.25;
+    tuft([x,hill(x,z)+width*.37,z],width,width*.75,width*.93,8,
+      new THREE.Color(tints[i%4]).multiplyScalar(.61+random()*.41));
+  }
 
   const stemGeo=new THREE.CylinderGeometry(.48,1,1,9,1);
   const limbGeo=new THREE.CylinderGeometry(.44,1,1,6,1);
-  instances(parkway,stemGeo,bark,stems);
-  instances(parkway,limbGeo,bark,limbs);
-  instances(parkway,new THREE.PlaneGeometry(1,1),leaves,cards);
+  for(const stand of [instances(parkway,stemGeo,bark,stems),instances(parkway,limbGeo,bark,limbs),
+    instances(parkway,new THREE.PlaneGeometry(1,1),leaves,cards)]){
+    stand.castShadow=stand.receiveShadow=true;
+  }
 
   const ao=texture(96,96,(ctx,w,h)=>{
     const dark=ctx.createRadialGradient(w*.5,h*.5,0,w*.5,h*.5,w*.5);
