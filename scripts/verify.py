@@ -17,7 +17,8 @@ from playwright.sync_api import sync_playwright
 BASE = Path(__file__).resolve().parents[1]
 ROOT = BASE.parent
 QA = BASE / "qa"
-NORTH_BANK = json.loads((BASE / "src" / "map.json").read_text(encoding="utf-8"))["north"]
+MAP = json.loads((BASE / "src" / "map.json").read_text(encoding="utf-8"))
+NORTH_BANK = MAP["north"]
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -42,6 +43,24 @@ def ready(page, address):
     return issues
 
 
+def screen_point(frame, viewport, point):
+    eye = frame["camera"]
+    fx, fy, fz = forward = frame["direction"]
+    horizontal = math.hypot(fx, fz)
+    right = (-fz / horizontal, 0, fx / horizontal)
+    up = (-fx * fy / horizontal, horizontal, -fz * fy / horizontal)
+    relative = [value - origin for value, origin in zip(point, eye)]
+
+    def dot(axis):
+        return sum(a * b for a, b in zip(axis, relative))
+
+    half_height = math.tan(math.radians(frame["verticalFov"]) / 2)
+    scale = dot(forward) * half_height
+    aspect = viewport["width"] / viewport["height"]
+    return (0.5 + dot(right) / (2 * scale * aspect),
+            0.5 - dot(up) / (2 * scale))
+
+
 def check_south_view(page):
     page.wait_for_function("window.riverNight?.frame().mode === 'south' && riverNight.frame().ready")
     frame = page.evaluate("new Promise(resolve => requestAnimationFrame(() => "
@@ -56,8 +75,28 @@ def check_south_view(page):
     assert page.locator("#place").inner_text() == "点军南岸"
     viewport = page.viewport_size
     assert viewport
+
+    # The tall row can remain in frame at wide angles while reading as a few distant lights.
+    ridge = [screen_point(frame, viewport, point) for point in [(2081,111,1135), (2326,110,1243)]]
+    assert abs(ridge[0][0] - ridge[1][0]) > .17, ridge
+    assert all(.10 < sx < .80 and .12 < sy < .52 for sx, sy in ridge), ridge
+
+    (bx, bz), yaw = MAP["bridge"]
+    towers = [screen_point(frame, viewport, (bx + math.cos(yaw) * along, height,
+                                             bz - math.sin(yaw) * along))
+              for along, height in [(348, 97), (0, 117), (-348, 97)]]
+    assert all(.07 < sx < .94 and .24 < sy < .70 for sx, sy in towers), towers
+    assert max(sy for _, sy in ridge) < min(sy for _, sy in towers) - .02, (ridge, towers)
+
+    waterline = screen_point(frame, viewport, (bx, 0, bz))[1]
+    reflection = screen_point(frame, viewport, (bx, -55, bz))[1]
+    dock = page.locator(".dock").bounding_box()
+    caption = page.locator(".location").bounding_box()
+    assert dock and waterline + .03 < reflection < dock["y"] / viewport["height"], (waterline, reflection, dock)
+    assert caption and caption["y"] + caption["height"] < waterline * viewport["height"], caption
+
     sky = page.screenshot(type="png", clip={
-        "x": viewport["width"] // 2, "y": round(viewport["height"] * .23),
+        "x": viewport["width"] // 2, "y": round(viewport["height"] * .08),
         "width": 1, "height": 1,
     })
     pixel = page.evaluate("""async encoded => {

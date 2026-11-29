@@ -90,12 +90,9 @@ function apartmentBlock(solid, draw, mats, ground, outline, floors, style, seed,
       const a=Math.max(0,at-column/2), b=Math.min(length,at+column/2);
       const trim=ridge&&(i===0||i===count||i===count-1);
       draw.band(face,trim?pilaster:wall,a,base+lobby+.2,b,top,-depth,trim?.38:.084,mats.recess);
-      if(roofLight && trim && (riverFacing||i===count) && length>11) {
-        draw.panel(face,roofLight,a+.13,base+course*6,b-.08,top-.45,.306);
-      }
     }
     if (roofLight && length>7) {
-      draw.panel(face,roofLight,.09,top+roofHeight-.36,length-.09,top+roofHeight-.19,.124);
+      draw.panel(face,roofLight,.09,top+roofHeight-.61,length-.09,top+roofHeight-.27,.124);
     }
 
     for(let floor=0;floor<floors-(ridge?1:0);floor++){
@@ -295,6 +292,13 @@ export function buildDianjun(parent,mat,mats,ground) {
   const meshDraft=facadeMesh(town);
   const roof=mat('点军屋檐暖白灯','#e9b17b',{emissive:'#ffc48a',emissiveIntensity:1.50});
   const coolRoof=mat('点军檐口白光','#e1ceb0',{emissive:'#ffedd0',emissiveIntensity:.96});
+  const limestone=mats.limestone.clone();
+  limestone.emissive.set('#b6a99a');
+  limestone.emissiveMap=limestone.map;
+  const sandstone=mats.sandstone.clone();
+  sandstone.emissive.set('#c8b59b');
+  sandstone.emissiveMap=sandstone.map;
+  const ridgeMats={...mats,limestone,sandstone};
   const roadLamp=mat('江南大道暖白路灯','#dec4a1',{emissive:'#ffe0b7',emissiveIntensity:2.00});
   const red=mat('磨基山转播塔信号灯','#bd4346',{emissive:'#ff393b',emissiveIntensity:2.15});
   const map=texture(96,96,(ctx,w,h)=>{
@@ -311,7 +315,7 @@ export function buildDianjun(parent,mat,mats,ground) {
   for(const [i,tower] of hillsideHousing.entries()){
     const outline=(tower.style==='ridge'?towerPlan:rectangle).map(point=>onSite(tower,point));
     const light=tower.style==='ridge'?(i%3===2?coolRoof:roof):null;
-    apartmentBlock(solid,meshDraft,mats,ground,outline,tower.floors,tower.style,1666+i*418,light);
+    apartmentBlock(solid,meshDraft,light?ridgeMats:mats,ground,outline,tower.floors,tower.style,1666+i*418,light);
   }
   const footprints=data.dianjun.buildings;
   for(const [id,floors,style] of mappedHousing) {
@@ -339,6 +343,8 @@ export function buildDianjun(parent,mat,mats,ground) {
   return dusk=>{
     roof.emissiveIntensity=1.50*(1-.88*dusk);
     coolRoof.emissiveIntensity=.96*(1-.86*dusk);
+    limestone.emissiveIntensity=.17*(1-.91*dusk);
+    sandstone.emissiveIntensity=.21*(1-.91*dusk);
     roadLamp.emissiveIntensity=2.00*(1-.91*dusk);
     red.emissiveIntensity=2.15*(1-.57*dusk);
     pool.opacity=.42*(1-.93*dusk);

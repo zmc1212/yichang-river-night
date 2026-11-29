@@ -107,7 +107,7 @@ async function setup() {
     const i=station(state.progress);
     const stop=stops[i];
     $('place').textContent=state.mode==='south'?'点军南岸':stop.title;
-    $('place-note').textContent=state.mode==='south'?'从江北隔江看夷陵长江大桥、磨基山和点军楼群。':stop.sub;
+    $('place-note').textContent=state.mode==='south'?'从江北高处看夷陵长江大桥、江面倒影和国华锦都。':stop.sub;
     $('hint').textContent=state.mode==='walk'?'W / S 移动 · 拖动转头':state.mode==='boat'?'随船前进 · 拖动看两岸':'拖动画面转头 · 方向键切换机位';
     $('progress').value=Math.round(state.progress*1000);
     $('progress').setAttribute('aria-valuetext',stop.title);
@@ -342,7 +342,8 @@ async function setup() {
       const info=world.info;
       return {
         ready, progress:state.progress, mode:state.mode, camera:camera.position.toArray(),
-        direction:camera.getWorldDirection(forward).toArray(), boat:world.boat.position.toArray(),size:[canvas.width,canvas.height],
+        direction:camera.getWorldDirection(forward).toArray(), verticalFov:camera.fov,
+        boat:world.boat.position.toArray(),size:[canvas.width,canvas.height],
         bridge:{towers:info.towerLocations,span:info.mainSpan,spans:info.spanLengths,width:info.deckWidth,
           rises:info.towerRises,cables:info.cableCount,byTower:info.byTower,auxiliaryPiers:info.auxiliaryPiers,
           boxDepth:info.boxDepth,boxBottomWidth:info.boxBottomWidth},reduced,
