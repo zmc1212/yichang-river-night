@@ -10,6 +10,6 @@
 - 磨基山和远山使用 `src/terrain.json`，在项目目录执行 `python scripts/bake-terrain.py` 可重新采样公开高程。护坡贴图用 `python scripts/bake-revetment.py` 从项目原图重建。此后运行 `npm run build`。先核对「滨江步道」中的台阶和休憩亭，再切「长江夜航」核对坡形。从路线 84% 拖到 93% 检查桥下连续通过。
 - 夷陵长江大桥的跨度、桥面标高函数和索位在 `src/bridge-layout.js`，塔柱和索锚在 `src/bridge-pylons.js`，主梁、桥面及辅助墩在 `src/bridge-structure.js`。桥灯和混凝土表面分别在 `src/bridge-lighting.js` 和 `src/bridge-finishes.js`。在「夷陵大桥」站点用「桥墩」看中墩围护、检修平台和水线反光，切换黄昏核对材质，再用「航拍」看塔身开口和成对锚索。从导览 84% 拖到 93% 核对薄翼、箱底与墩身连接。设计图、成桥检测和实拍见 [README.md](README.md#夷陵长江大桥结构修订)。
 - 在「夷陵大桥」点「南岸」或打开 `index.html?view=south`。用桌面和 390px 手机窄屏核对三座桥塔、山后国华锦都的六座楼和桥下倒影。地点说明在画面上方，给水面留出位置。机位在 `src/tour.js`，楼座和道路取自 `src/map.json` 与 `src/dianjun-layout.js`，材质和照明在 `src/dianjun.js`。
-- 在「夷陵大桥」点「北岸」或打开 `index.html?view=north`。核对九码头、万达与皇冠假日酒店、宜昌国际广场三座塔楼和水面倒影。台地、游客中心与灯光在 `src/wujia-waterfront.js`，塔楼和商场在 `src/wujia-buildings.js`，沿江大道的中心线由 `scripts/bake-map.py` 从 OpenStreetMap 双向线位生成。手机窄屏也要能在「北岸」「南岸」之间切换。
+- 在「夷陵大桥」点「北岸」或打开 `index.html?view=north`。核对九码头、万达与皇冠假日酒店、宜昌国际广场三座塔楼和水面倒影。塔楼幕墙、楼冠和阳台在 `src/wujia-towers.js`，材质和商场在 `src/wujia-buildings.js`，台地、游客中心与灯光在 `src/wujia-waterfront.js`。沿江大道的中心线由 `scripts/bake-map.py` 从 OpenStreetMap 双向线位生成。手机窄屏也要能在「北岸」「南岸」之间切换。
 - 查看 0–5.75 秒的首次登场确认游船船艏、层间灯线和倒影都入画；5.75–10.292 秒检查镇江阁短边山花、檐下斗拱和台基雕板；26.667–31.333 秒观察桥底混凝土和节段缝是否随相机移动。
 - 更新本集时按[系列创作规则](../video-series/AGENTS.md)维护总览卡片和[成片索引](../video-series/manifest.md)。

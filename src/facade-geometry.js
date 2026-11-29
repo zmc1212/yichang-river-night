@@ -3,6 +3,14 @@ import { mesh } from './geometry.js';
 
 const fullUV = [0, 0, 1, 1];
 
+export function outwardOutline(outline) {
+  const area=outline.reduce((sum,[x,z],i)=>{
+    const [a,b]=outline[(i+1)%outline.length];
+    return sum+x*b-z*a;
+  },0);
+  return area>0?outline:[...outline].reverse();
+}
+
 export function walls(outline, riverSide = 1) {
   return outline.map(([x,z], i) => {
     const [x1,z1] = outline[(i+1)%outline.length];

@@ -101,10 +101,10 @@ export function southBankView(aspect) {
 
 export function northBankView(aspect) {
   const wide=clamp((aspect-.46)/1.23,0,1);
-  const halfWidth=Math.tan(THREE.MathUtils.degToRad(lerp(38,43,wide))*.5);
+  const halfWidth=Math.tan(THREE.MathUtils.degToRad(lerp(38,45.4,wide))*.5);
   return {
     eye:vector([4820,101,-175],[4520,105,98],wide),
-    target:vector([3755,99,-700],[3710,76,-687],wide),
+    target:[3835,lerp(99,76,wide),lerp(-700,-687,wide)],
     horizontalFov:THREE.MathUtils.radToDeg(2*Math.atan(halfWidth*Math.max(1,aspect/(16/9)))),
     fogDensity:.000255,
   };
