@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { facadeMesh, outwardOutline, walls } from './facade-geometry.js';
 import { roomUV } from './facade-materials.js';
-import { batchStatic, beam, box, cylinder, footprintTop, group, instances, randomFrom, texture } from './geometry.js';
+import { batchStatic, beam, box, cylinder, footprintTop, grid, group, instances, randomFrom, texture } from './geometry.js';
 import { facadeSign } from './wujia-waterfront.js';
 
 // The mapped podium sets the build line. The three river-facing fins are
@@ -37,9 +37,9 @@ function lightingMaterials(mat,shared) {
     }
   });
   granite.wrapS=granite.wrapT=THREE.RepeatWrapping;
-  const glass=['#30584f','#38665b','#3b655d','#326057','#3b6c63','#335950'].map((color,i)=>
-    mat(`国酒幕墙 ${i+1}`,color,{metalness:.38,roughness:.24+i*.024,envMapIntensity:1.30,
-      emissive:'#4a776e',emissiveIntensity:.14}));
+  const glass=['#33534f','#42665e','#3e605c','#365b58','#44665f','#3c5758'].map((color,i)=>
+    mat(`国酒幕墙 ${i+1}`,color,{metalness:.33,roughness:.26+i*.027,envMapIntensity:1.27,
+      emissive:'#59756f',emissiveIntensity:.11}));
   const room=shared.rooms.clone();
   room.color.set('#acb4a2');
   const light=(label,color,power)=>mat(label,color,{emissive:color,emissiveIntensity:power});
@@ -54,9 +54,14 @@ function lightingMaterials(mat,shared) {
     canopy:mat('国酒门厅朱红雨棚','#87362e',{surface:'concrete',roughness:.55,metalness:.11,
       emissive:'#902925',emissiveIntensity:.17}),
     collar:mat('国酒基座黑花岗岩','#4e5149',{surface:'ashlar',roughness:.64}),
-    verdigris:light('国酒青绿立面导线','#62ebca',2.44),
-    edgeLight:light('国酒顶层青绿檐线','#a8f1d7',1.21),
-    pixel:light('国酒蓝白立面点灯','#87bccf',1.36),
+    forecourt:mat('国酒落客区浅灰方砖','#a8a299',{map:granite,bumpMap:granite,bumpScale:.013,
+      roughness:.87,side:THREE.DoubleSide}),
+    leaf:['#424b37','#51573d','#374039'].map((color,i)=>mat(`国酒雨棚花坛叶簇 ${i+1}`,color,{
+      roughness:.86,side:THREE.DoubleSide,
+    })),
+    verdigris:light('国酒青绿立面导线','#74cbb7',1.69),
+    edgeLight:light('国酒顶层青绿檐线','#a8d5c5',.85),
+    pixel:light('国酒蓝白立面点灯','#8cbdcc',.98),
     warm:light('国酒客堂暖光','#f1ce96',1.04),
   };
 }
@@ -92,19 +97,20 @@ function towerShaft(draw,solid,mats,shared,base) {
         const green=mats.glass[fin?0:Math.floor(random()*mats.glass.length)];
         const inward=projecting?-.094:.006;
         draw.panel(face,green,left+.022,y+sill,right-.022,y+head,inward);
-        if(!fin&&random()<(frontGlass?.12:.18)) {
+        const occupied=frontGlass?.13+.047*Math.sin(f*.77):.16+.061*Math.sin(f*.59+edge);
+        if(!fin&&random()<occupied) {
           const choice=5+Math.floor(random()*10);
           draw.panel(face,mats.room,left+.067,y+sill+.085,right-.056,y+head-.12,inward+.013,roomUV(choice));
         }
         if(frontGlass) {
           draw.panel(face,mats.nickel,left,y+1.48,right,y+1.513,.041);
-          for(const h of [.61,1.99]) bulbs.push({pos:face.point(left+bay*.66,y+h,.065),scale:[.096,.096,.096]});
+          for(const h of [.61,1.99]) bulbs.push({pos:face.point(left+bay*.66,y+h,.065),scale:[.072,.072,.072]});
         }
         if(col>0) draw.panel(face,mats.nickel,left-.016,y+.04,left+.016,y+floorHeight-.015,.048);
       }
     }
     if(kind==='bay'||kind==='spandrel'||fin&&edge%2===0||kind==='corner') {
-      const width=fin?.12:.17;
+      const width=fin?.080:.112;
       draw.band(face,mats.nickel,0,shaftBottom,width+.12,shaftTop,-.045,.166);
       beam(solid,mats.verdigris,face.point(width*.61,shaftBottom+.15,.207),
         face.point(width*.61,shaftTop-.059,.207),width,.053);
@@ -172,6 +178,53 @@ function roofRestaurant(solid,draw,mats,base) {
   }
 }
 
+function hotelForecourt(solid,draw,mats,base) {
+  const walk=(u,z)=>front.point(u,base+.039-(z/10)*.071,z);
+  grid(solid,mats.forecourt,45,16,(u,v)=>walk((u-.5)*(43+2*v),.19+9.36*v),
+    {texture:(_,u,v)=>[u*4.63,v*.96]});
+  for(const [a,b] of [[-21.4,-7.9],[8.1,21.4]]) {
+    beam(solid,mats.collar,front.point(a,base+.066,9.54),front.point(b,base+.066,9.54),.146,.26);
+    beam(solid,mats.stoneShadow,front.point(a,base+.147,9.54),front.point(b,base+.147,9.54),.041,.285);
+  }
+  for(const u of [-17.10,-12.48,12.48,17.10]) {
+    const [x,z]=position(u,2.31);
+    cylinder(solid,mats.collar,x,base+.312,z,.538,.395,.686,16);
+    cylinder(solid,mats.stoneShadow,x,base+.653,z,.551,.551,.09,16);
+    cylinder(solid,mats.collar,x,base+.895,z,.087,.146,.53,8);
+    const random=randomFrom(Math.round(u*16+957));
+    for(let layer=0;layer<2;layer++) for(let i=0;i<11;i++) {
+      const angle=i*Math.PI*2/11+random()*.37, reach=.46+random()*.19+layer*.10;
+      grid(solid,mats.leaf[(i+layer)%3],6,1,(t,v)=>{
+        const distance=t*reach, width=(v-.5)*.145*Math.sin(t*Math.PI);
+        return [x+Math.cos(angle)*distance+Math.sin(angle)*width,
+          base+1.075-layer*.06+(.40-layer*.13)*Math.sin(t*Math.PI)-t*t*.22,
+          z+Math.sin(angle)*distance-Math.cos(angle)*width];
+      });
+    }
+  }
+  draw.band(front,mats.collar,-5.15,base+.01,5.15,base+.51,7.30,8.43);
+  facadeSign(draw,front,'国 际 大 酒 店',0,base+.098,5.48,.31,'#c4a575',8.442);
+  const flags=['#467a8d','#b74a42','#58778d'];
+  for(const [i,u] of [-3.3,0,3.3].entries()) {
+    const [x,z]=position(u,7.73), height=i===1?11.3:10.55;
+    cylinder(solid,mats.steel,x,base+.50+height*.5,z,.042,.068,height,12);
+    cylinder(solid,mats.collar,x,base+.568,z,.27,.33,.22,12);
+    const cloth=new THREE.MeshStandardMaterial({color:flags[i],roughness:.81,side:THREE.DoubleSide});
+    grid(solid,cloth,10,6,(s,t)=>front.point(-u+.047+1.65*s,
+      base+height-.56+1.06*t-.092*s*s,7.73+Math.sin(s*6.9+t)*s*.19));
+  }
+  const lights=[];
+  for(const u of [-8.7,3.13,8.7]) {
+    const power=u===3.13?38:53;
+    const lamp=new THREE.SpotLight('#ffdfb7',power,9,.68,.89,2);
+    lamp.position.set(...front.point(u,base+4.94,4.65));
+    lamp.target.position.set(...front.point(u*.87,base-.03,3.16));
+    solid.add(lamp,lamp.target);
+    lights.push([lamp,power]);
+  }
+  return lights;
+}
+
 function hotelEntrance(solid,draw,shared,mats,podium,base) {
   const top=base+14.28;
   for(const face of walls(outwardOutline(podium))) {
@@ -227,24 +280,13 @@ function hotelEntrance(solid,draw,shared,mats,podium,base) {
     cylinder(solid,mats.canopy,x,base+2.72,z,.27,.35,5.42,18);
     cylinder(solid,mats.collar,x,base+.28,z,.33,.44,.42,18);
   }
-  const paving=outwardOutline([[-16,.18],[16,.18],[17,7.6],[-17,7.6]].map(([u,z])=>position(u,z)));
-  footprintTop(solid,paving,base+.031,mats.collar);
-  const flags=['#b7443b','#40838c','#6b88a5'];
-  for(const [i,u] of [-3.3,0,3.3].entries()) {
-    const [x,z]=position(u,7.07), height=i===1?11.3:10.55;
-    cylinder(solid,mats.steel,x,base+height*.5,z,.045,.075,height,12);
-    cylinder(solid,mats.collar,x,base+.25,z,.27,.35,.51,12);
-    const cloth=new THREE.MeshStandardMaterial({color:flags[i],roughness:.81,side:THREE.DoubleSide});
-    const flagPlan=outwardOutline([[u+.04,7.07],[u+1.64,7.34],[u+1.64,7.24]].map(([x,z])=>position(x,z)));
-    const [face]=walls(flagPlan);
-    draw.panel(face,cloth,0,base+height-1.27,face.length,base+height-.23,.032);
-  }
 }
 
 export function buildInternationalHotel(parent,mat,shared,podium,base) {
   const solid=group(parent,'胜利四路 · 宜昌国际大酒店');
   const draw=facadeMesh(solid), mats=lightingMaterials(mat,shared);
   hotelEntrance(solid,draw,shared,mats,podium,base);
+  const entryLights=hotelForecourt(solid,draw,mats,base);
   towerShaft(draw,solid,mats,shared,base);
   roofRestaurant(solid,draw,mats,base);
   batchStatic(solid);
@@ -253,6 +295,7 @@ export function buildInternationalHotel(parent,mat,shared,podium,base) {
     .map(material=>[material,material.emissiveIntensity]);
   return dusk=>{
     for(const [light,power] of lights) light.emissiveIntensity=power*(1-.91*dusk);
-    for(const glass of mats.glass) glass.emissiveIntensity=.14*(1-.84*dusk);
+    for(const glass of mats.glass) glass.emissiveIntensity=.11*(1-.84*dusk);
+    for(const [lamp,power] of entryLights) lamp.intensity=power*(1-.92*dusk);
   };
 }

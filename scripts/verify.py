@@ -85,7 +85,7 @@ def check_waterfront_walk(page, name):
     assert start["walkDistance"] == 0 and start["camera"][0] == 3728, start
     assert page.locator("#place").inner_text() == "万达广场"
     assert stops.all_text_contents() == ["万达", "九码头", "和平公园", "夷陵桥", "纪念园", "胜利四路",
-                                         "一马路", "二马路", "双亭广场", "学院街", "镇江阁"]
+                                         "一马路", "二马路", "双亭广场", "学院街", "屈原广场", "镇江阁"]
     page.keyboard.press("ArrowRight")
     next_stop = shore_frame(page, "walktour")
     assert 130 < next_stop["walkDistance"] < 210 and page.locator("#place").inner_text() == "九码头"
@@ -95,6 +95,11 @@ def check_waterfront_walk(page, name):
     page.keyboard.down("s")
     page.wait_for_function("x => riverNight.frame().camera[0] >= x", arg=next_stop["camera"][0])
     page.keyboard.up("s")
+    quay_heights = []
+    for distance in (200, 216, 233):
+        slider.fill(str(distance))
+        quay_heights.append(shore_frame(page, "walktour")["camera"][1])
+    assert max(quay_heights)-min(quay_heights) < .30, quay_heights
     slider.fill("1045")
     under = shore_frame(page, "walktour")
     slider.fill("1080")
@@ -106,6 +111,11 @@ def check_waterfront_walk(page, name):
     assert abs(hotel["camera"][0] - 2282) < .02 and hotel["direction"][1] > .21, hotel
     assert stage.locator('[aria-current="location"]').inner_text() == "胜利四路"
     page.screenshot(path=QA / f"{name}-walk-hotel.jpg", type="jpeg", quality=93)
+    stops.get_by_text("屈原广场").click()
+    quyuan = shore_frame(page, "walktour")
+    assert abs(quyuan["camera"][0]-88) < .02 and 3700 < quyuan["walkDistance"] < 3810, quyuan
+    left, up = screen_point(quyuan, page.viewport_size, (72.7, 14.5, 39))
+    assert .41 < left < .59 and .37 < up < .61, (quyuan, left, up)
     stops.last.click()
     end = shore_frame(page, "walktour")
     assert end["camera"][0] == 48 and 3800 < end["walkDistance"] < 3850, end
@@ -379,6 +389,10 @@ def check_mobile(browser, address):
     page.locator("#walk-stops").get_by_role("button", name="双亭广场").tap()
     assert 1100 < shore_frame(page,"walktour")["camera"][0] < 1150
     page.screenshot(path=QA / "mobile-walk-pavilions.jpg", type="jpeg", quality=93)
+    page.goto(address + "?view=walk&stop=quyuan", wait_until="load")
+    assert abs(shore_frame(page,"walktour")["camera"][0]-88) < .02
+    assert page.locator("#walk-stops [aria-current=location]").inner_text() == "屈原广场"
+    page.screenshot(path=QA / "mobile-walk-quyuan.jpg", type="jpeg", quality=93)
     assert not issues, issues
     page.close()
 

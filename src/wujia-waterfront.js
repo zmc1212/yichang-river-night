@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { facadeMesh, outwardOutline, walls } from './facade-geometry.js';
 import { roomUV } from './facade-materials.js';
-import { batchStatic, beam, box, cylinder, footprintTop, grid, group, randomFrom, texture } from './geometry.js';
+import { batchStatic, beam, box, cylinder, footprintTop, grid, group, lettering, randomFrom, texture } from './geometry.js';
 import data from './map.json';
+import { accessRails, stairway } from './walk-access.js';
+import { walkZ } from './walk-layout.js';
 
 export function facadeSign(draw,face,label,center,y,width,height,color,offset=.22) {
   const vertical=label.includes('\n');
@@ -166,9 +168,59 @@ function clockTower(solid,draw,mats,portLights,grade) {
   cylinder(solid,portLights.purple,x-.84,grade+height+3.36,z,.066,.066,.10,8);
 }
 
-function quay(solid,mats,portLights,{north,park,pathY,bankHeight}) {
+const pavingUV={texture:([x,,z])=>[x*.41,z*.41]};
+
+function quayStairs(solid,mats,lights,context,x,width) {
+  const {park,road,walkGround}=context;
+  const inland=walkZ(x)-5.69, upper=park(x)+2.88;
+  const center=t=>{
+    const z=THREE.MathUtils.lerp(upper,inland,t);
+    return [x-.71*Math.sin(t*Math.PI),walkGround(x,z)+.094,z];
+  };
+  stairway(solid,mats,center,width,23);
+  accessRails(solid,mats,center,width,8);
+  grid(solid,mats.tread,18,25,(u,v)=>{
+    const px=x+(u-.5)*(width+16*(1-v)**2);
+    const end=x===3703?road(px)+20.3:park(px)-13.85;
+    const z=THREE.MathUtils.lerp(end,park(px)+2.92,v);
+    return [px,walkGround(px,z)+.040,z];
+  },pavingUV);
+  for(const side of [-1,1]) {
+    for(const t of [.10,.35,.64,.88]) {
+      const [px,y,z]=center(t);
+      const along=px+side*(width*.50+.37);
+      box(solid,mats.riser,along,y+.23,z,.58,.55,.66);
+      box(solid,lights.low,along-side*.295,y+.292,z,.041,.072,.29);
+    }
+  }
+}
+
+function gangway(solid,mats,lights,head,foot) {
+  const center=t=>head.map((value,i)=>THREE.MathUtils.lerp(value,foot[i],t));
+  const nx=foot[2]-head[2], nz=head[0]-foot[0], length=Math.hypot(nx,nz);
+  const edge=(u,v,h)=>{
+    const [x,y,z]=center(v);
+    return [x+u*nx/length,y+h,z+u*nz/length];
+  };
+  grid(solid,mats.ramp,4,16,(u,v)=>edge((u-.5)*3.22,v,.019),pavingUV);
+  accessRails(solid,mats,center,3.25,Math.ceil(length/2.5));
+  for(const side of [-1,1]) {
+    beam(solid,mats.frame,edge(side*1.47,0,-.205),edge(side*1.47,1,-.205),.22,.33);
+    for(let rib=0;rib<9;rib++) {
+      const v=.063+rib*.106;
+      beam(solid,mats.pierPost,edge(side*1.48,v,-.19),edge(side*1.48,v+.048,-.39),.095,.088);
+      if((rib+(side+1)/2)%2===0) {
+        beam(solid,lights.low,edge(side*1.50,v,.115),edge(side*1.50,v+.024,.115),.035,.082);
+      }
+    }
+  }
+}
+
+function quay(solid,mats,portLights,context) {
+  const {north,walkGround}=context;
   const random=randomFrom(202605);
-  const locations=[[3311,55,-23],[3390,65,26],[3484,71,-20],[3553,46,15]];
+  const locations=[[3311,55,-23],[3390,65,26],[3484,71,-24],[3553,46,15]];
+  for(const [x,width] of [[3460,8.55],[3568,9.2],[3703,9.8]]) quayStairs(solid,mats,portLights,context,x,width);
   for(const [index,[x,length,along]] of locations.entries()) {
     const z=north(x)+21+(index%2)*7;
     const angle=Math.atan2(north(x+10)-north(x-10),20);
@@ -176,37 +228,49 @@ function quay(solid,mats,portLights,{north,park,pathY,bankHeight}) {
     pose.position.set(x,0,z);
     pose.rotation.y=-angle;
     box(pose,mats.hull,0,.31,0,length,1.17,10.4);
-    box(pose,mats.terminalConcrete,0,1.14,0,length+1.0,.43,10.83);
+    box(pose,mats.ramp,0,1.16,0,length+1.0,.39,10.83);
     box(pose,mats.darkRoof,-length*.035,4.3,-.25,length*.82,.32,6.8);
     box(pose,mats.hull,0,1.85,-.24,length*.85,1.02,6.15);
     for(const side of [-1,1]) {
-      box(pose,portLights[side>0&&index%2===0?'low':'amber'],0,4.13,side*3.43,length*.82,.11,.15);
-      box(pose,mats.frame,0,2.15,side*5.11,length+.36,.065,.07);
+      box(pose,portLights[side>0&&index%2===0?'low':'amber'],0,4.13,side*3.43,length*.82,.078,.12);
+      const span=side>0?[[-length*.5,length*.5]]:[[-length*.5,along-1.87],[along+1.87,length*.5]];
+      for(const [left,right] of span) {
+        if(right-left<.10) continue;
+        box(pose,mats.frame,(left+right)*.5,2.15,side*5.11,right-left,.065,.07);
+      }
       for(let v=-length*.39;v<length*.37;v+=2.34) {
-        const window=random()>.21?portLights.clock:mats.frame;
-        box(pose,window,v,3.02,side*3.03,2.04,1.44,.16);
+        const window=random()>.33?(random()>.53?portLights.cabinCool:portLights.cabinWarm):mats.frame;
+        box(pose,window,v,3.02,side*3.03,1.97,1.33,.16);
+        box(pose,mats.pierPost,v-.064,3.007,side*3.115,.041,1.32,.064);
         box(pose,mats.pierPost,v,2.96,side*3.09,.12,2.12,.13);
-        box(pose,mats.pierPost,v,1.72,side*5.12,.07,.90,.073);
+        if(side>0||Math.abs(v-along)>1.87) box(pose,mats.pierPost,v,1.72,side*5.12,.07,.90,.073);
+      }
+      for(let v=-length*.44;v<length*.47;v+=6.6) {
+        box(pose,mats.rubber,v,.59,side*5.29,.36,.69,.31);
+        box(pose,mats.frame,v,1.43,side*4.78,.28,.17,.22);
       }
     }
     const shoreX=x+along;
-    const shoreZ=north(shoreX)-18.4;
-    const foot=[x+Math.cos(angle)*along,1.47,z+Math.sin(angle)*along-4.3];
-    const head=[shoreX,bankHeight(shoreX,shoreZ)+.62,shoreZ];
-    beam(solid,mats.darkRoof,head,foot,3.2,.37);
-    for(const side of [-1,1]) {
-      beam(solid,mats.frame,[head[0]+side*1.47,head[1]+1.07,head[2]],
-        [foot[0]+side*1.47,foot[1]+1.05,foot[2]],.071);
-      beam(solid,portLights.amber,[head[0]+side*1.42,head[1]+.12,head[2]],
-        [foot[0]+side*1.42,foot[1]+.12,foot[2]],.082);
+    const landZ=walkZ(shoreX)+2.53;
+    const shoreZ=Math.max(north(shoreX)-9.64,landZ+1.04);
+    const head=[shoreX,walkGround(shoreX,shoreZ)+.24,shoreZ];
+    box(solid,mats.riser,shoreX,head[1]-.26,shoreZ-.32,4.05,.54,1.71);
+    const landing=t=>{
+      const z=THREE.MathUtils.lerp(landZ,shoreZ,t);
+      return [shoreX,THREE.MathUtils.lerp(walkGround(shoreX,landZ)+.055,head[1],t),z];
+    };
+    stairway(solid,mats,landing,4.50,Math.max(3,Math.ceil((landing(0)[1]-head[1])/.16)));
+    accessRails(solid,mats,landing,4.54,Math.max(2,Math.ceil((shoreZ-landZ)/2.2)));
+    pose.updateMatrix();
+    const foot=new THREE.Vector3(along,1.355,-5.26).applyMatrix4(pose.matrix).toArray();
+    gangway(solid,mats,portLights,head,foot);
+    if(index>=2) {
+      const [px,py,pz]=landing(.21);
+      box(solid,mats.frame,px-2.86,py+.67,pz,.096,1.26,.102);
+      box(solid,mats.frame,px-2.86,py+1.17,pz,1.08,.39,.11);
+      lettering(solid,'九码头',px-2.86,py+1.167,pz+.057,1.01,.34,
+        {backing:'#2b3d40',ink:'#eeeece',glow:.25});
     }
-  }
-
-  for(let x=3341;x<3562;x+=9.2) {
-    const z=park(x)+5.15;
-    const n=park(x+3.5)+5.15;
-    beam(solid,mats.pierPost,[x,pathY-.09,z],[x+3.5,pathY-.09,n],.24,.12);
-    beam(solid,portLights.amber,[x+.12,pathY-.018,z+.06],[x+3.35,pathY-.018,n+.06],.114,.07);
   }
 }
 
@@ -245,10 +309,17 @@ export function buildNineWharf(parent,mat,shared,context) {
     towerWash:light('钟楼转角淡紫及底部暖光','#b1a5a6','#f8ecff',.92,{map:clockReturnWash,emissiveMap:clockReturnWash}),
     pierPost:mat('九码头临水栏杆','#5a605d',{metalness:.32}),
     hull:mat('码头浮趸吃水漆','#314b57',{roughness:.69}),
+    tread:mat('港站广场和踏步磨面花岗岩','#938c7d',{surface:'pavers',roughness:.87,side:THREE.DoubleSide}),
+    riser:mat('九码头阶梯挡墙','#746f65',{surface:'ashlar',roughness:.91}),
+    ramp:mat('码头引桥防滑钢板和浮桥面','#666d68',{surface:'concrete',roughness:.82,metalness:.22,side:THREE.DoubleSide}),
+    rubber:mat('浮趸橡胶靠舷护块','#262d2e',{roughness:.93}),
   };
+  mats.post=mats.pierPost;
+  mats.rail=mats.frame;
   const lamps={
     amber:light('港站檐口与坡道暖光','#dcae77','#ffd49a',1.48),
-    clock:light('九码头舱窗白光','#b0b9c1','#fff1d3',1.19),
+    cabinWarm:light('九码头舱窗暖光','#b8aa92','#efcda6',.76),
+    cabinCool:light('九码头舱窗冷光','#a1b1b7','#e4e9e9',.58),
     purple:light('九码头钟楼边灯','#8d688f','#ba88be',.96),
     low:light('九码头淡金木肋与舷光','#b9b17d','#edce89',.92),
     directory:light('九码头小型导视灯箱','#d4cfac','#ece4bf',.97),

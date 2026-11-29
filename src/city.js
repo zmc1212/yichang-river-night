@@ -30,16 +30,54 @@ export const road = x => {
   const avenue=THREE.MathUtils.lerp(local,bank(map.walk.avenue,x),mappedAvenue(x));
   return THREE.MathUtils.lerp(avenue,bank(map.wujia.avenue,x),wujiaAvenue(x));
 };
-const revetmentProfile = [[0,pathY-.13],[.23,7.19],[.31,7.12],[.61,4.46],[.68,4.43],[1,1.64]];
+const revetmentProfile = [[0,pathY-.13],[.23,7.19],[.31,7.12],[.61,4.46],[.68,4.43],
+  [.78,3.558],[.84,3.035],[.94,2.163],[1,1.64]];
+const bridgeProfile = [[0,pathY-.13],[.15,7.73],[.27,7.66],[.41,5.76],[.54,5.69],
+  [.665,3.76],[.79,3.69],[.92,1.69],[1,1.64]];
+const bridgeTerraces=x=>THREE.MathUtils.smoothstep(x,2585,2645)*(1-THREE.MathUtils.smoothstep(x,2768,2831));
+const wharfTerraces=x=>THREE.MathUtils.smoothstep(x,3285,3415)*(1-THREE.MathUtils.smoothstep(x,3735,3803));
+const waterfrontOpenings=[[2652,4.4],[2747,5.7],[3460,5.9],[3568,6.1],[3703,6.4]];
+
+function bankSection(x) {
+  const top=park(x)+5, toe=north(x)-12.4;
+  const bridge=bridgeTerraces(x), quay=wharfTerraces(x);
+  let wharfProfile;
+  if(quay>0) {
+    // The continuous quayside greenway cuts across the upper slope.
+    const path=walkZ(x), low=Math.max(toe,path+6.4);
+    const across=THREE.MathUtils.clamp(path-6.9,top+1.5,low-7.3), edge=path+2.76;
+    const grade=6.11-.44*THREE.MathUtils.smoothstep(x,3480,3700);
+    wharfProfile=[
+      [top,pathY-.13],[THREE.MathUtils.lerp(top,across,.50),grade+1.46],
+      [THREE.MathUtils.lerp(top,across,.66),grade+1.41],[across,grade],
+      [edge,grade-.13],[THREE.MathUtils.lerp(edge,low,.40),3.27],
+      [THREE.MathUtils.lerp(edge,low,.61),3.23],[THREE.MathUtils.lerp(edge,low,.84),1.76],[low,1.64],
+    ];
+  }
+  return index=>{
+    const [fraction,y]=revetmentProfile[index], [bridgeFraction,bridgeY]=bridgeProfile[index];
+    const baseZ=THREE.MathUtils.lerp(top,toe,THREE.MathUtils.lerp(fraction,bridgeFraction,bridge));
+    if(wharfProfile) {
+      const [quayZ,quayY]=wharfProfile[index];
+      return [THREE.MathUtils.lerp(y,quayY,quay),THREE.MathUtils.lerp(baseZ,quayZ,quay)];
+    }
+    return [THREE.MathUtils.lerp(y,bridgeY,bridge),baseZ];
+  };
+}
+
+function revetmentPoint(x,index) {
+  return bankSection(x)(index);
+}
 
 function bankHeight(x,z) {
-  const high=park(x)+5, low=north(x)-12.4;
-  const fall=THREE.MathUtils.clamp((z-high)/Math.max(1,low-high),0,1);
-  for(let i=1;i<revetmentProfile.length;i++){
-    const [end,height]=revetmentProfile[i];
-    if(fall>end)continue;
-    const [start,previous]=revetmentProfile[i-1];
-    return THREE.MathUtils.lerp(previous,height,(fall-start)/(end-start));
+  const section=bankSection(x), top=section(0);
+  if(z<=top[1]) return top[0];
+  let [y,start]=top;
+  for(let i=1;i<revetmentProfile.length;i++) {
+    const [height,end]=section(i);
+    if(z<=end) return THREE.MathUtils.lerp(y,height,(z-start)/(end-start));
+    y=height;
+    start=end;
   }
   return 1.64;
 }
@@ -53,6 +91,10 @@ export function walkGround(x,z) {
 
 function pathCrossesRail(x) {
   return x>walkEnd-18&&x<walkStart+25&&Math.abs(walkZ(x)-park(x)-4.25)<4.05;
+}
+
+function hasAccess(x) {
+  return waterfrontOpenings.some(([center,halfWidth])=>Math.abs(x-center)<halfWidth);
 }
 
 function strip(parent, material, first, last, sample, stride = 8, coordinates) {
@@ -117,13 +159,18 @@ function waterfront(parent, mat) {
       `);
   };
   strip(shore,gravel,left,max,x=>[[-.7,north(x)+1],[1.6,north(x)-7]]);
-  strip(shore,walk,left,max,x=>[[1.60,north(x)-7],[1.64,north(x)-12.4]]);
+  strip(shore,walk,left,max,x=>{
+    const toe=revetmentPoint(x,revetmentProfile.length-1);
+    return [[1.60,Math.max(north(x)-7,toe[1]+.15)],toe];
+  },4);
+  const bankUv=(x,y,z)=>[x/5.3,(z-park(x)+y*.37)/3.66];
   for(let i=1;i<revetmentProfile.length;i++){
-    const [begin,low]=revetmentProfile[i-1], [end,high]=revetmentProfile[i];
-    strip(shore,i%2?stone:walk,left,max,x=>{
-      const near=park(x)+5, far=north(x)-12.4;
-      return [[high,THREE.MathUtils.lerp(near,far,end)],[low,THREE.MathUtils.lerp(near,far,begin)]];
-    },6,i%2?(x,y,z)=>[x/5.3,(z-park(x)+y*.37)/3.66]:undefined);
+    const points=x=>[revetmentPoint(x,i),revetmentPoint(x,i-1)];
+    if(i===6||i===8) {
+      strip(shore,stone,left,2620,points,4,bankUv);
+      strip(shore,walk,2620,2793,points,2.5);
+      strip(shore,stone,2793,max,points,4,bankUv);
+    } else strip(shore,i%2?stone:walk,left,max,points,4,i%2?bankUv:undefined);
   }
   strip(shore,parkStone,left,max,x=>[[pathY-.13,park(x)+5],[pathY-.12,park(x)-7]]);
   strip(shore,walk,left,max,x=>[[pathY-.095,park(x)-6.95],[pathY-.092,park(x)-7.23]]);
@@ -138,12 +185,16 @@ function waterfront(parent, mat) {
     return [[pathY-.099,wandaPath(x)+width],[pathY-.103,wandaPath(x)+1.10]];
   },3);
   const edgeStone=mat('水阶压顶磨边','#898476',{surface:'ashlar',side:THREE.DoubleSide});
-  for(const fraction of [.23,.61]){
+  for(const index of [1,3]){
     strip(shore,edgeStone,left,max,x=>{
-      const z=THREE.MathUtils.lerp(park(x)+5,north(x)-12.4,fraction);
+      const [,z]=revetmentPoint(x,index);
       return [[bankHeight(x,z-.13)+.045,z-.13],[bankHeight(x,z+.13)+.045,z+.13]];
     });
   }
+  for(const index of [5,7]) strip(shore,edgeStone,2633,2789,x=>{
+    const [,z]=revetmentPoint(x,index);
+    return [[bankHeight(x,z-.14)+.051,z-.14],[bankHeight(x,z+.14)+.051,z+.14]];
+  },2.6);
   const poles=[], lamps=[], markers=[], balusters=[];
   const glowMap=texture(96,96,(c,w,h)=>{
     const glow=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
@@ -163,10 +214,10 @@ function waterfront(parent, mat) {
   const range=center=>center<300?3.75:4.92;
   for(let x=left+9;x<max-10;x+=4.0){
     const z=park(x)+4.25;
-    if(!pathCrossesRail(x)&&!riverStairs.some(center=>Math.abs(x-center)<range(center))) {
+    if(!hasAccess(x)&&!pathCrossesRail(x)&&!riverStairs.some(center=>Math.abs(x-center)<range(center))) {
       balusters.push({pos:[x,pathY+.44,z],scale:[.10,1.08,.10]});
     }
-    if (!pathCrossesRail(x+2)&&!riverStairs.some(center=>Math.abs(x+2-center)<range(center)+2.0)) {
+    if (!hasAccess(x+2)&&!pathCrossesRail(x+2)&&!riverStairs.some(center=>Math.abs(x+2-center)<range(center)+2.0)) {
       beam(shore,rim,[x,pathY+.97,z],[x+4,pathY+.97,park(x+4)+4.25],.055,.07);
       beam(shore,rail,[x,pathY+.27,z],[x+4,pathY+.27,park(x+4)+4.25],.040,.06);
     }
@@ -269,8 +320,8 @@ export function buildCity(root, mat, maps) {
   const {ground,setTerrainDusk,mojiLighting}=buildTerrain(root,{left,max,north,south,pathY});
   waterfront(root, mat);
   buildPromenade(root,mat,maps,{left,max,north,park,pathY,bankHeight});
-  const setWalkDusk=buildWalkingShore(root,mat,{pathY,road,walkGround,strip});
-  const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight});
+  const setWalkDusk=buildWalkingShore(root,mat,{pathY,road,north,park,bankHeight,walkGround,strip});
+  const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight,walkGround,road});
   const breeze=buildVegetation(root,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
   const setDusk=(dusk,time,mojiColors)=>{
     setTerrainDusk(dusk,time,mojiColors);

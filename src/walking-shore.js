@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { batchStatic, box, cylinder, grid, group, instances, lettering, orb, randomFrom, texture, tube } from './geometry.js';
+import { batchStatic, box, cylinder, grid, group, instances, lettering, randomFrom, texture, tube } from './geometry.js';
+import { buildOldCityEntries } from './old-city.js';
+import { buildPeacePark } from './peace-park.js';
+import { buildQuyuanSquare } from './quyuan-square.js';
 import { buildRetreatMemorial } from './retreat-memorial.js';
 import { buildTwinSquare } from './twin-pavilions.js';
 import { walkEnd, walkStart, walkStops, walkZ, walkingDistance } from './walk-layout.js';
@@ -29,7 +32,7 @@ function greenway(shore,mats,{strip,walkGround}) {
 
 function parkEntries(shore,mats,{road,walkGround}) {
   const entries=[
-    [546,4.75,-2.4], [1080,13.6,1.8], [1214,4.0,-2.1], [1799,7.4,4.1], [2218,8.4,2.8], [3175,6.6,-3.9],
+    [546,4.75,-2.4], [1799,7.4,4.1], [2218,8.4,2.8], [3175,6.6,-3.9],
   ];
   for(const [x,width,offset] of entries) {
     const near=walkZ(x)-5.78, far=road(x)+12.8;
@@ -51,7 +54,7 @@ function parkEntries(shore,mats,{road,walkGround}) {
 function pathLights(shore,mats,lamps,{walkGround}) {
   const pools=[];
   for(let x=95;x<walkStart+8;x+=35.2) {
-    if((x>2646&&x<2758)||(x>1040&&x<1135)) continue;
+    if((x>2646&&x<2758)||(x>1040&&x<1135)||(x>=51&&x<97)) continue;
     const z=walkZ(x)-6.02, base=walkGround(x,z);
     cylinder(shore,mats.metal,x,base+.06,z,.136,.18,.17,10);
     cylinder(shore,mats.metal,x,base+1.85,z,.051,.087,3.72,10);
@@ -94,19 +97,6 @@ function pathFurniture(shore,mats,lamps,{walkGround}) {
   }
 }
 
-function terrace(node,mats,lights,x,z,y,width,depth) {
-  const arch=(u,r,h)=>[x+Math.cos(Math.PI*u)*width*r,y+h,z-Math.sin(Math.PI*u)*depth*r];
-  for(let step=0;step<4;step++) {
-    const radius=1+step*.073, height=step*.19;
-    grid(node,mats.stone,48,1,(u,v)=>arch(u,radius+v*.073,height));
-    grid(node,mats.riser,48,1,(u,v)=>arch(1-u,radius,height-.19*v));
-    if(step%2===1) for(const u of [.17,.35,.65,.83]) {
-      const point=arch(u,radius+.001,height-.05);
-      box(node,lights.low,...point,.32,.045,.083);
-    }
-  }
-}
-
 function plantedBorders(shore,mats,{walkGround}) {
   const random=randomFrom(610981);
   const tufts=[[],[],[]];
@@ -129,47 +119,8 @@ function plantedBorders(shore,mats,{walkGround}) {
 }
 
 function entriesClear(x) {
-  return Math.abs(x-1080)<13||Math.abs(x-1799)<9||Math.abs(x-2218)<8||Math.abs(x-3175)<8;
-}
-
-function peacePark(shore,mats,lamps,{walkGround,strip}) {
-  const park=group(shore,'世界和平公园草坪与临水平台');
-  const center=3034;
-  for(const [width,offset,material] of [[19,14,mats.pavers],[14.3,11.0,mats.grass]]) {
-    strip(park,material,2964,3117,x=>{
-      const side=4+width*Math.sqrt(Math.max(0,1-Math.pow((x-center)/86,2)));
-      return [offset-side*.45,offset+side*.54].map(shift=>{
-        const z=walkZ(x)+shift;
-        return [walkGround(x,z)+.025+(material===mats.grass?.018:0),z];
-      });
-    },2.5);
-  }
-  for(let index=0;index<9;index++) {
-    const x=2983+index*11.1, z=walkZ(x)+13.1, base=walkGround(x,z);
-    cylinder(park,mats.stone,x,base+.10,z,.31,.38,.21,12);
-    cylinder(park,mats.flag,x,base+2.53,z,.036,.053,5.04,8);
-    cylinder(park,lamps.low,x,base+5.15,z,.064,.07,.14,8);
-    grid(park,mats.flags[index%mats.flags.length],12,6,(u,v)=>[
-      x-u*1.64,base+4.05+v*.96-.11*u*u,z+u*.26+Math.sin(u*8.7+v+index)*.21*u,
-    ]);
-  }
-  for(let patch=0;patch<5;patch++) {
-    const x=2987+patch*23.8, z=walkZ(x)+6.23;
-    const y=walkGround(x,z);
-    orb(park,mats.groundcover,x,y+.032,z,9.7,.24,1.02);
-  }
-  const x=3058, z=walkZ(x)+18.9;
-  terrace(park,mats,lamps,x,z,walkGround(x,z)-.05,19.6,8.4);
-}
-
-function underBridge(shore,mats,lamps,{walkGround}) {
-  const z=walkZ(2682)+17.8;
-  terrace(shore,mats,lamps,2682,z,walkGround(2682,z)-.075,23.4,11.5);
-  for(const x of [2648,2654,2707,2713]) {
-    const z=walkZ(x)+4.08;
-    box(shore,mats.stone,x,walkGround(x,z)+.35,z,.53,.79,.54);
-    box(shore,lamps.low,x,walkGround(x,z)+.76,z,.35,.043,.36);
-  }
+  return Math.abs(x-1080)<13||Math.abs(x-1213)<13||Math.abs(x-1799)<9||
+    Math.abs(x-2218)<8||Math.abs(x-3175)<8;
 }
 
 export function buildWalkingShore(parent,mat,context) {
@@ -185,9 +136,7 @@ export function buildWalkingShore(parent,mat,context) {
     divide:mat('绿道浅石分隔条','#b3af9f',{surface:'concrete',side:THREE.DoubleSide}),
     edge:mat('滨江公园花岗岩镶边','#b8ada0',{surface:'ashlar',side:THREE.DoubleSide}),
     cycle:mat('滨江绿道暗砖红铺面','#75564f',{surface:'asphalt',roughness:.88,side:THREE.DoubleSide}),
-    grass:mat('和平公园草坪','#46523b',{surface:'grass',side:THREE.DoubleSide}),
     grasses:['#57614b','#727a54','#464f3e'].map((color,i)=>mat(`绿道地被叶 ${i+1}`,color,{roughness:.88})),
-    groundcover:mat('草坪边缘低地被','#3a4834',{surface:'grass',roughness:.94}),
     stone:mat('沿江广场浅色磨面石','#96918a',{surface:'ashlar',side:THREE.DoubleSide}),
     riser:mat('广场压顶与立面灰石','#6f716a',{surface:'concrete',side:THREE.DoubleSide}),
     metal:mat('绿道深灰灯杆','#333f43',{metalness:.45,roughness:.53}),
@@ -216,12 +165,11 @@ export function buildWalkingShore(parent,mat,context) {
   pathLights(shore,mats,lamps,context);
   pathFurniture(shore,mats,lamps,context);
   plantedBorders(shore,mats,context);
-  peacePark(shore,mats,lamps,context);
-  underBridge(shore,mats,lamps,context);
+  buildPeacePark(shore,mat,mats,lamps,context);
   buildRetreatMemorial(shore,mat,mats,lamps,context);
+  buildOldCityEntries(shore,mat,mats,lamps,context);
   buildTwinSquare(shore,mat,mats,lamps,context);
-  const x=3672, z=walkZ(x)-19.8;
-  terrace(shore,mats,lamps,x,z,context.walkGround(x,z)-.08,19.6,10.4);
+  buildQuyuanSquare(shore,mat,mats,lamps,context);
   batchStatic(shore);
   return dusk=>{
     lamps.pool.opacity=.39*(1-.92*dusk);

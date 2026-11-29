@@ -90,7 +90,7 @@ export function waterfrontWalkView(distance,aspect) {
   const [lookX,lookY,lookZ]=(aspect<.84?stop.narrowLook:null)??stop.look;
   const scenicDirection=new THREE.Vector3(lookX-x,lookY-eye[1],lookZ-z).normalize();
   const target=walkingDirection.lerp(scenicDirection,scenic).multiplyScalar(40).add(new THREE.Vector3(...eye));
-  return {...aim(eye,target.toArray(),56+4*scenic),near:.13,fogDensity:.00038};
+  return {...aim(eye,target.toArray(),lerp(56,stop.fov??60,scenic)),near:.13,fogDensity:.00038};
 }
 
 function bridgePoint(along,y,across) {
