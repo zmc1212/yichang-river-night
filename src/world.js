@@ -220,8 +220,8 @@ export function makeWorld(scene, maps) {
   const moon=new THREE.DirectionalLight('#b0bcd2',1.21);
   moon.position.set(-120,125,110);
   scene.add(ambient,moon);
-  const city=group(scene,'宜昌北岸与点军山体');
-  const {breeze,setSkylineDusk}=buildCity(city,mat,maps);
+  const city=group(scene,'宜昌两岸与磨基山');
+  const {breeze,setDusk}=buildCity(city,mat,maps);
   const pavilion=group(scene,'镇江阁');
   pavilion.position.set(-3,pathY,7);
   pavilion.rotation.y=Math.PI-.48;
@@ -275,7 +275,7 @@ export function makeWorld(scene, maps) {
     animateBridge(time);
     animateStreet(time);
     animatePeople(time);
-    setSkylineDusk(dusk);
+    setDusk(dusk);
     info.setDusk(dusk);
     breeze.value=time;
     ambient.intensity=1.13+dusk*.59;

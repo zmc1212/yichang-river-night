@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { batchStatic, box, footprintTop, group, mesh, randomFrom } from './geometry.js';
-import { facadeMaterials, roomUV } from './facade-materials.js';
+import { facadeMesh, walls } from './facade-geometry.js';
+import { roomUV } from './facade-materials.js';
 import { buildStJamesChurch } from './riverfront-church.js';
 import { towers } from './riverfront-layout.js';
 import { buildRiverfrontStreets } from './riverfront-streets.js';
 
-const fullUV = [0, 0, 1, 1];
 const bankSite = [-93, -176.4];
 const sharedPodium = [[-7.8,-68.1],[10.9,-99.1],[66.5,-66.8],[53.4,-40.8],[38.4,-43.9],[18.9,-50.1]];
 
@@ -29,61 +29,6 @@ const profiles = {
 function footprint([x,z], [width,depth], yaw) {
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
   return (u,v) => [x + u*width*cos + v*depth*sin, z - u*width*sin + v*depth*cos];
-}
-
-function walls(outline) {
-  return outline.map(([x,z], i) => {
-    const [x1,z1] = outline[(i+1)%outline.length];
-    const length = Math.hypot(x1-x,z1-z);
-    const dx = (x1-x)/length, dz = (z1-z)/length;
-    return {length, riverFacing:-dx > .35,
-      point:(along,y,offset) => [x+dx*along+dz*offset,y,z+dz*along-dx*offset]};
-  });
-}
-
-function facadeMesh(parent) {
-  const batches = new Map();
-
-  function quad(material, a, b, c, d, [u0,v0,u1,v1]=fullUV) {
-    if (!batches.has(material)) batches.set(material,{positions:[], indices:[], uv:[]});
-    const {positions,indices,uv} = batches.get(material);
-    const first = positions.length/3;
-    positions.push(...a,...b,...c,...d);
-    uv.push(u0,v0,u1,v0,u1,v1,u0,v1);
-    indices.push(first,first+2,first+1,first,first+3,first+2);
-  }
-
-  function panel(face, material, left, bottom, right, top, offset=0, uv) {
-    const p = face.point;
-    quad(material,p(left,bottom,offset),p(right,bottom,offset),
-      p(right,top,offset),p(left,top,offset),uv ?? [left*.42,bottom*.42,right*.42,top*.42]);
-  }
-
-  function reveal(face, material, left, bottom, right, top, back, front) {
-    const p = face.point;
-    quad(material,p(left,bottom,back),p(right,bottom,back),p(right,bottom,front),p(left,bottom,front));
-    quad(material,p(left,top,front),p(right,top,front),p(right,top,back),p(left,top,back));
-    quad(material,p(left,bottom,back),p(left,bottom,front),p(left,top,front),p(left,top,back));
-    quad(material,p(right,bottom,front),p(right,bottom,back),p(right,top,back),p(right,top,front));
-  }
-
-  function band(face, material, left, bottom, right, top, back, front, liner=material) {
-    panel(face,material,left,bottom,right,top,front);
-    reveal(face,liner,left,bottom,right,top,back,front);
-  }
-
-  function flush() {
-    for (const [material,{positions,indices,uv}] of batches) {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-      geometry.setIndex(indices);
-      geometry.computeVertexNormals();
-      mesh(parent,geometry,material);
-    }
-  }
-
-  return {quad,panel,band,reveal,flush};
 }
 
 function podium(parent, draft, outline, base, height, mats, seed, glazed=false) {
@@ -454,10 +399,9 @@ function meianOffice(parent,draft,mats,base) {
   box(parent,mats.graphite,x,roof+1.04,z,11.8,2.08,6.2).rotation.y=-.236;
 }
 
-export function buildRiverfrontTowers(parent, mat, base) {
+export function buildRiverfrontTowers(parent, mat, base, mats) {
   const buildings = group(parent,'镇江阁沿江首排楼群');
   const solids = group(buildings,'裙房与屋面设备');
-  const mats = facadeMaterials(mat);
   const draft = facadeMesh(buildings);
   buildRiverfrontStreets(solids,mat,base);
   podium(solids,draft,sharedPodium,base,5.85,mats,7203,true);
@@ -470,5 +414,4 @@ export function buildRiverfrontTowers(parent, mat, base) {
   });
   draft.flush();
   batchStatic(solids);
-  return mats.setDusk;
 }

@@ -96,15 +96,17 @@ function landMesh(parent,material,context) {
   };
 }
 
-function hillsideMaterial() {
+function hillsideMaterial(night) {
   const material = new THREE.MeshStandardMaterial({color:'#6b7461',roughness:.96});
   material.onBeforeCompile = shader => {
+    shader.uniforms.mojiNight = night;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 hillside;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nhillside=position;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
       #include <common>
       varying vec3 hillside;
+      uniform float mojiNight;
       float groundHash(vec2 p) {
         vec3 q=fract(vec3(p.xyx)*.1031);
         q+=dot(q,q.yzx+19.17);
@@ -134,7 +136,18 @@ function hillsideMaterial() {
       float fill = exp(-dot(q,q))*(.41+.59*open);
       float back = exp(-dot(b,b));
       totalEmissiveRadiance += (vec3(.034,.085,.041)*key + vec3(.017,.058,.061)*fill
-        + vec3(.037,.027,.006)*back)*(.39+.61*crowns);
+        + vec3(.037,.027,.006)*back)*(.39+.61*crowns)*mojiNight;
+
+      vec2 summit = (xy-vec2(2119.,733.))/vec2(212.,125.);
+      vec2 lower = (xy-vec2(2346.,669.))/vec2(185.,108.);
+      float hillsideWash = max(exp(-dot(summit,summit)), .84*exp(-dot(lower,lower)));
+      vec2 cells = xy/7.8;
+      vec2 lot = floor(cells);
+      vec2 offset = vec2(groundHash(lot+4.5),groundHash(lot+13.1))*.58+.21;
+      float local = 1.-smoothstep(.12,.42,length(fract(cells)-offset));
+      float inGrove = smoothstep(.30,.73,groundHash(lot+31.2))*(.3+.7*thickets);
+      vec3 lampTint = mix(vec3(.067,.040,.016),vec3(.026,.047,.041),open*.73);
+      totalEmissiveRadiance += mojiNight*hillsideWash*lampTint*(.37+local*inGrove*2.15);
     `);
   };
   return material;
@@ -170,7 +183,8 @@ function southTrail(parent,south,ground) {
 
 export function buildTerrain(parent,context) {
   const terrain = group(parent,'磨基山与长江两岸高程');
-  const ground=landMesh(terrain,hillsideMaterial(),context);
+  const night={value:1};
+  const ground=landMesh(terrain,hillsideMaterial(night),context);
   southTrail(terrain,context.south,ground);
 
   // A few lights at the feet of the slopes follow the terrain rather than floating at one height.
@@ -185,5 +199,5 @@ export function buildTerrain(parent,context) {
       color:color.multiplyScalar(.92+random()*1.8)});
   }
   instances(terrain,new THREE.SphereGeometry(1,6,4),new THREE.MeshBasicMaterial({color:'#fff'}),lamps);
-  return ground;
+  return {ground,setTerrainDusk:dusk=>{night.value=1-.81*dusk;}};
 }

@@ -7,16 +7,18 @@ import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
-import { aerialView, bankView, boatView, filmShots, filmView, navigate, pierView, routeState, station, stops, tourView } from './tour.js';
+import { aerialView, bankView, boatView, filmShots, filmView, navigate, pierView, routeState, southBankView, station, stops, tourView } from './tour.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
-const recording=new URLSearchParams(location.search).has('film');
+const query=new URLSearchParams(location.search);
+const recording=query.has('film');
+const openSouthBank=!recording&&query.get('view')==='south';
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const clamp=THREE.MathUtils.clamp;
 const state={
-  progress:0, mode:'route', playing:false, time:0, dusk:0,
+  progress:openSouthBank?stops[3].mark:0, mode:openSouthBank?'south':'route', playing:false, time:0, dusk:0,
   yaw:0, pitch:0, walkX:-47, boatX:11,
 };
 
@@ -93,6 +95,7 @@ async function setup() {
     if(state.mode==='walk') return {...route,...bankView(state.walkX)};
     if(state.mode==='aerial') return {...route,...aerialView(state.progress,camera.aspect)};
     if(state.mode==='pier') return {...route,...pierView()};
+    if(state.mode==='south') return {...route,...southBankView(camera.aspect)};
     if(state.mode==='boat') return {...route,...boatView(state.boatX,state.time,route.channel),boatX:state.boatX};
     return {...route,...tourView(state.progress)};
   }
@@ -100,8 +103,8 @@ async function setup() {
   function refresh() {
     const i=station(state.progress);
     const stop=stops[i];
-    $('place').textContent=stop.title;
-    $('place-note').textContent=stop.sub;
+    $('place').textContent=state.mode==='south'?'点军南岸':stop.title;
+    $('place-note').textContent=state.mode==='south'?'看江南大道旁的国华锦都、五龙阳光和磨基山公园。':stop.sub;
     $('hint').textContent=state.mode==='walk'?'W / S 移动 · 拖动转头':state.mode==='boat'?'随船前进 · 拖动看两岸':'拖动画面转头 · 方向键切换机位';
     $('progress').value=Math.round(state.progress*1000);
     $('progress').setAttribute('aria-valuetext',stop.title);
@@ -114,7 +117,7 @@ async function setup() {
       else button.removeAttribute('aria-current');
     });
     modeButtons.forEach(button=>{
-      if(button.dataset.mode==='pier') button.hidden=i!==3;
+      if(button.dataset.mode==='pier'||button.dataset.mode==='south') button.hidden=i!==3;
       button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
     });
     document.body.classList.toggle('film-hide-title',state.mode!=='route'||state.progress>.15);

@@ -71,12 +71,24 @@ def polygon_area(pts):
 
 
 buildings = []
+south_buildings = {}
+south_building_ids = {
+    1466143608, 1547606055, 1547606056,
+    *range(1031898380, 1031898389),
+    *range(1550723624, 1550723629),
+    *range(1184622733, 1184622747),
+    1464344953, 1464344954, 1464344955,
+    *range(1535327913, 1535327924),
+}
 for element in read("buildings"):
     geometry = element.get("geometry", [])
     tags = element.get("tags", {})
     if len(geometry) < 4 or tags.get("name") == "镇江阁":
         continue
     points = list(map(project, geometry[:-1] if geometry[0] == geometry[-1] else geometry))
+    feature_id = int(element["id"])
+    if feature_id in south_building_ids:
+        south_buildings[feature_id] = points
     x = sum(p[0] for p in points) / len(points)
     z = sum(p[1] for p in points) / len(points)
     inland = interpolate(x, north) - z
@@ -85,7 +97,7 @@ for element in read("buildings"):
         continue
     if max(p[1] - interpolate(p[0], north) for p in points) > -13:
         continue
-    rng = random.Random(int(element["id"]))
+    rng = random.Random(feature_id)
     height = number(tags.get("height"))
     floors = number(tags.get("building:levels"))
     if not height:
@@ -98,9 +110,10 @@ for element in read("buildings"):
     if tags.get("name") == "均瑶广场":
         height = 103
     importance = (area ** .3 * height ** .45) / (1 + inland / 620)
-    buildings.append((importance, [points, round(height, 1), rng.randrange(7), int(element["id"])]))
+    buildings.append((importance, [points, round(height, 1), rng.randrange(7), feature_id]))
 
-bridge = next(el for el in read("roads") if str(el["id"]) == "118117484")
+roads = {int(element["id"]): element for element in read("roads")}
+bridge = roads[118117484]
 ends = [project(bridge["geometry"][i]) for i in (0, -1)]
 mid = [round((a + b) / 2, 1) for a, b in zip(*ends)]
 angle = math.atan2(ends[0][1] - ends[1][1], ends[1][0] - ends[0][0])
@@ -109,6 +122,14 @@ data = {
     "south": south,
     "bridge": [mid, round(angle, 5)],
     "buildings": [row for _, row in sorted(buildings, key=lambda item: -item[0])[:690]],
+    "dianjun": {
+        "buildings": south_buildings,
+        "roads": {
+            road: list(map(project, roads[road]["geometry"]))
+            for road in (259448238, 397145927, 1149948835, 259448240, 1472147353,
+                         1472147352, 971101013, 971101012, 563560687, 724142044)
+        },
+    },
 }
 destination = ROOT / "src/map.json"
 destination.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")

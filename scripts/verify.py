@@ -46,7 +46,8 @@ def check_desktop(browser, address, name, play_film):
     read_frame = lambda: page.evaluate("riverNight.frame()")
     before = read_frame()
     pier = page.locator('button[data-mode="pier"]')
-    assert pier.is_hidden()
+    south = page.locator('button[data-mode="south"]')
+    assert pier.is_hidden() and south.is_hidden()
     assert before["bridge"] == {
         "towers": [-348, 0, 348], "span": 936, "spans": [120, 348, 348, 120], "width": 23,
         "rises": [76.2, 93, 76.2], "cables": 236, "byTower": [72, 92, 72],
@@ -71,6 +72,10 @@ def check_desktop(browser, address, name, play_film):
     page.screenshot(path=QA / f"{name}-pier.jpg", type="jpeg", quality=93)
     page.locator('button[data-mode="aerial"]').click()
     page.wait_for_function("riverNight.frame().camera[1] > 120")
+    south.click()
+    page.wait_for_function("riverNight.frame().mode==='south' && riverNight.frame().camera[2]>850")
+    assert page.locator("#place").inner_text() == "点军南岸"
+    page.screenshot(path=QA / f"{name}-south.jpg", type="jpeg", quality=93)
     page.locator("#lights").click()
     assert page.locator("#lights").inner_text() == "黄昏"
     page.locator("#lights").click()
@@ -140,12 +145,20 @@ def check_mobile(browser, address):
     page.locator('button[data-mode="aerial"]').tap()
     page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().camera[1] > 120")
     page.screenshot(path=QA / "mobile-bridge-aerial.jpg", type="jpeg", quality=91)
+    south = page.locator('button[data-mode="south"]')
+    south.tap()
+    page.wait_for_function("riverNight.frame().mode==='south' && riverNight.frame().camera[2]>850")
+    assert south.get_attribute("aria-pressed") == "true"
+    page.screenshot(path=QA / "mobile-south.jpg", type="jpeg", quality=91)
     mode = page.locator('button[data-mode="boat"]')
     mode.tap()
     assert mode.get_attribute("aria-pressed") == "true"
     location = page.locator("#place").bounding_box()
     assert location and 0 < location["y"] < 844
     assert page.evaluate("document.documentElement.scrollWidth") == 390
+    page.goto(address + "?view=south", wait_until="load")
+    page.wait_for_function("window.riverNight?.frame().ready && riverNight.frame().mode==='south'")
+    assert south.get_attribute("aria-pressed") == "true"
     assert not issues, issues
     page.close()
 

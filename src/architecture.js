@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { buildDianjun } from './dianjun.js';
+import { facadeMaterials } from './facade-materials.js';
 import { batchStatic, footprintTop, group, mesh } from './geometry.js';
 import { buildRiverfrontTowers } from './riverfront-towers.js';
 import { replacesFootprint, waterfrontHeight } from './riverfront-layout.js';
@@ -82,9 +84,12 @@ export function buildSkyline(parent,mat,maps,{north,pathY,ground}) {
     footprintTop(blocks,outline,base+floors*styles[style].course+.022,roofMat);
   }
   batchStatic(blocks);
-  const setTowerDusk=buildRiverfrontTowers(parent,mat,pathY);
+  const facades=facadeMaterials(mat);
+  buildRiverfrontTowers(parent,mat,pathY,facades);
+  const setDianjunDusk=buildDianjun(parent,mat,facades,ground);
   return dusk=>{
-    setTowerDusk(dusk);
+    facades.setDusk(dusk);
+    setDianjunDusk(dusk);
     for (const material of materials) material.emissiveIntensity=1.28-dusk*.88;
   };
 }

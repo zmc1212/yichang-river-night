@@ -126,6 +126,12 @@ h1 {
   .attribution { right: auto; left: 4.15vw; bottom: 139px; }
   .toast { white-space: nowrap; max-width: 90vw; }
 }
+@media (max-width: 360px) {
+  .actions { gap: 3px; }
+  .actions .play { padding-inline: 8px; white-space: nowrap; }
+  .modes { gap: 0; }
+  .modes button { padding-inline: 5px; white-space: nowrap; }
+}
 @media (prefers-reduced-motion: reduce) {
   .load-line { animation: none; }
 }
