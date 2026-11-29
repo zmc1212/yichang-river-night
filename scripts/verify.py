@@ -75,6 +75,47 @@ def shore_frame(page, mode):
                          "requestAnimationFrame(() => resolve(riverNight.frame()))))")
 
 
+def check_waterfront_walk(page, name):
+    stage = page.locator("#walk-dock")
+    slider = page.locator("#walk-progress")
+    stops = stage.get_by_role("navigation").get_by_role("button")
+    start = shore_frame(page, "walktour")
+    assert stage.is_visible() and page.locator("#night-dock").is_hidden()
+    assert 3800 < float(slider.get_attribute("max")) < 3850
+    assert start["walkDistance"] == 0 and start["camera"][0] == 3728, start
+    assert page.locator("#place").inner_text() == "万达广场"
+    assert stops.all_text_contents() == ["万达", "九码头", "和平公园", "夷陵桥", "纪念园", "胜利四路",
+                                         "一马路", "二马路", "双亭广场", "学院街", "镇江阁"]
+    page.keyboard.press("ArrowRight")
+    next_stop = shore_frame(page, "walktour")
+    assert 130 < next_stop["walkDistance"] < 210 and page.locator("#place").inner_text() == "九码头"
+    page.keyboard.down("w")
+    page.wait_for_function("x => riverNight.frame().camera[0] < x-.35", arg=next_stop["camera"][0])
+    page.keyboard.up("w")
+    page.keyboard.down("s")
+    page.wait_for_function("x => riverNight.frame().camera[0] >= x", arg=next_stop["camera"][0])
+    page.keyboard.up("s")
+    slider.fill("1045")
+    under = shore_frame(page, "walktour")
+    slider.fill("1080")
+    past = shore_frame(page, "walktour")
+    assert 2660 < past["camera"][0] < under["camera"][0] < 2750, (under, past)
+    assert abs(under["camera"][1] - past["camera"][1]) < .12, (under, past)
+    stops.get_by_text("胜利四路").click()
+    hotel = shore_frame(page, "walktour")
+    assert hotel["camera"][0] == 2324 and hotel["direction"][1] > .16, hotel
+    assert stage.locator('[aria-current="location"]').inner_text() == "胜利四路"
+    page.screenshot(path=QA / f"{name}-walk-hotel.jpg", type="jpeg", quality=93)
+    stops.last.click()
+    end = shore_frame(page, "walktour")
+    assert end["camera"][0] == 48 and 3800 < end["walkDistance"] < 3850, end
+    page.screenshot(path=QA / f"{name}-walk-pavilion.jpg", type="jpeg", quality=93)
+    stage.get_by_role("button", name="返回夜游").click()
+    check_north_view(page)
+    page.locator("#open-north-walk").click()
+    assert shore_frame(page, "walktour")["walkDistance"] == 0
+
+
 def check_north_view(page):
     frame = shore_frame(page, "north")
     x, _, z = frame["camera"]
@@ -90,7 +131,7 @@ def check_north_view(page):
     assert landmarks[2][1] + .025 < landmarks[1][1], landmarks
     waterline = screen_point(frame, viewport, (3724, 0, -723))[1]
     reflection = screen_point(frame, viewport, (3724, -53, -723))[1]
-    dock = page.locator(".dock").bounding_box()
+    dock = page.locator("#night-dock").bounding_box()
     assert dock and waterline + .025 < reflection < dock["y"] / viewport["height"], (waterline, reflection, dock)
     for mode in ("north", "south"):
         button = page.locator(f'button[data-mode="{mode}"]').bounding_box()
@@ -119,7 +160,7 @@ def check_south_view(page):
 
     waterline = screen_point(frame, viewport, (bx, 0, bz))[1]
     reflection = screen_point(frame, viewport, (bx, -55, bz))[1]
-    dock = page.locator(".dock").bounding_box()
+    dock = page.locator("#night-dock").bounding_box()
     caption = page.locator(".location").bounding_box()
     assert dock and waterline + .03 < reflection < dock["y"] / viewport["height"], (waterline, reflection, dock)
     assert caption and caption["y"] + caption["height"] < waterline * viewport["height"], caption
@@ -154,7 +195,7 @@ def check_moji_view(page):
     assert summit[1] < lookout[1] - .06, (summit,lookout)
     shore = screen_point(frame, viewport, (2112,0,bank_z("south",2112)))[1]
     reflection = screen_point(frame, viewport, (2112,-68,735))[1]
-    dock = page.locator(".dock").bounding_box()
+    dock = page.locator("#night-dock").bounding_box()
     assert dock and shore + .022 < reflection < dock["y"] / viewport["height"], (shore,reflection,dock)
     button = page.locator('button[data-mode="moji"]')
     assert button.get_attribute("aria-pressed") == "true"
@@ -275,6 +316,8 @@ def check_desktop(browser, address, name, play_film):
     page.goto(address + "?view=moji", wait_until="load")
     check_moji_view(page)
     page.screenshot(path=QA / f"{name}-moji.jpg", type="jpeg", quality=94)
+    page.goto(address + "?view=walk", wait_until="load")
+    check_waterfront_walk(page,name)
     assert not issues, issues
     page.close()
     return name
@@ -324,6 +367,14 @@ def check_mobile(browser, address):
     check_moji_view(page)
     page.screenshot(path=QA / "mobile-moji.jpg", type="jpeg", quality=93)
     check_moji_colors(page, touch=True)
+    page.goto(address + "?view=walk", wait_until="load")
+    shore_frame(page,"walktour")
+    assert page.locator("#walk-dock").bounding_box()["width"] < 390
+    page.locator("#forward").tap()
+    page.wait_for_function("riverNight.frame().walkDistance > .15")
+    page.locator("#walk-stops").get_by_role("button", name="双亭广场").tap()
+    assert 1100 < shore_frame(page,"walktour")["camera"][0] < 1150
+    page.screenshot(path=QA / "mobile-walk-pavilions.jpg", type="jpeg", quality=93)
     assert not issues, issues
     page.close()
 

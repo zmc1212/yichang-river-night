@@ -7,7 +7,8 @@ import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
-import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pierView, routeState, southBankView, station, stops, tourView } from './tour.js';
+import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pierView, routeState, southBankView, station, stops, tourView, waterfrontWalkView } from './tour.js';
+import { walkLength, walkStation, walkStops } from './walk-layout.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
@@ -20,13 +21,15 @@ const crossRiverViews={
 };
 const requestedView=query.get('view');
 const openShore=!recording&&Object.prototype.hasOwnProperty.call(crossRiverViews,requestedView)?crossRiverViews[requestedView]:null;
+const openWalk=!recording&&requestedView==='walk';
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const mojiColorButtons=[...document.querySelectorAll('[data-moji-color]')];
 const clamp=THREE.MathUtils.clamp;
 const state={
-  progress:openShore?stops[openShore.stop].mark:0, mode:openShore?requestedView:'route', playing:false, time:0, dusk:0,
-  yaw:0, pitch:0, walkX:-47, boatX:11,
+  progress:openWalk?stops[3].mark:openShore?stops[openShore.stop].mark:0,
+  mode:openWalk?'walktour':openShore?requestedView:'route', playing:false, time:0, dusk:0,
+  yaw:0, pitch:0, walkX:-47, walkDistance:0, boatX:11,
 };
 
 async function setup() {
@@ -60,6 +63,18 @@ async function setup() {
   const touch=matchMedia('(pointer:coarse)');
   const mojiColor=new THREE.Vector3(1,0,0), targetMojiColor=mojiColor.clone();
   const held=new Set();
+  const walkProgress=$('walk-progress');
+  walkProgress.max=walkLength;
+  const walkButtons=walkStops.map(stop=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=stop.short;
+    button.title=stop.title;
+    button.addEventListener('click',()=>setWalkDistance(stop.distance,true));
+    $('walk-stops').append(button);
+    return button;
+  });
+  let activeWalkStop, displayedWalkDistance;
   let currentView, ready=false, previous=performance.now(), pointer=null, toastTimer;
 
   function resize() {
@@ -77,7 +92,7 @@ async function setup() {
   function draw(view, {yaw=0,pitch=0,distortion=1,wake=1}={}) {
     currentView=view;
     camera.position.set(...view.eye);
-    if (camera.aspect<.84) camera.position.z+=1.1;
+    if (camera.aspect<.84&&state.mode!=='walktour') camera.position.z+=1.1;
     direction.set(...view.target).sub(camera.position).normalize();
     euler.set(clamp(Math.asin(direction.y)+pitch,-1.32,1.32),Math.atan2(-direction.x,-direction.z)+yaw,0,'YXZ');
     camera.rotation.copy(euler);
@@ -91,7 +106,7 @@ async function setup() {
     scene.fog.color.copy(nightHaze).lerp(duskHaze,dusk);
     scene.fog.density=view.fogDensity??.00048;
     renderer.toneMappingExposure=1.20-dusk*.10;
-    bloom.strength=.65-dusk*.27;
+    bloom.strength=(state.mode==='walktour'?.53:.65)-dusk*.27;
     bloom.threshold=.70+dusk*.20;
     sky.value=dusk;
     river.driver.clock.value=view.time;
@@ -105,6 +120,7 @@ async function setup() {
 
   function getView() {
     const route=routeState(state.progress,state.time);
+    if(state.mode==='walktour') return {...route,...waterfrontWalkView(state.walkDistance)};
     if(state.mode==='walk') return {...route,...bankView(state.walkX)};
     if(state.mode==='aerial') return {...route,...aerialView(state.progress,camera.aspect)};
     if(state.mode==='pier') return {...route,...pierView()};
@@ -114,12 +130,53 @@ async function setup() {
     return {...route,...tourView(state.progress)};
   }
 
+  function refreshWalk() {
+    const stop=walkStation(state.walkDistance);
+    if(stop!==activeWalkStop) {
+      activeWalkStop=stop;
+      $('place').textContent=stop.title;
+      $('place-note').textContent=stop.note;
+      walkButtons.forEach((button,index)=>{
+        if(walkStops[index]===stop) button.setAttribute('aria-current','location');
+        else button.removeAttribute('aria-current');
+      });
+    }
+    const meters=Math.round(state.walkDistance);
+    if(meters!==displayedWalkDistance) {
+      displayedWalkDistance=meters;
+      $('walk-distance').value=`${(state.walkDistance/1000).toFixed(2)} / ${(walkLength/1000).toFixed(2)} 公里`;
+      walkProgress.setAttribute('aria-valuetext',`已走 ${meters} 米`);
+    }
+    walkProgress.value=state.walkDistance;
+  }
+
+  function setWalkDistance(distance,resetLook=false) {
+    state.walkDistance=clamp(distance,0,walkLength);
+    if(resetLook) state.yaw=state.pitch=0;
+    refreshWalk();
+  }
+
+  function enterWalk() {
+    state.mode='walktour';
+    state.playing=false;
+    state.progress=stops[3].mark;
+    held.clear();
+    setWalkDistance(0,true);
+    refresh();
+    walkButtons[0].focus({preventScroll:true});
+  }
+
   function refresh() {
     const i=station(state.progress);
     const stop=stops[i];
     const shore=crossRiverViews[state.mode];
-    $('place').textContent=shore?.title??stop.title;
-    $('place-note').textContent=shore?.note??stop.sub;
+    const walking=state.mode==='walktour';
+    if(walking) refreshWalk();
+    else {
+      activeWalkStop=null;
+      $('place').textContent=shore?.title??stop.title;
+      $('place-note').textContent=shore?.note??stop.sub;
+    }
     $('hint').textContent=state.mode==='walk'?'W / S 移动 · 拖动转头':state.mode==='boat'?'随船前进 · 拖动看两岸':'拖动画面转头 · 方向键切换机位';
     $('progress').value=Math.round(state.progress*1000);
     $('progress').setAttribute('aria-valuetext',stop.title);
@@ -127,7 +184,10 @@ async function setup() {
     $('play').innerHTML=state.playing?'<span aria-hidden="true">Ⅱ</span> 暂停夜游':'<span aria-hidden="true">▷</span> 自动夜游';
     stage.dataset.mode=state.mode;
     stage.dataset.station=String(i);
-    $('movement').hidden=state.mode!=='walk';
+    $('movement').hidden=state.mode!=='walk'&&!walking;
+    $('night-dock').hidden=walking;
+    $('walk-dock').hidden=!walking;
+    $('open-north-walk').hidden=state.mode!=='north';
     $('moji-colors').hidden=state.mode!=='moji';
     routeButtons.forEach((button,j)=>{
       if(i===j)button.setAttribute('aria-current','location');
@@ -193,9 +253,13 @@ async function setup() {
         if(next>4210) state.boatX=stops[station(state.progress)].boatX;
         else state.boatX=next;
       }
-      if(state.mode==='walk') {
+      if(state.mode==='walk'||state.mode==='walktour') {
         const move=Number(held.has('forward'))-Number(held.has('back'));
-        state.walkX=navigate(state.walkX,move*dt*4.6);
+        if(move) {
+          const delta=move*dt*4.6;
+          if(state.mode==='walktour') setWalkDistance(state.walkDistance+delta);
+          else state.walkX=navigate(state.walkX,delta);
+        }
       }
       const turn=Number(held.has('right'))-Number(held.has('left'));
       state.yaw-=turn*dt*1.24;
@@ -236,7 +300,8 @@ async function setup() {
     try{
       draw(recording?currentView:getView(),state);
       const link=document.createElement('a');
-      link.download=`宜昌夜航-${stops[station(state.progress)].title}.png`;
+      const place=state.mode==='walktour'?walkStation(state.walkDistance).title:stops[station(state.progress)].title;
+      link.download=`宜昌夜航-${place}.png`;
       link.href=canvas.toDataURL('image/png');
       link.click();
       toast('已保存当前机位');
@@ -255,6 +320,13 @@ async function setup() {
   });
   routeButtons.forEach(button=>button.addEventListener('click',()=>setStop(Number(button.dataset.stop))));
   modeButtons.forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.mode)));
+  document.querySelectorAll('[data-open-walk]').forEach(button=>button.addEventListener('click',enterWalk));
+  walkProgress.addEventListener('input',()=>setWalkDistance(Number(walkProgress.value),true));
+  $('leave-walk').addEventListener('click',()=>{
+    held.clear();
+    setMode('north');
+    $('open-north-walk').focus({preventScroll:true});
+  });
   function setDusk(dusk) {
     state.dusk=dusk;
     $('lights').textContent=state.dusk?'黄昏':'夜景';
@@ -297,10 +369,18 @@ async function setup() {
   canvas.addEventListener('lostpointercapture',()=>pointer=null);
   for(const [id,direction] of [['back','back'],['forward','forward']]){
     const button=$(id);
-    button.addEventListener('pointerdown',event=>{button.setPointerCapture(event.pointerId);held.add(direction);});
+    let pressedAt=0;
+    button.addEventListener('pointerdown',event=>{
+      pressedAt=performance.now();
+      button.setPointerCapture(event.pointerId);
+      held.add(direction);
+    });
     button.addEventListener('lostpointercapture',()=>held.delete(direction));
     button.addEventListener('click',event=>{
-      if(event.detail===0)state.walkX=navigate(state.walkX,direction==='forward'?2.5:-2.5);
+      const delta=direction==='forward'?2.5:-2.5;
+      if(state.mode==='walktour') {
+        if(event.detail===0||performance.now()-pressedAt<190) setWalkDistance(state.walkDistance+delta);
+      } else if(event.detail===0) state.walkX=navigate(state.walkX,delta);
     });
   }
   const keys={w:'forward',s:'back',a:'left',d:'right'};
@@ -309,17 +389,21 @@ async function setup() {
     if(document.querySelector('dialog[open]')||event.altKey||event.ctrlKey||event.metaKey||
         active==='INPUT')return;
     if(event.code==='Space'){
-      if(active==='BUTTON'||active==='A')return;
+      if(active==='BUTTON'||active==='A'||state.mode==='walktour')return;
       event.preventDefault();
       if(!event.repeat)togglePlay();
     }else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
       if(event.repeat)return;
       event.preventDefault();
       const step=event.key==='ArrowLeft'?-1:1;
-      setStop((station(state.progress)+step+stops.length)%stops.length);
+      if(state.mode==='walktour') {
+        const distance=state.walkDistance;
+        const stop=step===1?walkStops.find(stop=>stop.distance>distance+1):walkStops.filter(stop=>stop.distance<distance-1).at(-1);
+        if(stop) setWalkDistance(stop.distance,true);
+      } else setStop((station(state.progress)+step+stops.length)%stops.length);
     }else if(keys[event.key.toLowerCase()]){
       held.add(keys[event.key.toLowerCase()]);
-    }else if(/^[1-4]$/.test(event.key)){
+    }else if(state.mode!=='walktour'&&/^[1-4]$/.test(event.key)){
       setStop(Number(event.key)-1);
     }
   });
@@ -367,7 +451,7 @@ async function setup() {
     frame(){
       const info=world.info;
       return {
-        ready, progress:state.progress, mode:state.mode, camera:camera.position.toArray(),
+        ready, progress:state.progress, mode:state.mode, walkDistance:state.walkDistance, camera:camera.position.toArray(),
         direction:camera.getWorldDirection(forward).toArray(), verticalFov:camera.fov,
         boat:world.boat.position.toArray(),size:[canvas.width,canvas.height],
         bridge:{towers:info.towerLocations,span:info.mainSpan,spans:info.spanLengths,width:info.deckWidth,

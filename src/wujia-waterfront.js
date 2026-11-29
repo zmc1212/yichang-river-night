@@ -39,7 +39,7 @@ function terminal(solid,draw,mats,id,grade,portLights) {
       const x=i*step;
       const upper=main?top-.85:top-1.35;
       const lower=grade+.46;
-      const light=random()>.22;
+      const light=random()>.34;
       draw.panel(face,light?mats.concourse:mats.terminalGlass,x+.07,lower,x+step-.09,upper,.044,roomUV(light?5+Math.floor(random()*10):2));
       draw.band(face,mats.darkRoof,x,grade+(main?4.3:2.7),x+step,grade+(main?4.49:2.87),.03,.15);
       draw.band(face,mats.frame,x+.03,lower,x+.19,top-.35,.03,.32);
@@ -169,7 +169,7 @@ export function buildNineWharf(parent,mat,shared,context) {
   const mats={
     terminalConcrete:mat('三峡游客中心桥台石材','#877f6f',{surface:'concrete'}),
     terminalGlass:glass,
-    concourse:light('港站内部暖光','#ae9976','#ffe6be',1.87,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
+    concourse:light('港站内部暖光','#ae9976','#f1d1a9',1.27,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
     darkRoof:mat('九码头深灰金属屋面','#394147',{surface:'concrete',side:THREE.DoubleSide}),
     roofSoffit:mat('九码头挑檐木格栅','#705440',{surface:'wood',side:THREE.DoubleSide}),
     timber:light('港站木肋暖反光','#987456','#d79259',.31),
@@ -180,7 +180,7 @@ export function buildNineWharf(parent,mat,shared,context) {
     hull:mat('码头浮趸吃水漆','#314b57',{roughness:.69}),
   };
   const lamps={
-    amber:light('港站檐口与坡道暖光','#dcae77','#ffd49a',2.36),
+    amber:light('港站檐口与坡道暖光','#dcae77','#ffd49a',1.48),
     clock:light('九码头舱窗白光','#b0b9c1','#fff1d3',1.19),
     purple:light('九码头钟楼边灯','#8d688f','#ba88be',.96),
     low:light('九码头淡金木肋与舷光','#b9b17d','#edce89',.92),

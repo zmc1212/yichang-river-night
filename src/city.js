@@ -4,6 +4,8 @@ import { batchStatic, beam, box, cylinder, group, instances, mesh, texture, tube
 import { buildPromenade, lampHalo, riverStairs } from './promenade.js';
 import { buildVegetation } from './vegetation.js';
 import { buildTerrain } from './terrain.js';
+import { walkEnd, walkStart, walkZ } from './walk-layout.js';
+import { buildWalkingShore } from './walking-shore.js';
 import map from './map.json';
 
 const left = map.north[0][0];
@@ -22,8 +24,12 @@ export const south = x => bank(map.south, x);
 const wujiaAvenue=x=>THREE.MathUtils.smoothstep(x,3320,3430)*(1-THREE.MathUtils.smoothstep(x,4200,4340));
 export const park = x => north(x) - 50 - 21 * Math.exp(-Math.pow(x/220, 2)) + 12*wujiaAvenue(x);
 export const pathY = 9.32;
-export const road = x => THREE.MathUtils.lerp(park(x)-40-23*Math.exp(-Math.pow(x/185,2)),
-  bank(map.wujia.avenue,x),wujiaAvenue(x));
+const mappedAvenue=x=>THREE.MathUtils.smoothstep(x,175,435)*(1-THREE.MathUtils.smoothstep(x,3320,3455));
+export const road = x => {
+  const local=park(x)-40-23*Math.exp(-Math.pow(x/185,2));
+  const avenue=THREE.MathUtils.lerp(local,bank(map.walk.avenue,x),mappedAvenue(x));
+  return THREE.MathUtils.lerp(avenue,bank(map.wujia.avenue,x),wujiaAvenue(x));
+};
 const revetmentProfile = [[0,pathY-.13],[.23,7.19],[.31,7.12],[.61,4.46],[.68,4.43],[1,1.64]];
 
 function bankHeight(x,z) {
@@ -36,6 +42,17 @@ function bankHeight(x,z) {
     return THREE.MathUtils.lerp(previous,height,(fall-start)/(end-start));
   }
   return 1.64;
+}
+
+export function walkGround(x,z) {
+  const center=walkZ(x), offset=z-center;
+  const slab=bankHeight(x,center-6.2)+.14-offset*.012;
+  const nearby=THREE.MathUtils.smoothstep(offset,-6.7,-5.7)*(1-THREE.MathUtils.smoothstep(offset,2.65,4.35));
+  return THREE.MathUtils.lerp(bankHeight(x,z)+.037,slab,nearby);
+}
+
+function pathCrossesRail(x) {
+  return x>walkEnd-18&&x<walkStart+25&&Math.abs(walkZ(x)-park(x)-4.25)<4.05;
 }
 
 function strip(parent, material, first, last, sample, stride = 8, coordinates) {
@@ -146,10 +163,10 @@ function waterfront(parent, mat) {
   const range=center=>center<300?3.75:4.92;
   for(let x=left+9;x<max-10;x+=4.0){
     const z=park(x)+4.25;
-    if(!riverStairs.some(center=>Math.abs(x-center)<range(center))) {
+    if(!pathCrossesRail(x)&&!riverStairs.some(center=>Math.abs(x-center)<range(center))) {
       balusters.push({pos:[x,pathY+.44,z],scale:[.10,1.08,.10]});
     }
-    if (!riverStairs.some(center=>Math.abs(x+2-center)<range(center)+2.0)) {
+    if (!pathCrossesRail(x+2)&&!riverStairs.some(center=>Math.abs(x+2-center)<range(center)+2.0)) {
       beam(shore,rim,[x,pathY+.97,z],[x+4,pathY+.97,park(x+4)+4.25],.055,.07);
       beam(shore,rail,[x,pathY+.27,z],[x+4,pathY+.27,park(x+4)+4.25],.040,.06);
     }
@@ -170,7 +187,7 @@ function waterfront(parent, mat) {
       const size=1.27+Math.cos(x*.09)*.21;
       glow.scale.set(size,size,1);
       shore.add(glow);
-    }else{
+    }else if(x<1045||x>1111){
       poles.push({pos:[x,pathY+2.22,z],scale:[.095,4.40,.095]});
       lamps.push({pos:[x,pathY+4.45,z-.16],scale:[.19,.12,.58]});
     }
@@ -192,7 +209,7 @@ function waterfront(parent, mat) {
     beam(shore,rim,[x,pathY-.121,lane],[x+6,pathY-.121,laneNext],.065,.076);
     const edge=park(x)+4.88;
     markers.push({pos:[x,pathY-.06,edge],scale:[1.1,.075,.063]});
-    if(x<-45||x>61)glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
+    if((x<-45||x>61)&&(x<1045||x>1111))glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
   }
   for(let x=3331;x<4240;x+=28.7) {
     const z=road(x)+(x<3555?-13.1:12.9), y=pathY+7.1;
@@ -252,11 +269,13 @@ export function buildCity(root, mat, maps) {
   const {ground,setTerrainDusk,mojiLighting}=buildTerrain(root,{left,max,north,south,pathY});
   waterfront(root, mat);
   buildPromenade(root,mat,maps,{left,max,north,park,pathY,bankHeight});
+  const setWalkDusk=buildWalkingShore(root,mat,{pathY,road,walkGround,strip});
   const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight});
   const breeze=buildVegetation(root,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
   const setDusk=(dusk,time,mojiColors)=>{
     setTerrainDusk(dusk,time,mojiColors);
     setSkylineDusk(dusk,time);
+    setWalkDusk(dusk);
   };
   return {breeze,setDusk};
 }

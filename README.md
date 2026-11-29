@@ -2,6 +2,8 @@
 
 通过 [index.html](index.html) 进入夜游，拖动画面转头。站点可以在镇江阁、滨江步道、长江夜航、夷陵长江大桥之间跳转，也能沿江步行、坐船或切换航拍。点右上角可切黄昏、开关环境声和保存照片。
 
+打开 [万达至镇江阁步行路线](index.html?view=walk)，可从九码头一路经过桥头和老城。点击沿途地标或拖动底部里程条切换位置，按 W/S 或屏幕箭头前进、后退。
+
 ## 实景依据
 
 | 资料 | 场景依据 |
@@ -65,3 +67,9 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 
 - 「夷陵大桥 → 北岸」从长江下游看向伍家岗。九码头按实拍还原玻璃大厅、出挑木肋屋面和钟楼照明，后方住宅用挑出的楼板和玻璃栏板表现转角阳台。 [极目新闻九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html) · [三峡旅游集团港站资料](https://www.sxykzxgw.cn/stxh/3.html)
 - 万达临江面以银灰竖框、暖白收边和分组亮窗建立三栋写字楼的轮廓，裙房的入口、影城招牌和受光石材按外景照片分布。皇冠假日酒店用较深的石材窗套、零散客房暖光和吊杆雨棚区分。宜昌国际广场主塔在弧形幕墙上布置缓慢流动的冷色竖灯，设备层保留狭长格栅，裙房退台和两座住宅的阳台保留横向灯线，灯光随江面实时反射。楼座轮廓和沿江大道双向车道来自 OpenStreetMap，局部构造、亮窗位置和灯光编排按实拍估算。 [皇冠假日外景照片](https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail/photos-tours) · [宜昌国际广场设计方资料](http://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [国际广场媒体立面实拍](https://m.thepaper.cn/newsDetail_forward_14212228)
+
+## 万达至镇江阁步行实景
+
+- 约 3.82 公里的网页路线沿 OpenStreetMap 滨江绿道连续铺设，依次经过十一处观察点。路面分为灰色石铺步行带和暗红骑行带，沿途补了路灯、座椅、支路和绿化。桥下路线沿江绕过桥墩，公园的草坪、看江台阶和护岸取自绿道实拍。 [宜昌市绿道工程](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html) · [湖北日报滨江公园实拍](https://news.hubeidaily.net/mobile/c_1613460.html)
+- 纪念园按地图点位和实拍补了仿船帆的铜色浮雕、铁锚和石铺前场。云集路口的两个亭子按双层八角绿釉瓦、朱红立柱和白石栏板建模，与石牌坊同场。 [宜昌大撤退纪念园资料](https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799430.shtml) · [纪念园实拍](https://www.krzzjn.com/show-917-146251.html) · [双亭广场实拍](https://you.ctrip.com/sight/yichang313/51550.html)
+- 胜利四路的宜昌国际大酒店按外景照片做了绿玻璃、浅石竖框、圆形顶层和临街裙房。从桥头往老城，首排建筑沿地图轮廓细化；二马路参考老街照片处理灰砖、下沉窗洞和底商。其余楼高、窗位、铺面和岸上高程为场景估算。 [国酒旧楼外景](https://international.hotelyichang.cn/) · [湖北日报二马路实拍](https://news.hubeidaily.net/pc/c_3610954.html)

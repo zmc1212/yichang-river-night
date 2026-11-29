@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { group, instances, randomFrom, texture } from './geometry.js';
 import { mojiLightingGLSL } from './moji-lighting.js';
+import { walkEnd, walkStart, walkZ } from './walk-layout.js';
 
 const UP=new THREE.Vector3(0,1,0);
 const TURN=Math.PI*(3-Math.sqrt(5));
@@ -114,7 +115,11 @@ export function buildVegetation(parent, mat, maps, land) {
     const close=(x>-310&&x<515)||(x>2290&&x<2940);
     const upper=park(x)-12-random()*10;
     const behind=road(x)-15-random()*17;
-    if(x<-30||x>29) tree(x,upper,pathY-.15,(close?5.2:4.3)+random()*5.7,close,index++);
+    const path=walkZ(x);
+    const openSight=(x>2286&&x<2324)||(x>2558&&x<2619)||(x>1747&&x<1834)||
+      (x>1230&&x<1262)||(x>1070&&x<1111);
+    const side=x>walkEnd-20&&x<walkStart+20&&Math.abs(upper-path)<5.1?path-8.3:upper;
+    if((x<-30||x>29)&&!openSight) tree(x,side,bankHeight(x,side)-.071,(close?5.2:4.3)+random()*5.7,close,index++);
     if((x<-34||x>41)&&random()>.11) tree(x+3.3,behind,pathY-.14,6.2+random()*6.5,close,index++);
     if(random()>.39) {
       const z=park(x)+9+random()*8;

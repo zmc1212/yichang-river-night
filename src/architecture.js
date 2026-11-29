@@ -4,6 +4,7 @@ import { facadeMaterials } from './facade-materials.js';
 import { batchStatic, footprintTop, group, mesh } from './geometry.js';
 import { buildRiverfrontTowers } from './riverfront-towers.js';
 import { replacesFootprint, waterfrontHeight } from './riverfront-layout.js';
+import { buildWalkBuildings, replacesWalkFootprint } from './walk-buildings.js';
 import { buildWujia, replacesWujiaFootprint } from './wujia-buildings.js';
 import data from './map.json';
 
@@ -72,7 +73,7 @@ export function buildSkyline(parent,mat,maps,context) {
   const roofMat=mat('沿江背景屋面','#51565a',{roughness:.88});
   for (const [outline,height,type,id] of data.buildings) {
     const [x,z]=outline.reduce(([a,b],[px,pz])=>[a+px/outline.length,b+pz/outline.length],[0,0]);
-    if (replacesFootprint(id)||replacesWujiaFootprint(id)) continue;
+    if (replacesFootprint(id)||replacesWujiaFootprint(id)||replacesWalkFootprint(id)) continue;
     const inland=north(x)-z;
     // The blocks around the pavilion mix mid-rises and older low buildings.
     // The taller blocks in this stretch are modeled separately from map and photography.
@@ -90,10 +91,12 @@ export function buildSkyline(parent,mat,maps,context) {
   buildRiverfrontTowers(parent,mat,pathY,facades);
   const setDianjunDusk=buildDianjun(parent,mat,facades,ground);
   const setWujiaDusk=buildWujia(parent,mat,facades,{...context,skyPhoto:maps.sky});
+  const setWalkBuildingsDusk=buildWalkBuildings(parent,mat,facades,ground);
   return (dusk,time)=>{
     facades.setDusk(dusk);
     setDianjunDusk(dusk);
     setWujiaDusk(dusk,time);
+    setWalkBuildingsDusk(dusk);
     for (const material of materials) material.emissiveIntensity=1.28-dusk*.88;
   };
 }

@@ -31,6 +31,7 @@
       <h1>长江夜航</h1>
       <p>从镇江阁到夷陵大桥，沿着江灯走一程。</p>
       <div class="intro-links">
+        <button type="button" data-open-walk>从万达步行</button>
         <button id="watch" type="button" data-local-film>▶ 看这一集</button>
         <button id="sources" type="button">场景资料</button>
       </div>
@@ -40,6 +41,7 @@
       <span class="location-dot" aria-hidden="true"></span>
       <div>
         <div aria-live="polite"><strong id="place">镇江阁</strong><p id="place-note">从江面看四层飞檐和沿江灯火。</p></div>
+        <button id="open-north-walk" class="walk-link" type="button" data-open-walk hidden>从万达步行</button>
         <div id="moji-colors" class="moji-colors" role="group" aria-label="磨基山灯光配色" hidden>
           <span aria-hidden="true">灯光</span>
           <button type="button" data-moji-color="jade" aria-pressed="true">青金</button>
@@ -49,7 +51,7 @@
       </div>
     </div>
 
-    <section class="dock" aria-label="夜游路线与视角">
+    <section class="dock" id="night-dock" aria-label="夜游路线与视角">
       <div class="route">
         <div class="route-head">
           <span class="route-title">沿江路线</span>
@@ -79,6 +81,20 @@
       </div>
     </section>
 
+    <section class="dock walk-dock" id="walk-dock" aria-label="万达至镇江阁步行路线" hidden>
+      <div class="route">
+        <div class="route-head">
+          <span class="route-title">万达 → 镇江阁</span>
+          <span class="route-hint">W / S 移动 · 拖动转头</span>
+          <output class="km" id="walk-distance" for="walk-progress" aria-live="off"></output>
+        </div>
+        <label class="visually-hidden" for="walk-progress">滨江步行里程</label>
+        <input type="range" id="walk-progress" min="0" max="1" value="0" step="any">
+        <nav class="stops walk-stops" id="walk-stops" aria-label="步行沿途地标"></nav>
+      </div>
+      <button class="walk-link" id="leave-walk" type="button">返回夜游</button>
+    </section>
+
     <div class="movement" id="movement" hidden aria-label="步道移动">
       <button type="button" id="back" aria-label="沿江后退">‹</button>
       <button type="button" id="forward" aria-label="沿江前进">›</button>
@@ -101,6 +117,7 @@
       <li>夷陵长江大桥灯具与倒影 <a href="https://news.hubeidaily.net/pc/c_3504377.html" target="_blank" rel="noopener">湖北日报近景</a> · <a href="https://www.thepaper.cn/newsDetail_forward_30695332" target="_blank" rel="noopener">澎湃夜航实拍</a></li>
       <li>江北隔江视角 <a href="https://www.sina.cn/news/detail/5214178501199046.html" target="_blank" rel="noopener">万达江边夜拍</a> · <a href="https://dp.pconline.com.cn/dphoto/list_3453511.html" target="_blank" rel="noopener">北岸三塔夜景</a></li>
       <li>伍家岗江北岸 <a href="https://www.ctdsb.net/c1676_202605/2741758.html" target="_blank" rel="noopener">九码头夜景</a> · <a href="https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail" target="_blank" rel="noopener">皇冠假日与万达</a> · <a href="http://www.archina.com/index.php?a=show&amp;g=works&amp;id=9183&amp;m=index" target="_blank" rel="noopener">宜昌国际广场</a></li>
+      <li>滨江步行路线 <a href="https://ylj.yichang.gov.cn/content-43955-959687-1.html" target="_blank" rel="noopener">滨江绿道工程</a> · <a href="https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html" target="_blank" rel="noopener">沿线实拍</a> · <a href="https://www.krzzjn.com/show-917-146251.html" target="_blank" rel="noopener">大撤退纪念园</a> · <a href="https://you.ctrip.com/sight/yichang313/51550.html" target="_blank" rel="noopener">双亭广场</a></li>
       <li>滨江楼群与立面照明 <a href="https://hb.people.com.cn/n2/2026/1018/c194063-41725141.html" target="_blank" rel="noopener">人民网湖北频道</a> · <a href="https://m.thepaper.cn/newsDetail_forward_14212228" target="_blank" rel="noopener">国际广场媒体立面实拍</a></li>
       <li>镇江阁沿江楼座 <a href="https://www.bilibili.com/video/BV16L4y1K7yM" target="_blank" rel="noopener">建行大厦航拍</a> · <a href="https://yc.newhouse.fang.com/2019-05-27/32478061.htm" target="_blank" rel="noopener">美岸观邸施工航拍</a></li>
       <li>点军南岸 <a href="https://www.thepaper.cn/newsDetail_forward_7400695" target="_blank" rel="noopener">点军蓝调航拍</a> · <a href="https://m.fang.com/xf/yc/2615184068/housedetail.html" target="_blank" rel="noopener">国华锦都楼层资料</a> · <a href="https://news.hubeidaily.net/pc/c_4758876.html" target="_blank" rel="noopener">磨基山大相框实拍</a> · <a href="https://www.cnhubei.com/xwzt/2018/ycyy/yylq/201805/t4110887.shtml" target="_blank" rel="noopener">江南院区实拍</a></li>

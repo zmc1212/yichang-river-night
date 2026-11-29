@@ -55,8 +55,9 @@ h1 {
 .location-dot { margin-top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 12px #f4c17d; }
 .location strong { font-family: "STSong", "Songti SC", SimSun, serif; font-size: 21px; letter-spacing: .055em; }
 .location p { margin: 4px 0 0; font-size: 12px; color: #d2d6d7; }
-#stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"]) .location { top: 74px; bottom: auto; }
-#stage:is([data-mode="north"],[data-mode="moji"]) .location { left: 4vw; right: auto; }
+#stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 74px; bottom: auto; }
+#stage:is([data-mode="north"],[data-mode="moji"],[data-mode="walktour"]) .location { left: 4vw; right: auto; }
+#stage[data-mode="walktour"] .location p { max-width: min(70vw,365px); }
 .moji-colors { display: flex; align-items: center; gap: 5px; margin-top: 10px; }
 .moji-colors > span { margin-right: 3px; color: var(--muted); font-size: 11px; }
 .moji-colors button { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 8px; border-color: var(--edge); font-size: 12px; }
@@ -75,7 +76,7 @@ h1 {
 .route-title { color: var(--gold); font-size: 11px; letter-spacing: .12em; }
 .route-hint { color: #bec5ca; font-size: 11px; margin-left: 12px; }
 .km { margin-left: auto; color: #c6c1b5; font: 10px/1.2 Consolas,"Microsoft YaHei",monospace; }
-#progress { display: block; width: 100%; margin: 8px 0 2px; accent-color: var(--gold); cursor: pointer; height: 14px; }
+:is(#progress,#walk-progress) { display: block; width: 100%; margin: 8px 0 2px; accent-color: var(--gold); cursor: pointer; height: 14px; }
 .stops { justify-content: space-between; }
 .stops button, .modes button { font-size: 12px; padding: 5px 8px; }
 .stops button { color: #c9d1d3; }
@@ -86,6 +87,9 @@ h1 {
 .play span { margin-right: 3px; }
 .modes { gap: 2px; }
 .modes button { padding-block: 8px; color: #e5e5df; }
+.walk-dock { width: min(995px, 92vw); }
+.walk-link { min-height: 34px; padding: 6px 10px; color: var(--gold); border-color: var(--edge); font-size: 12px; }
+.location .walk-link { margin-top: 9px; }
 .movement { position: absolute; left: 4.15vw; bottom: 155px; display: flex; gap: 6px; }
 .movement button { width: 43px; height: 38px; font: 24px/1 serif; background: var(--glass); border-color: var(--edge); touch-action: none; }
 .attribution { position: absolute; right: 4vw; bottom: 6px; color: #d2d9de; font: 10px/1.2 Consolas,monospace; text-decoration: none; }
@@ -133,7 +137,7 @@ h1 {
   #stage[data-station="3"] .modes { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 1px; }
   #stage[data-station="3"] .modes button { padding-inline: 4px; font-size: 11px; }
   .location { bottom: 154px; right: 3vw; padding: 5px 10px; }
-  #stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"]) .location { top: 61px; }
+  #stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 61px; }
   .location strong { font-size: 17px; }
   .location p { display: none; }
   .moji-colors { margin-top: 7px; }
@@ -141,6 +145,14 @@ h1 {
   .movement, .toast { bottom: 159px; }
   .attribution { right: auto; left: 4.15vw; bottom: 139px; }
   .toast { white-space: nowrap; max-width: 90vw; }
+  .walk-dock { bottom: calc(21px + env(safe-area-inset-bottom)); width: 94vw; }
+  .walk-dock .route-head { min-height: 27px; padding-right: 76px; }
+  .walk-stops { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .walk-stops button { min-height: 32px; padding: 2px; font-size: clamp(10px,3.1vw,12px); }
+  .walk-dock #leave-walk { position: absolute; top: 7px; right: 9px; min-height: 31px; padding: 4px 8px; }
+  #stage[data-mode="walktour"] :is(.movement,.toast) { bottom: calc(171px + env(safe-area-inset-bottom)); }
+  #stage[data-mode="walktour"] .movement button { width: 46px; height: 44px; }
+  #stage[data-mode="walktour"] .attribution { right: 4vw; left: auto; bottom: calc(5px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 360px) {
   .actions { gap: 3px; }

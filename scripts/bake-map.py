@@ -131,6 +131,18 @@ wujia_avenue = [
     [x, round(sum(interpolate(x, lane) for lane in wujia_lanes) / 2, 2)]
     for x in range(3320, 4341, 20)
 ]
+
+# Mapped greenway segments end at junctions and at the bridge ramps. Their
+# short gaps are joined in the walking scene at the elevation of the path.
+walk_ways = (1464359029, 995436580, 1464359031, 1464359030)
+walk_path = sorted(point for way in walk_ways for point in map(project, roads[way]["geometry"])
+                   if -90 <= point[0] <= 3910)
+avenue_ways = ((1543968651, 724326275, 1543968654), (1543968652, 397144818, 1543968653))
+avenue_lanes = [sorted({point for way in lane for point in map(project, roads[way]["geometry"])})
+                for lane in avenue_ways]
+walk_avenue = [[x, round(sum(interpolate(x, lane) for lane in avenue_lanes) / 2, 2)]
+               for x in range(160, 3461, 20)]
+
 data = {
     "north": north,
     "south": south,
@@ -145,6 +157,7 @@ data = {
         },
     },
     "wujia": {"buildings": north_buildings, "avenue": wujia_avenue},
+    "walk": {"path": walk_path, "avenue": walk_avenue},
 }
 destination = ROOT / "src/map.json"
 destination.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
