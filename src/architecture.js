@@ -90,10 +90,10 @@ export function buildSkyline(parent,mat,maps,context) {
   buildRiverfrontTowers(parent,mat,pathY,facades);
   const setDianjunDusk=buildDianjun(parent,mat,facades,ground);
   const setWujiaDusk=buildWujia(parent,mat,facades,{...context,skyPhoto:maps.sky});
-  return dusk=>{
+  return (dusk,time)=>{
     facades.setDusk(dusk);
     setDianjunDusk(dusk);
-    setWujiaDusk(dusk);
+    setWujiaDusk(dusk,time);
     for (const material of materials) material.emissiveIntensity=1.28-dusk*.88;
   };
 }

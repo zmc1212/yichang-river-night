@@ -256,7 +256,7 @@ export function buildCity(root, mat, maps) {
   const breeze=buildVegetation(root,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
   const setDusk=(dusk,time,mojiColors)=>{
     setTerrainDusk(dusk,time,mojiColors);
-    setSkylineDusk(dusk);
+    setSkylineDusk(dusk,time);
   };
   return {breeze,setDusk};
 }

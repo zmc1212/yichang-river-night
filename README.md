@@ -63,5 +63,5 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 
 ## 江北主城
 
-- 「夷陵大桥 → 北岸」从长江下游看向伍家岗。九码头的出挑屋面、玻璃大厅、暖色木肋、钟楼和并排泊位按公开实拍校形。 [极目新闻九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html) · [三峡旅游集团港站资料](https://www.sxykzxgw.cn/stxh/3.html)
-- 万达三座写字楼采用银灰竖框与外开窗，皇冠假日酒店采用石材窗套与吊杆玻璃雨棚。宜昌国际广场主塔有弧形转角、四道设备层和下凹楼冠，两座住宅用外挑楼板和玻璃栏板构成转角阳台，裙房顶层有弧形退台。玻璃的反光随观察方向变化，办公室窗灯按相邻开间成组布置，客房用不同透光程度的窗帘表现。楼座轮廓和沿江大道双向车道来自 OpenStreetMap，局部构造尺度和夜间亮窗分布按照片与公开资料估算。江面使用同一场景的实时倒影。 [酒店外景照片](https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail/photos-tours) · [万达三座写字楼](https://www.yichang.gov.cn/show-64228-1077261-1.html) · [宜昌国际广场设计方资料](http://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [人民网页面夜景实拍](https://hb.people.com.cn/n2/2026/1018/c194063-41725141.html)
+- 「夷陵大桥 → 北岸」从长江下游看向伍家岗。九码头按实拍还原玻璃大厅、出挑木肋屋面和钟楼照明，后方住宅用挑出的楼板和玻璃栏板表现转角阳台。 [极目新闻九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html) · [三峡旅游集团港站资料](https://www.sxykzxgw.cn/stxh/3.html)
+- 万达临江面以银灰竖框、暖白收边和分组亮窗建立三栋写字楼的轮廓，裙房的入口、影城招牌和受光石材按外景照片分布。皇冠假日酒店用较深的石材窗套、零散客房暖光和吊杆雨棚区分。宜昌国际广场主塔在弧形幕墙上布置缓慢流动的冷色竖灯，设备层保留狭长格栅，裙房退台和两座住宅的阳台保留横向灯线，灯光随江面实时反射。楼座轮廓和沿江大道双向车道来自 OpenStreetMap，局部构造、亮窗位置和灯光编排按实拍估算。 [皇冠假日外景照片](https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail/photos-tours) · [宜昌国际广场设计方资料](http://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [国际广场媒体立面实拍](https://m.thepaper.cn/newsDetail_forward_14212228)

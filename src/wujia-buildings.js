@@ -8,6 +8,12 @@ import { buildNineWharf, facadeSign } from './wujia-waterfront.js';
 import data from './map.json';
 
 const footprints=data.wujia.buildings;
+const wandaSigns=[
+  {x:3554, label:'万达广场', width:16.8, height:3.06, y:13.4, ink:'#ff7263'},
+  {x:3629, label:'沃尔玛', width:10.2, height:2.07, y:13.8, ink:'#baddff'},
+  {x:3766, label:'万达影城', width:12.0, height:2.25, y:13.8, ink:'#ffcf63'},
+  {x:3784, label:'IMAX', width:11.8, height:2.38, y:13.7, ink:'#71b7ff'},
+];
 
 export function replacesWujiaFootprint(id) {
   return id in footprints;
@@ -15,6 +21,32 @@ export function replacesWujiaFootprint(id) {
 
 function longestFace(plan) {
   return walls(outwardOutline(plan)).filter(face=>face.riverFacing).sort((a,b)=>b.length-a.length)[0];
+}
+
+function lightPodiumWall(material,dusk,grade) {
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.retailDusk=dusk;
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec3 retailWall;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nretailWall=(modelMatrix*vec4(position,1.0)).xyz;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec3 retailWall;
+        uniform float retailDusk;
+        float uplight(float x,float center,float radius) {
+          float reach=(x-center)/radius;
+          return exp(-reach*reach);
+        }
+      `)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        float y=retailWall.y-${grade.toFixed(2)};
+        float facing=smoothstep(.09,.58,inverseTransformDirection(normal,viewMatrix).z);
+        float lamp=uplight(retailWall.x,3553.,14.)*.35+uplight(retailWall.x,3609.,16.)*.69
+          +uplight(retailWall.x,3686.,15.)*.53+uplight(retailWall.x,3766.,23.)*.85;
+        float height=smoothstep(2.,6.3,y)*(1.-smoothstep(7.,18.6,y));
+        totalEmissiveRadiance+=vec3(.36,.169,.052)*lamp*height*facing*(1.-.92*retailDusk);
+      `);
+  };
 }
 
 function marketPodium(solid,draw,shared,mats,id,grade,height,ifc=false) {
@@ -37,41 +69,61 @@ function marketPodium(solid,draw,shared,mats,id,grade,height,ifc=false) {
     const rnd=randomFrom(id+edge*19);
     for(let i=0;i<sections;i++) {
       const x=span*i;
-      const lit=rnd()>.21;
+      const lit=rnd()>.24;
       const worldX=face.point(x+span*.5,0,0)[0];
       const atrium=isWanda&&riverFacing&&(Math.abs(worldX-3614)<9||Math.abs(worldX-3688)<8||Math.abs(worldX-3758)<10);
       const groundGlass=atrium?mats.retailEntry:lit?mats.shopWindow:mats.officeGlass;
       const groundRoom=atrium?14:lit?4+Math.floor(rnd()*10):2;
       draw.band(face,mats.aluminum,x,grade+.32,x+.35,grade+5.45,.002,.58);
-      draw.panel(face,groundGlass,x+.40,grade+.50,x+span-.16,grade+4.09,.24,roomUV(groundRoom));
-      draw.panel(face,mats.officeGlass,x+.37,grade+4.15,x+span-.14,grade+5.24,.245);
+      draw.panel(face,groundGlass,x+.46,grade+.50,x+span-.21,grade+4.09,.23,roomUV(groundRoom));
+      draw.panel(face,mats.officeGlass,x+.44,grade+4.15,x+span-.20,grade+5.24,.236);
+      if(riverFacing&&(isWanda||ifc)) {
+        draw.band(face,mats.glassSill,x+.38,grade+.34,x+span-.14,grade+.52,.18,.61);
+        draw.reveal(face,mats.glassSill,x+.46,grade+.54,x+span-.21,grade+4.10,.228,.62);
+        draw.panel(face,mats.aluminum,x+span*.49,grade+.53,x+span*.49+.095,grade+4.09,.28);
+      }
       if (i%4===1&&span>2.5) draw.band(face,mats.aluminum,x+.05,grade+4.35,x+span-.12,grade+4.58,.035,1.48);
       if (!riverFacing) continue;
       if(atrium) {
         draw.panel(face,mats.officeReturn,x+.13,grade+5.18,x+span-.04,top-.40,.34);
         draw.band(face,mats.podiumCoping,x+.03,grade+4.43,x+span-.04,grade+4.68,.30,1.54);
         draw.panel(face,mats.warmTrim,x+.43,grade+4.44,x+span-.44,grade+4.51,1.55);
+        draw.band(face,mats.warmTrim,x+.53,grade+1.2,x+.69,grade+4.12,.37,.63);
         for(let floor=0;floor<3;floor++) {
           const y=grade+5.9+floor*3.45;
           draw.panel(face,floor===0?mats.retailEntry:mats.shopWindow,x+.42,y,x+span-.36,y+2.76,.37,roomUV(floor===1?12:14));
           draw.panel(face,mats.aluminum,x+span*.52-.08,y,x+span*.52+.08,y+2.76,.41);
         }
-      } else if (ifc||i%5===2) {
-        const upperGlass=ifc?lit?mats.ifcPodiumGlazing:mats.officeReturn:shared.rooms;
-        draw.panel(face,upperGlass,x+.48,grade+7.1,x+span-.49,top-2.7,.21,roomUV(ifc?13:14));
-        draw.band(face,mats.podiumCoping,x+.46,top-2.74,x+span-.47,top-2.60,.08,.79);
+      } else if (ifc) {
+        for(const [level,lower,upper] of [[0,6.0,9.47],[1,10.03,14.32]]) {
+          const glazing=(i+level)%4===2?mats.ifcPodiumGlazing:mats.officeReturn;
+          draw.panel(face,glazing,x+.12,grade+lower,x+span-.12,grade+upper,.21,roomUV(level===0?13:14));
+          draw.panel(face,mats.ifcFrame,x+span*.50,grade+lower,x+span*.50+.10,grade+upper,.24);
+        }
+      } else if (isWanda&&i%5===2) {
+        const center=x+span*.52;
+        draw.band(face,mats.glassSill,center-1.50,grade+6.5,center+1.50,grade+12.0,.09,.22);
+        draw.panel(face,i%2?mats.shopWindow:mats.retailEntry,center-1.32,grade+6.69,center+1.32,grade+11.82,.24,roomUV(i%2?13:14));
       } else if(isWanda) {
-        draw.panel(face,mats.podiumCoping,x+.07,grade+6.05,x+.11,top-1.1,.043);
-        draw.panel(face,mats.podiumCoping,x+.07,grade+10.33,x+span-.035,grade+10.36,.046);
+        draw.panel(face,mats.panelJoint,x+.06,grade+6.36,x+.107,top-1.1,.043);
+      } else if(i%5===2&&height>9.83) {
+        draw.panel(face,shared.rooms,x+.48,grade+7.1,x+span-.49,top-2.7,.21,roomUV(14));
+        draw.band(face,mats.podiumCoping,x+.46,top-2.74,x+span-.47,top-2.60,.08,.79);
       }
     }
-    if(riverFacing&&length>12) {
-      draw.panel(face,ifc?mats.ifcCrown:mats.officeLine,.09,grade+5.4,length-.09,grade+5.56,.27);
-      if(ifc) draw.panel(face,mats.ifcEdge,.09,top-1.62,length-.09,top-1.42,.29);
+    if(riverFacing&&ifc) {
+      for(const y of [grade+5.53,grade+9.60,top-.94]) {
+        draw.band(face,mats.podiumCoping,0,y-.19,length,y+.16,.15,.35);
+        draw.panel(face,mats.ifcEdge,0,y-.106,length,y+.104,.36);
+      }
     }
-    if(isWanda&&riverFacing&&length>27) {
-      if(facadeCenter<3585) facadeSign(draw,face,'万达广场',length*.51,grade+12.1,17.5,3.25,'#ffd8ab',.41);
-      if(facadeCenter>3765&&facadeCenter<3795) facadeSign(draw,face,'IMAX',length*.51,grade+12.1,11.6,2.65,'#99ccfd',.41);
+    if(riverFacing&&!ifc&&length>12) draw.panel(face,mats.officeLine,.09,grade+5.4,length-.09,grade+5.53,.27);
+    if(isWanda&&riverFacing) {
+      const start=face.point(0,0,0)[0], end=face.point(length,0,0)[0];
+      for(const {x,label,width,height,y,ink} of wandaSigns) {
+        const center=(x-start)/(end-start)*length;
+        if(center>width*.52&&center<length-width*.52) facadeSign(draw,face,label,center,grade+y,width,height,ink,.37);
+      }
     }
   }
   footprintTop(solid,plan,top-.10,mats.roof);
@@ -85,6 +137,7 @@ export function buildWujia(parent,mat,shared,context) {
   const city=group(parent,'伍家岗沿江 · 九码头和万达广场');
   const buildings=group(city,'临江玻璃幕墙与商场');
   const draw=facadeMesh(buildings);
+  const retailDusk={value:0};
   const lit=[];
   const glow=(name,color,emissive,intensity,extra={})=>{
     const material=mat(name,color,{emissive,emissiveIntensity:intensity,...extra});
@@ -97,12 +150,12 @@ export function buildWujia(parent,mat,shared,context) {
   const materials={
     officeGlass:glass('万达深灰幕墙','#304751','#668795',.12),
     officeReturn:glass('万达幕墙阴面','#23333c','#507186',.08),
-    officeFrame:glow('万达临江灰银竖框','#929da0','#bac4c6',.23,{metalness:.43,roughness:.42}),
+    officeFrame:glow('万达临江灰银竖框','#929a9e','#bac4c6',.15,{metalness:.41,roughness:.43}),
     officeSideFrame:glow('万达侧向灰银竖框','#798589','#96a0a5',.15,{metalness:.43,roughness:.42}),
     officeEdge:glow('万达银灰收边','#828f95','#aab7bd',.20,{metalness:.39,roughness:.47}),
     officeSpandrel:glow('万达深灰层间背板','#343d41','#657b85',.045,{metalness:.24,roughness:.55}),
-    wandaEdgeLight:glow('万达临江立面暖白灯带','#92836b','#fce5bc',1.42),
-    hotelStone:glow('酒店灰米色石材竖框','#9e968c','#c3ad9a',.12,{surface:'concrete'}),
+    wandaEdgeLight:glow('万达临江立面暖白灯带','#9f9178','#ffe4b1',2.24),
+    hotelStone:glow('酒店灰米色石材竖框','#8e877e','#c5b19c',.08,{surface:'concrete'}),
     hotelRib:glow('酒店深银色窗框与吊杆','#707779','#98a3a3',.24,{metalness:.41,roughness:.43}),
     hotelLobby:glow('酒店门厅长窗','#b8a18a','#ffe6cc',1.60,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
     canopy:glow('酒店夹胶雨棚玻璃','#414f56','#83979d',.14,{side:THREE.DoubleSide,metalness:.58,roughness:.38}),
@@ -116,28 +169,35 @@ export function buildWujia(parent,mat,shared,context) {
     vent:glow('国际广场设备层深色格栅','#1b242a','#52616a',.08,{metalness:.34,roughness:.73}),
     ventBlade:glow('国际广场设备层百叶横片','#3b4853','#6f8da0',.16,{metalness:.38,roughness:.62}),
     ifcLobby:glow('国际广场塔楼门厅玻璃','#8499a6','#e0e8f1',1.18,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
-    ifcEdge:glow('国际广场冰蓝线光','#527fa9','#6fbefe',.83),
+    ifcEdge:glow('国际广场冰蓝线光','#6b9ab7','#a1e2ff',1.83),
     ifcCrown:glow('国际广场楼冠银白灯','#95b0ba','#ccdce1',1.21),
     crownGlass:glass('塔楼楼冠深色玻璃','#253845','#546c7d',.11),
     crownShadow:mat('楼冠内层阴影','#202a30',{metalness:.24,roughness:.65}),
-    ifcPodium:glow('国际广场退台裙房铝板','#708493','#6f9abe',.26,{surface:'concrete'}),
-    ifcPodiumGlazing:glow('国际广场底商窗灯','#7996a7','#e1eef8',.91,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
-    officeLine:glow('江北楼顶暖白灯','#a7aeaa','#f4dfbd',1.13),
+    ifcPodium:glow('国际广场退台裙房铝板','#586b77','#688eab',.13,{surface:'concrete'}),
+    ifcPodiumGlazing:glow('国际广场底商窗灯','#617c8c','#bddeef',.77,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
+    officeLine:glow('江北商铺檐下暖白灯','#a7aeaa','#f4dfbd',.94),
     residenceGlass:glass('江边住宅玻璃','#243944','#587991',.105),
     slabStone:glow('北岸住宅灰白阳台板','#a39c90','#bebcb0',.215,{surface:'concrete'}),
     paleStone:glow('国际广场旁住宅浅色石材','#b5b0a2','#c1baae',.22,{surface:'concrete'}),
     recess:glow('住宅阳台内墙','#454e55','#657b8a',.10,{roughness:.79}),
     balcony:glass('北岸住宅阳台深玻璃','#344855','#7295a9',.18),
+    wharfGlass:glass('九码头后排住宅烟蓝玻璃','#222e3b','#557589',.105),
+    wharfWall:glow('九码头后排住宅灰蓝面砖','#67747d','#9aa9af',.095,{surface:'concrete'}),
+    wharfSlab:glow('九码头后排住宅浅灰楼板','#aaa7a1','#bec8cd',.14,{surface:'concrete'}),
     twinGrille:glow('国际广场住宅山墙金属竖框','#42515b','#768c97',.14,{metalness:.3,roughness:.49}),
-    twinTrace:glow('国际广场住宅阳台灯','#95a8ae','#d0e0e2',.82),
+    twinTrace:glow('国际广场住宅阳台灯','#93a5aa','#d3edec',1.06),
+    twinSoft:glow('国际广场住宅阳台反射光','#748992','#b6d3e0',.53),
     aluminum:mat('北岸商住银灰包边','#7d898e',{metalness:.34,roughness:.49}),
-    storeRed:glow('万达裙房铜红覆板','#99574c','#cb8256',.26,{surface:'concrete'}),
-    storeBlue:glow('万达裙房蓝灰覆板','#3f586c','#64839b',.19,{metalness:.21,roughness:.58}),
-    storeStone:glow('万达米黄色幕墙石材','#aaa093','#e9c595',.24,{surface:'concrete'}),
+    storeRed:glow('万达裙房铜红覆板','#915045','#bc6a50',.12,{surface:'concrete'}),
+    storeBlue:glow('万达裙房蓝灰覆板','#394e60','#53748a',.11,{metalness:.21,roughness:.58}),
+    storeStone:glow('万达米黄色幕墙石材','#969082','#d9b188',.11,{surface:'concrete'}),
+    glassSill:mat('沿江底商暗铜门窗洞口','#4a4038',{metalness:.31,roughness:.55}),
+    panelJoint:mat('万达裙房深色分板缝','#5c5045',{roughness:.79}),
     podiumCoping:mat('北岸低楼深灰檐口','#50565c',{roughness:.71}),
     roof:mat('北岸屋面灰色铺面','#525b64',{surface:'concrete',roughness:.88}),
     equipment:mat('北岸屋面空调机组','#42494d',{metalness:.36,roughness:.70}),
   };
+  for(const material of [materials.storeStone,materials.storeRed,materials.storeBlue]) lightPodiumWall(material,retailDusk,grade);
 
   marketPodium(buildings,draw,shared,materials,517890989,grade,19.3);
   marketPodium(buildings,draw,shared,materials,1002203063,grade,9.9);
@@ -149,9 +209,10 @@ export function buildWujia(parent,mat,shared,context) {
   draw.flush();
   batchStatic(buildings);
   const setPierDusk=buildNineWharf(city,mat,shared,context);
-  return dusk=>{
+  return (dusk,time)=>{
     for(const [material,strength] of lit) material.emissiveIntensity=strength*(1-.84*dusk);
-    glazing.setDusk(dusk);
+    retailDusk.value=dusk;
+    glazing.update(dusk,time);
     setPierDusk(dusk);
   };
 }

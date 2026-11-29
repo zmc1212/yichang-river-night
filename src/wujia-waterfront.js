@@ -26,7 +26,7 @@ function terminal(solid,draw,mats,id,grade,portLights) {
   const top=grade+(main?13.1:7.1);
   const frontage=riverFace.length;
   const depth=Math.min(...faces.map(face=>face.length))+4.6;
-  const soffit=(u,v)=>top+Math.sin(Math.PI*u)*.44+Math.max(0,1-Math.abs(v-.54)*1.85)*(main?2.2:1.04);
+  const soffit=(u,v)=>top+Math.sin(Math.PI*u)*.53+Math.max(0,1-Math.abs(v-.54)*1.85)*(main?2.85:1.04);
   const roofPoint=(u,v,dy)=>riverFace.point(u*(frontage+4.6)-2.3,soffit(u,v)+dy,2.3-v*depth);
   for(const [edge,face] of faces.entries()) {
     const width=face.length;
@@ -37,7 +37,7 @@ function terminal(solid,draw,mats,id,grade,portLights) {
     const random=randomFrom(id+edge);
     for(let i=0;i<bays;i++) {
       const x=i*step;
-      const upper=main?grade+9.5:top-1.72;
+      const upper=main?top-.85:top-1.35;
       const lower=grade+.46;
       const light=random()>.22;
       draw.panel(face,light?mats.concourse:mats.terminalGlass,x+.07,lower,x+step-.09,upper,.044,roomUV(light?5+Math.floor(random()*10):2));
@@ -45,8 +45,11 @@ function terminal(solid,draw,mats,id,grade,portLights) {
       draw.band(face,mats.frame,x+.03,lower,x+.19,top-.35,.03,.32);
       if(main) {
         const lean=(i%2===0?1:-1)*step*.32;
-        beam(solid,mats.timber,face.point(x+.60,grade-.22,.60),face.point(x+.60+lean,top+.51,.89),.29,.46);
-        if(i%3===1||i%5===2) beam(solid,portLights.low,face.point(x+.64,grade+.30,.85),face.point(x+.64+lean*.84,top-1.43,1.12),.069,.077);
+        const foot=face.point(x+.60,grade-.24,.54), head=face.point(x+.60+lean,top+.54,1.38);
+        beam(solid,mats.timber,foot,head,.34,.57);
+        if(i%3!==0) beam(solid,portLights.low,face.point(x+.64,grade+.22,.84),face.point(x+.64+lean*.91,top-.95,1.62),.077,.081);
+        if(i%3===1) draw.panel(face,mats.terminalGlass,x+.35,grade+.51,x+step-.45,grade+4.23,.058);
+        if(i%2===1) draw.panel(face,portLights.amber,x+.41,grade+4.46,x+step-.30,grade+4.54,.171);
       }
     }
     draw.panel(face,portLights.amber,.12,top-.27,width-.12,top-.13,.34);
@@ -59,6 +62,13 @@ function terminal(solid,draw,mats,id,grade,portLights) {
       beam(solid,portLights.amber,roofPoint(i/22,v,.10),roofPoint((i+1)/22,v,.10),.096,.117);
     }
   }
+  if(main) {
+    for(let rafter=1;rafter<33;rafter++) {
+      const u=rafter/33;
+      beam(solid,mats.timber,roofPoint(u,.013,-.05),roofPoint(u,.54,-.07),.12,.18);
+      beam(solid,mats.timber,roofPoint(u,.54,-.07),roofPoint(u,.987,-.05),.12,.18);
+    }
+  }
   footprintTop(solid,plan,grade+.23,mats.terminalConcrete);
   if(main) facadeSign(draw,riverFace,'三峡游客中心',frontage*.56,top-2.0,22,1.52,'#fff2d6',.59);
 }
@@ -67,18 +77,33 @@ function clockTower(solid,draw,mats,portLights,grade) {
   const [x,z]=[3488.1,-580.0];
   const width=7.0, depth=8.1, height=36.9;
   const plan=[[x-width/2,z-depth/2],[x+width/2,z-depth/2],[x+width/2,z+depth/2],[x-width/2,z+depth/2]];
+  const dialMap=texture(128,128,(ctx,w,h)=>{
+    ctx.translate(w/2,h/2);
+    ctx.fillStyle='#fff3df';
+    ctx.beginPath(); ctx.arc(0,0,59,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#553944'; ctx.lineWidth=2.6;
+    for(let tick=0;tick<12;tick++) {
+      ctx.beginPath(); ctx.moveTo(0,-51); ctx.lineTo(0,-43); ctx.stroke();
+      ctx.rotate(Math.PI/6);
+    }
+    ctx.lineWidth=4.2;
+    ctx.beginPath(); ctx.moveTo(-29,7); ctx.lineTo(0,0); ctx.lineTo(17,-34); ctx.stroke();
+  });
+  const clockFace=new THREE.MeshBasicMaterial({map:dialMap,transparent:true,depthWrite:false});
   for(const face of walls(plan)) {
     draw.panel(face,mats.towerStone,0,grade,face.length,grade+height);
-    draw.panel(face,portLights.purple,.16,grade+2.5,.27,grade+height-.45,.14);
-    if(!face.riverFacing) continue;
-    draw.panel(face,mats.frame,.41,grade+1.3,face.length-.39,grade+height-.6,.09);
-    facadeSign(draw,face,'三\n峡\n游\n客\n中\n心',face.length*.53,grade+4.7,2.37,22,'#e8f4ff',.26);
-    const clock=face.point(face.length*.51,grade+31.7,.22);
-    const dial=cylinder(solid,portLights.clock,...clock,1.23,1.23,.16,24);
-    dial.rotation.x=Math.PI/2;
-    const pivot=[clock[0],clock[1],clock[2]+.1];
-    beam(solid,mats.frame,pivot,[pivot[0]+.14,pivot[1]+.66,pivot[2]],.08);
-    beam(solid,mats.frame,pivot,[pivot[0]-.41,pivot[1]-.24,pivot[2]],.10);
+    const litFace=face.riverFacing||face.point(face.length*.5,0,0)[0]>x+width*.4;
+    if(!litFace) continue;
+    draw.panel(face,mats.towerWash,.24,grade+1.38,face.length-.24,grade+height-.65,.095);
+    draw.panel(face,portLights.purple,.17,grade+2.51,.295,grade+height-.43,.14);
+    draw.panel(face,portLights.purple,face.length-.31,grade+2.51,face.length-.20,grade+height-.43,.14);
+    facadeSign(draw,face,'三\n峡\n游\n客\n中\n心',face.length*.52,grade+4.92,2.64,22,'#eff5ff',.26);
+    const center=face.length*.52;
+    draw.panel(face,clockFace,center-1.61,grade+29.97,center+1.61,grade+33.19,.255,[1,0,0,1]);
+    for(let ring=0;ring<4;ring++) {
+      const y=grade+height-1.16-ring*.23;
+      draw.panel(face,mats.frame,.31,y,face.length-.32,y+.059,.15);
+    }
   }
   footprintTop(solid,plan,grade+height,mats.darkRoof);
   box(solid,mats.darkRoof,x,grade+height+.5,z,4.1,1.00,4.8);
@@ -150,6 +175,7 @@ export function buildNineWharf(parent,mat,shared,context) {
     timber:light('港站木肋暖反光','#987456','#d79259',.31),
     frame:mat('港站黑灰窗框与引桥栏杆','#343947',{metalness:.39}),
     towerStone:light('码头塔竖向暖光','#806e65','#bb8e71',.31,{surface:'concrete'}),
+    towerWash:light('九码头钟楼淡紫洗墙','#695a70','#c894c6',.49,{surface:'concrete'}),
     pierPost:mat('九码头临水栏杆','#5a605d',{metalness:.32}),
     hull:mat('码头浮趸吃水漆','#314b57',{roughness:.69}),
   };

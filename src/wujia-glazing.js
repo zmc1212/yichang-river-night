@@ -1,4 +1,4 @@
-import { Color } from 'three';
+import { AdditiveBlending, Color, ShaderMaterial } from 'three';
 import { randomFrom, texture } from './geometry.js';
 import { skyRadianceGLSL } from './river.js';
 
@@ -119,9 +119,51 @@ export function officeWindows(count, levels, random, usage, hotelFloor=Infinity)
   });
 }
 
+function ifcFacadeLights(dusk,clock) {
+  return new ShaderMaterial({
+    name:'宜昌国际广场竖向媒体灯带',transparent:true,depthWrite:false,blending:AdditiveBlending,
+    uniforms:{dusk,clock},
+    vertexShader:`
+      varying vec2 led;
+      varying vec3 worldPoint;
+      void main() {
+        led=uv;
+        vec4 world=modelMatrix*vec4(position,1.);
+        worldPoint=world.xyz;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }
+    `,
+    fragmentShader:`
+      uniform float dusk;
+      uniform float clock;
+      varying vec2 led;
+      varying vec3 worldPoint;
+      float litWidth(float x) {
+        return floor(x)*.22+clamp(fract(x)-.39,0.,.22);
+      }
+      void main() {
+        // Average each strip over the pixel footprint to keep far-off strips from sparkling.
+        float width=max(.035,fwidth(led.x));
+        float coverage=(litWidth(led.x+width*.5)-litWidth(led.x-width*.5))/width;
+        float phase=led.y*8.6-clock*.24+.62*sin(led.x*.14+led.y*3.4);
+        float current=smoothstep(-.66,.94,sin(phase));
+        float lane=.79+.21*sin(floor(led.x)*1.798+.47);
+        float throat=smoothstep(.015,.16,led.y);
+        float falloff=exp(-length(worldPoint-cameraPosition)*.00020);
+        vec3 cool=mix(vec3(.114,.29,.49),vec3(.26,.59,.81),current);
+        float outputLevel=(.16+.56*current)*coverage*lane*throat*falloff*(1.-.98*dusk);
+        gl_FragColor=vec4(cool*1.42,outputLevel);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
 export function wujiaGlazing(glow, skyPhoto, horizon) {
   const windows=texture(tileSize*atlasWidth,tileSize*atlasHeight,drawWindowAtlas);
   const dusk={value:0};
+  const clock={value:0};
 
   function pane(name, color, reflection, roughness, strength, nightReflection=1) {
     const material=glow(name,color,'#ffffff',strength,{
@@ -208,16 +250,17 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
   }
 
   return {
-    wanda:pane('万达银灰自洁玻璃','#263843','#839eae',.30,2.21,1.66),
-    wandaSide:pane('万达烟灰侧向玻璃','#1f2d35','#708998',.34,1.91,1.37),
+    wanda:pane('万达银灰自洁玻璃','#263541','#879ba7',.31,1.97,1.33),
+    wandaSide:pane('万达烟灰侧向玻璃','#1e2a33','#738795',.34,1.75,1.16),
     wandaSpandrel:pane('万达背漆层间玻璃','#202d34','#5c7485',.46,.75,1.20),
     wandaSash:pane('万达开启扇玻璃','#304049','#8c9e9f',.28,1.13,1.57),
-    hotel:pane('皇冠假日客房玻璃','#263034','#727d84',.33,1.59,1.16),
-    ifc:pane('国际广场低辐射蓝灰玻璃','#192b38','#789cb8',.24,1.68,1.24),
+    hotel:pane('皇冠假日客房玻璃','#222c32','#75828a',.32,1.94,.98),
+    ifc:pane('国际广场低辐射蓝灰玻璃','#192b38','#7494aa',.24,1.38,1.18),
     ifcCurve:pane('国际广场圆角蓝灰玻璃','#1b3042','#97b4d2',.25,1.65,1.78),
     ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#597b97',.25,1.48,1.00),
     ifcSpandrel:pane('国际广场深蓝层间玻璃','#152632','#577a9c',.36,.80,1.08),
     ifcBalcony:pane('国际广场住宅阳台后窗','#263640','#68869e',.31,1.46,1.10),
-    setDusk(value) { dusk.value=value; },
+    ifcMedia:ifcFacadeLights(dusk,clock),
+    update(duskValue,time) { dusk.value=duskValue; clock.value=time; },
   };
 }
