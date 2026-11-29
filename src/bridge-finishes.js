@@ -74,7 +74,7 @@ export function finishTower(material,night) {
         float shaft = .72 + .28*bridgeGrain(vec2(acrossCast*.27,pylon.y*.098));
         vec3 wash = mix(bridgeTowerTint,vec3(.79,.88,1.),.105);
         totalEmissiveRadiance += diffuseColor.rgb * wash
-          * (columnWash + pierWash) * acrossFace * shaft * bridgeNight * 1.27;
+          * (columnWash + pierWash) * acrossFace * shaft * bridgeNight * 1.13;
       `);
   };
   return material;

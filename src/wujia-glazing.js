@@ -97,18 +97,24 @@ export function roomWindows(count, random, usage) {
 }
 
 export function officeWindows(count, levels, random, usage, hotelFloor=Infinity) {
+  const tenantBands=Array.from({length:Math.ceil(levels/3)},()=>({
+    activity:.42+1.53*Math.pow(random(),1.28),
+    tone:random(),
+    suite:2+Math.floor(random()*5),
+  }));
   return Array.from({length:levels},(_,level)=>{
-    if(level>=hotelFloor) return roomWindows(count,random,.12);
+    if(level>=hotelFloor) return roomWindows(count,random,.10+.055*random());
     const row=Array(count).fill(dark);
-    const chance=usage*(.31+1.47*Math.pow(random(),1.6));
+    const band=tenantBands[Math.floor(level/3)];
+    const chance=usage*band.activity*(.51+.95*random());
     for(let start=0;start<count;) {
-      const end=Math.min(count,start+2+Math.floor(random()*4));
+      const end=Math.min(count,start+Math.max(1,band.suite+Math.floor(random()*3)-1));
       if(random()<chance) {
-        const tone=random(), tile=tone<.19?1:tone<.63?2:3;
+        const tone=band.tone*.65+random()*.35, tile=tone<.26?1:tone<.66?2:3;
         const room=random()<.46?tile:tile+12;
         for(let column=start;column<end;column++) {
           const shade=random();
-          row[column]=shade<.68?room:shade<.92?tile+3:dark;
+          row[column]=shade<.54?room:shade<.86?tile+3:dark;
         }
       } else if(random()<usage*.35) {
         row[end-1]=7;
@@ -145,13 +151,13 @@ function ifcFacadeLights(dusk,clock) {
         // Average each strip over the pixel footprint to keep far-off strips from sparkling.
         float width=max(.035,fwidth(led.x));
         float coverage=(litWidth(led.x+width*.5)-litWidth(led.x-width*.5))/width;
-        float phase=led.y*8.6-clock*.24+.62*sin(led.x*.14+led.y*3.4);
-        float current=smoothstep(-.66,.94,sin(phase));
-        float lane=.79+.21*sin(floor(led.x)*1.798+.47);
+        float phase=led.y*9.4-clock*.25+.76*sin(led.x*.12+led.y*3.1);
+        float current=smoothstep(-.18,.98,sin(phase));
+        float lane=.56+.44*pow(.5+.5*sin(floor(led.x)*1.798+.47),.57);
         float throat=smoothstep(.015,.16,led.y);
         float falloff=exp(-length(worldPoint-cameraPosition)*.00020);
-        vec3 cool=mix(vec3(.114,.29,.49),vec3(.26,.59,.81),current);
-        float outputLevel=(.16+.56*current)*coverage*lane*throat*falloff*(1.-.98*dusk);
+        vec3 cool=mix(vec3(.12,.25,.40),vec3(.29,.52,.80),current);
+        float outputLevel=(.095+.58*current)*coverage*lane*throat*falloff*(1.-.98*dusk);
         gl_FragColor=vec4(cool*1.42,outputLevel);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -213,15 +219,19 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
           vec2 tile=vEmissiveMapUv*vec2(${atlasWidth.toFixed(1)},${atlasHeight.toFixed(1)});
           vec2 tileIndex=floor(tile);
           vec2 paneUv=fract(tile);
-          // Small changes in panel curvature break up the reflected skyline at the glazing seams.
-          vec3 curvedNormal=normalize(glassNormal+along*((paneUv.x-.5)*.017)+vec3(0.0,(paneUv.y-.5)*.009,0.0));
+          // Adjacent units have small differences in angle and between-pane reflection.
+          float panelAlong=dot(facadePosition,along);
+          vec2 unit=floor(vec2(panelAlong*.61,facadePosition.y*.283));
+          float bow=sin(dot(unit,vec2(2.31,4.52)));
+          vec3 curvedNormal=normalize(glassNormal+along*((paneUv.x-.5)*.013+bow*.0035)
+            +vec3(0.0,(paneUv.y-.5)*.008+bow*.0018,0.0));
           vec3 mirrorRay=reflect(-eye,curvedNormal);
           // Shift the room seen behind each pane without sampling its neighbors.
           vec2 offset=vec2(dot(eye,along)*.135,eye.y*.091)/max(.39,headOn);
           vec2 roomUv=(tileIndex+clamp(paneUv-offset,.036,.964))
             /vec2(${atlasWidth.toFixed(1)},${atlasHeight.toFixed(1)});
           float occupied=tileIndex.x==0.0&&tileIndex.y==${(atlasHeight-1).toFixed(1)}?0.0:1.0;
-          float transmission=(.59+.41*headOn)*(1.0-.51*fresnel);
+          float transmission=(.58+.42*headOn)*(1.0-.51*fresnel)*(.83+.17*smoothstep(-.7,.75,bow));
           totalEmissiveRadiance*=textureGrad(emissiveMap,roomUv,dFdx(vEmissiveMapUv),dFdy(vEmissiveMapUv)).rgb
             *occupied*transmission;
         `)
@@ -234,14 +244,18 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
           vec3 skyTint=clamp(skySample/max(.012,skyLuminance),vec3(.59),vec3(1.44));
           float airglow=1.0-smoothstep(-.015,.35,mirrorRay.y);
           float openSky=skyVisibility(mirrorRay);
-          float skyStrength=(.23+.43*airglow)*mix(.45,1.0,openSky)*(.57+.51*skyExposure);
+          float skyStrength=(.23+.43*airglow)*mix(.34,1.0,openSky)*(.53+.55*skyExposure);
+          float paneVariation=.95+.063*bow+.12*sin(panelAlong*.11+facadePosition.y*.085);
           float reflectionStrength=mix(facadeNightReflection,1.45+.31*facadeNightReflection,facadeDusk);
           vec3 reflectedSky=facadeTint*mix(vec3(1.0),skyTint,.40)*skyStrength
-            *(.220+fresnel*.48)*reflectionStrength;
-          float cityHorizon=smoothstep(-.19,-.07,mirrorRay.y)*(1.0-smoothstep(-.07,.065,mirrorRay.y));
-          float streetBounce=1.0-smoothstep(19.0,96.0,facadePosition.y);
-          vec3 reflectedCity=(vec3(.012,.009,.006)+streetBounce*vec3(.013,.007,.003))
-            *cityHorizon*(.79+fresnel-.31*openSky);
+            *(.206+fresnel*.48)*reflectionStrength*paneVariation;
+          float cityHorizon=smoothstep(-.28,-.09,mirrorRay.y)*(1.0-smoothstep(-.09,.075,mirrorRay.y));
+          float lowGlass=1.0-smoothstep(20.0,111.0,facadePosition.y);
+          float across=facadePosition.x+175.*mirrorRay.x;
+          float street=pow(.5+.5*sin(across*.031)+.0001,3.0);
+          float nearby=1.0-smoothstep(-.14,.04,mirrorRay.y);
+          vec3 reflectedCity=vec3(.015,.021,.027)*cityHorizon*(1.0-.53*openSky)
+            +vec3(.072,.036,.017)*street*lowGlass*nearby*(1.0-.73*facadeDusk);
           outgoingLight+=reflectedSky+reflectedCity;
           #include <opaque_fragment>
         `);
@@ -250,8 +264,8 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
   }
 
   return {
-    wanda:pane('万达银灰自洁玻璃','#263541','#879ba7',.31,1.97,1.33),
-    wandaSide:pane('万达烟灰侧向玻璃','#1e2a33','#738795',.34,1.75,1.16),
+    wanda:pane('万达银灰自洁玻璃','#293741','#879ba7',.33,1.84,1.20),
+    wandaSide:pane('万达烟灰侧向玻璃','#1e2a33','#738795',.37,1.53,1.08),
     wandaSpandrel:pane('万达背漆层间玻璃','#202d34','#5c7485',.46,.75,1.20),
     wandaSash:pane('万达开启扇玻璃','#304049','#8c9e9f',.28,1.13,1.57),
     hotel:pane('皇冠假日客房玻璃','#222c32','#75828a',.32,1.94,.98),

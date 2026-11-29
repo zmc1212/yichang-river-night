@@ -7,7 +7,7 @@ import { mojiLookout, mojiSummit } from './moji-lighting.js';
 import data from './map.json';
 
 const profiles = {
-  ridge: {course:3.13,bay:3.56,stone:'limestone',rib:'sandstone',slab:'warmSlab',depth:.87,lit:.18},
+  ridge: {course:3.13,bay:3.56,stone:'limestone',rib:'sandstone',slab:'warmSlab',depth:.87,lit:.22},
   garden: {course:3.03,bay:3.16,stone:'linen',rib:'terracotta',slab:'plaster',depth:.47,lit:.18},
   bridgehead: {course:3.10,bay:3.54,stone:'plaster',rib:'blueGrey',slab:'porcelain',depth:.42,lit:.23},
   pavilion: {course:3.44,bay:2.96,stone:'plaster',rib:'linen',slab:'concrete',depth:.23,lit:.22},
@@ -326,7 +326,9 @@ export function buildDianjun(parent,mat,mats,ground) {
   const sandstone=mats.sandstone.clone();
   sandstone.emissive.set('#c8b59b');
   sandstone.emissiveMap=sandstone.map;
-  const ridgeMats={...mats,limestone,sandstone};
+  const ridgeRooms=mats.rooms.clone();
+  ridgeRooms.emissive.set('#ffe9d0');
+  const ridgeMats={...mats,limestone,sandstone,rooms:ridgeRooms};
   const roadLamp=mat('江南大道暖白路灯','#dec4a1',{emissive:'#ffe0b7',emissiveIntensity:2.00});
   const red=mat('磨基山转播塔信号灯','#bd4346',{emissive:'#ff393b',emissiveIntensity:2.15});
   const mastLight=mat('磨基山转播塔白光','#d0ded8',{emissive:'#ddf2ec',emissiveIntensity:1.68});
@@ -373,8 +375,9 @@ export function buildDianjun(parent,mat,mats,ground) {
   return dusk=>{
     roof.emissiveIntensity=1.50*(1-.88*dusk);
     coolRoof.emissiveIntensity=.96*(1-.86*dusk);
-    limestone.emissiveIntensity=.17*(1-.91*dusk);
-    sandstone.emissiveIntensity=.21*(1-.91*dusk);
+    limestone.emissiveIntensity=.23*(1-.91*dusk);
+    sandstone.emissiveIntensity=.27*(1-.91*dusk);
+    ridgeRooms.emissiveIntensity=1.06*(1-.82*dusk);
     roadLamp.emissiveIntensity=2.00*(1-.91*dusk);
     red.emissiveIntensity=2.15*(1-.57*dusk);
     mastLight.emissiveIntensity=1.68*(1-.84*dusk);

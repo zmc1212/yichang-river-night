@@ -199,9 +199,14 @@ export function addRiver(scene, renderer) {
         float crossRipple=noise2(lightRipples*vec2(.14,1.82)+vec2(19.1,4.3));
         vec2 riverSlope=bridgeSlope(lightRipples,footprint);
         vec2 alongBridge=vec2(bridgeLine.w,-bridgeLine.z);
-        vec2 cityCurrent=current+wujiaWater*vec2(3.8,-4.4)*(broad-.5);
+        vec2 shoreAxis=normalize(wujiaBank.zw-wujiaBank.xy);
+        vec2 crossAxis=vec2(-shoreAxis.y,shoreAxis.x);
+        vec2 harbor=vec2(dot(current,shoreAxis),dot(current,crossAxis));
+        float windPatch=noise2(harbor*vec2(.028,.068)+vec2(7.8,31.));
+        vec2 cityCurrent=current+wujiaWater*(vec2(3.8,-4.4)*(broad-.5)+crossAxis*(windPatch-.5)*7.);
         vec2 slope=mix(surfaceSlope(cityCurrent,fine,footprint),
           alongBridge*riverSlope.x+bridgeLine.zw*riverSlope.y,bridgeReach*.27+nearBridgeWater*.65);
+        slope*=1.+wujiaWater*(windPatch-.54)*(.27+.18*bankCalm);
         slope*=mix(vec2(1.),vec2(.72,1.08),mojiWater);
         slope+=vec2(sign(across),-.37)*((hullWave-innerWave)*.37+bowWash*.38);
         float amplitude=(.019+view.y*.041)*distortion*(1.-nearBridgeWater*.11-bankCalm*.24);
@@ -212,7 +217,8 @@ export function addRiver(scene, renderer) {
         vec2 uv=roughProjection.xy/max(.0001,roughProjection.w);
         vec2 boundaryUV=min(flatUV,1.-flatUV);
         uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
-        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*.23-bankCalm*.34+mojiWater*.12;
+        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*(.28-.40*windPatch)
+          -bankCalm*.38+mojiWater*.12;
         float longSpread=mix(5.6+broad*8.4,3.5+broad*6.1,bridgeReach)+nearBridgeWater*4.3;
         vec2 kernel=texel*vec2((1.54+broad*2.2)*(1.-wujiaWater*.16-bankCalm*.17),
           (longSpread+wujiaWater*2.5-bankCalm*1.6)*(1.-mojiWater*.30))
@@ -233,12 +239,15 @@ export function addRiver(scene, renderer) {
         light+=spread*pool*(.14+.31*fresnel)*(1.-.58*dusk)*(1.-.30*nearBridgeWater);
         // Preserve the highlights of individual lights without lifting the darker water between them.
         float cityPeak=smoothstep(.105,.54,max(sharp.r,max(sharp.g,sharp.b)))*wujiaWater;
-        float cityCrests=noise2(cityCurrent*vec2(.19,.98)+vec2(23.,5.));
+        float cityCrests=noise2(harbor*vec2(.15,1.16)+vec2(23.+windPatch*1.81,5.));
         float resolvedGlints=1.-smoothstep(1.4,4.8,footprint);
-        float cityBands=mix(.46,smoothstep(.28,.82,cityCrests),.80*resolvedGlints);
-        vec3 highlights=max(sharp-.64*spread,vec3(0.));
-        light+=highlights*cityPeak*(.32+.92*cityBands)*(1.-.70*dusk);
-        ripple*=1.+cityPeak*(cityBands-.46)*.28;
+        float cityBands=mix(.46,smoothstep(.34,.79,cityCrests),.83*resolvedGlints);
+        vec3 highlights=max(sharp-(.73+.12*windPatch)*spread,vec3(0.));
+        light+=highlights*cityPeak*(.14+(.64+.71*bankCalm)*cityBands)*(1.-.73*dusk);
+        float warmGlint=smoothstep(.018,.20,sharp.r-sharp.b);
+        light+=max(sharp-.59*spread,vec3(0.))*bankCalm*warmGlint
+          *vec3(.44,.31,.18)*(.55+.45*cityBands)*(1.-.83*dusk);
+        ripple*=1.+wujiaWater*(.28*(windPatch-.50)-cityPeak*.32*(1.-cityBands));
 
         // Reflected hillside lights collect on long wave crests and break up in the darker troughs.
         vec2 shoreCurrent=current+vec2(3.9,-4.3)*(broad-.5);

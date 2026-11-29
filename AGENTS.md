@@ -15,5 +15,6 @@
 - 在首页或「北岸」点「从万达步行」，也可直接打开 `index.html?view=walk`。拖里程查看任意路段，按 W/S 或点前进和后退键走动，拖画面转头。依次查看万达、九码头、和平公园、北桥头、纪念园、胜利四路、一马路、二马路、双亭广场、学院街、屈原广场和镇江阁。把里程从 1.04 公里拖过 1.08 公里检查桥下弯道。路线和机位在 `src/walk-layout.js`、`src/tour.js`，步道和景观在 `src/walking-shore.js`，首排楼体在 `src/walk-buildings.js`。`python scripts/verify.py` 覆盖此入口的桌面和触屏交互。
 - 步行地标可用 `index.html?view=walk&stop=hotel`、`stop=wharf`、`stop=memorial`、`stop=pavilions` 直达。国酒在 `src/international-hotel.js`，切黄昏从正面核对折面、浅石窗带与圆形楼冠，再切回夜景看青绿灯线、窗灯和入口。另对照九码头的挑檐与钟楼、纪念园的镂刻石板与铁锚、双亭的檐下和牌坊。[实拍资料](README.md#沿线地标实拍校形)
 - `stop=peace` 看草坡与临江步道，`stop=bridge` 看桥墩和四级岸坡，`stop=wharf` 看港站和接浮趸的引桥。沿 `stop=ermalu` 往双亭走，转向沿江大道核对底商、石牌坊前的斑马线与广场。用 `stop=quyuan` 查看石柱、塑像和木桨灯。护岸横截面在 `src/city.js`，对应细节在 `src/peace-park.js`、`src/wujia-waterfront.js`、`src/old-city.js` 和 `src/quyuan-square.js`。
+- `stop=yima` 和 `stop=college` 用于核对一马路入口和宜红茶室。`stop=ermalu&detail=street`、`stop=pavilions&detail=orange`、`stop=hotel&detail=entry` 可直接进入近看机位。点「回到江边」、按 Esc 或前进可回到原步行路线。老城构筑物和节点园路在 `src/old-city-park.js`，近看机位随站点定义在 `src/walk-layout.js`。江北主城的街灯与沿街路面在 `src/wujia-street.js`，近岸分段反射在 `src/river.js`。
 - 查看 0–5.75 秒的首次登场确认游船船艏、层间灯线和倒影都入画；5.75–10.292 秒检查镇江阁短边山花、檐下斗拱和台基雕板；26.667–31.333 秒观察桥底混凝土和节段缝是否随相机移动。
 - 更新本集时按[系列创作规则](../video-series/AGENTS.md)维护总览卡片和[成片索引](../video-series/manifest.md)。

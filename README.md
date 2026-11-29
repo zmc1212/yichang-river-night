@@ -58,7 +58,7 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 
 ## 点军南岸
 
-- 「夷陵大桥 → 南岸」参考万达江边夜拍中近塔在右、磨基山在左后的关系。网页使用约 24° 水平视角的江北高机位，让山后六座住宅和三座桥塔同框，并在桥下留出倒影。 [万达江边夜拍](https://www.sina.cn/news/detail/5214178501199046.html) · [北岸三塔夜景](https://dp.pconline.com.cn/dphoto/list_3453511.html)
+- 「夷陵大桥 → 南岸」参考万达江边夜拍中近塔在右、磨基山在左后的关系。从江北高处降低并收窄取景，放大山后六座住宅，让三座桥塔与水面倒影留在同一画面。斜拉索在远处保留可见的像素覆盖，灯光随投影粗细适当衰减。 [万达江边夜拍](https://www.sina.cn/news/detail/5214178501199046.html) · [北岸三塔夜景](https://dp.pconline.com.cn/dphoto/list_3453511.html)
 - 国华锦都高层按公开的 32 层资料做体量，加入退进的窗组和阳台。对照点军航拍，用暖色屋檐灯和较柔和的墙面亮度区分楼座。后排五龙阳光按现有住宅组团和坡地分层。江南大道、医院路、五龙一路和部分楼座轮廓使用 OpenStreetMap。部分楼座的间距、楼高和灯具位置按照片及航拍影像估算。 [国华锦都楼层资料](https://m.fang.com/xf/yc/2615184068/housedetail.html) · [五龙阳光整治楼栋资料](https://ggzy.sc.yichang.gov.cn/djweb/jyxx/003002/003002005/20261021/8d792e9c-d40b-4e03-bb23-86549d76da93.html) · [点军蓝调航拍](https://www.thepaper.cn/newsDetail_forward_7400695)
 - 江南院区的弧形门诊楼和住院楼按公开实拍校形。磨基山补上转播塔、公园入口大相框和临江悬挑观景台。山体保留实拍中的明暗层次，江南大道用暖白路灯。 [江南院区实拍](https://www.cnhubei.com/xwzt/2018/ycyy/yylq/201805/t4110887.shtml) · [大相框实拍](https://news.hubeidaily.net/pc/c_4758876.html) · [磨基山观景台实拍](https://news.cnhubei.com/content/2026-10/06/content_20223955.html)
 - 「长江夜航 → 磨基山」从江北隔江看山脊、峰顶塔灯和观景台。山脊成簇照亮，余光向中坡衰减，坡脚保留暗部。左上角可切换青金、冰蓝和金红，江面实时反射相同的光色。灯位、配色与山顶平台尺度按公开资料及夜拍估算。 [青金实拍](https://www.gdzrlj.com/article/16120.html) · [冰蓝实拍](https://you.ctrip.com/travels/yichang313/4060192.html) · [金红实拍](https://news.hsw.cn/system/2026/1019/1967930.shtml)
@@ -67,6 +67,7 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 
 - 「夷陵大桥 → 北岸」从长江下游看向伍家岗。九码头按实拍还原玻璃大厅、出挑木肋屋面和钟楼照明，后方住宅用挑出的楼板和玻璃栏板表现转角阳台。 [极目新闻九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html) · [三峡旅游集团港站资料](https://www.sxykzxgw.cn/stxh/3.html)
 - 万达临江面以银灰竖框、暖白收边和分组亮窗建立三栋写字楼的轮廓，裙房的入口、影城招牌和受光石材按外景照片分布。皇冠假日酒店用较深的石材窗套、零散客房暖光和吊杆雨棚区分。宜昌国际广场主塔在弧形幕墙上布置缓慢流动的冷色竖灯，设备层保留狭长格栅，裙房退台和两座住宅的阳台保留横向灯线，灯光随江面实时反射。楼座轮廓和沿江大道双向车道来自 OpenStreetMap，局部构造、亮窗位置和灯光编排按实拍估算。 [皇冠假日外景照片](https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail/photos-tours) · [宜昌国际广场设计方资料](http://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [国际广场媒体立面实拍](https://m.thepaper.cn/newsDetail_forward_14212228)
+- [隔江看江北主城](index.html?view=north)能看到三组不同疏密的写字楼亮窗、宜昌国际广场玻璃反光与沿江大道商铺檐下的暖灯。路面补了分隔线、铺装和港站到商场的分段街灯。江面按近岸风浪变化重新采样场景反射，低处街灯和高处冷光有不同的碎亮与暗带。 [九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html)
 
 ## 万达至镇江阁步行实景
 
@@ -77,7 +78,8 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 ### 沿线地标实拍校形
 
 - [九码头](index.html?view=walk&stop=wharf)按夜拍细化起伏屋面、挑檐木格栅和木斜撑。港站与万达段的石铺台地经台阶接滨江绿道，九码头从绿道接到引桥和浮趸。暖白踏步灯、舱窗和灯带由江面实时反射。台阶和浮趸衔接依据照片与岸线估算。 [改造工程资料](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/jinriyaowen/2023/0609/1051999.html) · [三峡日报台阶与引桥](https://www.cn3x.com.cn/article/202308/18/c293006.html) · [极目新闻·邵勇夜拍](https://www.ctdsb.net/c1676_202605/2741758.html)
-- [胜利四路国酒](index.html?view=walk&stop=hotel)以沿江大道 121 号旧楼为对象。正面和斜拍用于核对中轴折面、浅石窗带、逐层收分的楼肩和旋转餐厅。门厅按近照补了浅灰落客铺地、旗杆石座、花盆和红雨棚内的暖光。青绿灯线减细，蓝白点灯只提亮部分分格。 [旧楼地址与旋转餐厅](https://www.chinaholiday.com/cn/city_686/31978.html) · [外观和入口相册](https://international.hotelyichang.cn/picture-1.html) · [2018 年正面夜拍](https://blog.creaders.net/u/6080/201806/323205.html)
-- [二马路](index.html?view=walk&stop=ermalu)街口按地图补出四栋低楼的灰砖、深窗洞和临街木框，楼座和街巷位置参考 OpenStreetMap，拱窗、装饰与铺面按街区照片估算。云集路的红底白线过街口接入双亭广场石牌坊。 [湖北日报二马路实拍](https://news.hubeidaily.net/pc/c_3610954.html) · [长江产投街区资料](https://www.cjtouzi.com/xwzx/czqy_21/202502/t20250212_25718.shtml) · [双亭广场实拍](https://you.ctrip.com/sight/yichang313/51550.html)
+- [胜利四路国酒](index.html?view=walk&stop=hotel)以沿江大道 121 号旧楼为对象。正面和斜拍用于核对中轴折面、浅石窗带、逐层收分的楼肩和旋转餐厅。点「看门厅」可以[从沿江大道对面近看](index.html?view=walk&stop=hotel&detail=entry)红雨棚、旗杆石座、花盆和落客铺地，移动或点「回到江边」可回到步行路线。 [旧楼地址与旋转餐厅](https://www.chinaholiday.com/cn/city_686/31978.html) · [外观和入口相册](https://international.hotelyichang.cn/picture-1.html) · [2018 年正面夜拍](https://blog.creaders.net/u/6080/201806/323205.html)
+- [二马路](index.html?view=walk&stop=ermalu)街口按地图补出四栋低楼的灰砖、深窗洞和临街木框。点「看街口」可[近看斑马线、门头和石板巷](index.html?view=walk&stop=ermalu&detail=street)。楼座和街巷位置参考 OpenStreetMap，拱窗、装饰与铺面按街区照片估算。云集路的红底白线过街口接入双亭广场石牌坊。 [湖北日报二马路实拍](https://news.hubeidaily.net/pc/c_3610954.html) · [长江产投街区资料](https://www.cjtouzi.com/xwzx/czqy_21/202502/t20250212_25718.shtml) · [双亭广场实拍](https://you.ctrip.com/sight/yichang313/51550.html)
+- [一马路入口](index.html?view=walk&stop=yima)按公开航片还原砖红长坪、石铺轴线和两侧树池。双亭广场按航片对齐牌坊、亭子和中央铺地。点「看橘屋」可[近看屋檐、玻璃厅和旋梯](index.html?view=walk&stop=pavilions&detail=orange)。[学院街](index.html?view=walk&stop=college)补了飞鹰檐线和银灰镜面玻璃的宜红茶室。两处小建筑的位置、尺寸和部分夜间室内照明根据公开资料估算。 [滨江绿道实景](https://news.hubeidaily.net/mobile/c_1613460.html) · [双亭广场和楚凤地刻](https://epaper.cn3x.com.cn/sxrb/content/202601/09/c329645.html) · [宜昌市园林中心茶室资料](https://ylj.yichang.gov.cn/content-43955-959687-1.html) · [ArcGIS World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9)
 - [屈原广场](index.html?view=walk&stop=quyuan)按约 8 米的总高做了石方柱、逐层出檐、座底群雕和手持《离骚》的立像。像的点位来自 OpenStreetMap，石栏、木桨灯和雕刻轮廓来自公开实景，细部尺度与夜间亮度为估算。 [宜昌市园林中心广场资料](https://ylj.yichang.gov.cn/content-43970-961458-1.html) · [维基共享资源·Fxqf 实拍](https://commons.wikimedia.org/wiki/File:%E4%B8%89%E9%97%BE%E5%A4%A7%E5%A4%AB%E5%B1%88%E5%8E%9F.jpg)
 - [纪念园](index.html?view=walk&stop=memorial)使用带镂空的厚石板、刻凿起伏和蓝铸铁锚。[双亭广场](index.html?view=walk&stop=pavilions)加入筒瓦、椽口、透雕额枋、石栏板和三开间石牌坊。局部雕刻纹样和尺寸参照照片估算。 [纪念园正面照片](https://www.krzzjn.com/show-1042-74148.html) · [牌坊和双亭实拍](https://you.ctrip.com/sight/yichang313/51550.html)

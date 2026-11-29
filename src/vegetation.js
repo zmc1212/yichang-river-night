@@ -116,11 +116,12 @@ export function buildVegetation(parent, mat, maps, land) {
     const upper=park(x)-12-random()*10;
     const behind=road(x)-15-random()*17;
     const path=walkZ(x);
-    const openSight=(x>2247&&x<2300)||(x>2558&&x<2619)||(x>1747&&x<1834)||
-      (x>1203&&x<1274)||(x>1060&&x<1141)||(x>54&&x<95);
+    const openSight=(x>2247&&x<2300)||(x>2558&&x<2619)||(x>1777&&x<1848)||
+      (x>1203&&x<1274)||(x>1000&&x<1133)||(x>501&&x<559)||(x>54&&x<95);
     const side=x>walkEnd-20&&x<walkStart+20&&Math.abs(upper-path)<5.1?path-8.3:upper;
     if((x<-30||x>29)&&!openSight) tree(x,side,bankHeight(x,side)-.071,(close?5.2:4.3)+random()*5.7,close,index++);
-    if((x<-34||x>41)&&random()>.11) tree(x+3.3,behind,pathY-.14,6.2+random()*6.5,close,index++);
+    const hotelForecourt=x+3.3>2242&&x+3.3<2274;
+    if((x<-34||x>41)&&random()>.11&&!hotelForecourt) tree(x+3.3,behind,pathY-.14,6.2+random()*6.5,close,index++);
     if(random()>.39) {
       const z=park(x)+9+random()*8;
       const y=bankHeight(x,z);

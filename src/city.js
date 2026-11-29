@@ -6,6 +6,7 @@ import { buildVegetation } from './vegetation.js';
 import { buildTerrain } from './terrain.js';
 import { walkEnd, walkStart, walkZ } from './walk-layout.js';
 import { buildWalkingShore } from './walking-shore.js';
+import { wujiaAvenueLimits } from './wujia-street.js';
 import map from './map.json';
 
 const left = map.north[0][0];
@@ -148,12 +149,14 @@ function waterfront(parent, mat) {
         float flow = .48+.52*pow(abs(sin(revetment.x*.41)+.35*sin(revetment.x*1.53)),1.3);
         float glow = exp(-interval*interval*3.2)*smoothstep(3.1,7.1,revetment.y)*(1.-smoothstep(8.78,9.4,revetment.y));
         float central = exp(-pow((revetment.x-36.)/209.,2.));
-        float quay = exp(-pow((revetment.x-3435.)/135.,2.));
-        float retail = exp(-pow((revetment.x-3700.)/178.,2.));
+        float quay = exp(-pow((revetment.x-3435.)/114.,2.));
+        float retail = .65*exp(-pow((revetment.x-3615.)/57.,2.))
+          +.86*exp(-pow((revetment.x-3757.)/78.,2.))
+          +.38*exp(-pow((revetment.x-3830.)/32.,2.));
         float glass = exp(-pow((revetment.x-3980.)/113.,2.));
         diffuseColor.rgb *= mix(.47,.95,dry)*mix(.90,1.06,flow);
         vec3 lamp = mix(vec3(.024,.019,.014),vec3(.135,.068,.032),central);
-        lamp += vec3(.13,.071,.027)*quay + vec3(.077,.056,.036)*retail + vec3(.022,.048,.081)*glass;
+        lamp += vec3(.204,.109,.045)*quay + vec3(.154,.093,.049)*retail + vec3(.044,.077,.106)*glass;
         vec3 response = mix(vec3(.27),vec3(1.3),clamp(diffuseColor.rgb*3.2,0.,1.));
         totalEmissiveRadiance += glow*lamp*(.55+.45*contrast)*response;
       `);
@@ -257,7 +260,9 @@ function waterfront(parent, mat) {
       shore.add(pool,pool.target);
     }
     const lane=road(x)+.27, laneNext=road(x+6)+.27;
-    beam(shore,rim,[x,pathY-.121,lane],[x+6,pathY-.121,laneNext],.065,.076);
+    if(x<wujiaAvenueLimits[0]||x>=wujiaAvenueLimits[1]) {
+      beam(shore,rim,[x,pathY-.121,lane],[x+6,pathY-.121,laneNext],.065,.076);
+    }
     const edge=park(x)+4.88;
     markers.push({pos:[x,pathY-.06,edge],scale:[1.1,.075,.063]});
     if((x<-45||x>61)&&(x<1034||x>1137))glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
@@ -269,11 +274,6 @@ function waterfront(parent, mat) {
     beam(shore,shade,[x,y,z],[x,y+.31,z+arm],.085);
     lamps.push({pos:[x,y+.27,z+arm],scale:[.24,.12,.71]});
     glowInstances.push({pos:[x,pathY-.118,z+arm*3.0],scale:[19,16,1],rotation:[-Math.PI/2,0,0]});
-  }
-  for(let x=3335;x<4237;x+=12) {
-    for(const across of [-7.4,7.4]) {
-      beam(shore,rim,[x,pathY-.138,road(x)+across],[x+4.2,pathY-.138,road(x+4.2)+across],.078,.021);
-    }
   }
   for(let x=3564;x<3853;x+=16.5) {
     const z=wandaPath(x)-1.71;

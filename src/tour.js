@@ -103,16 +103,13 @@ export function pierView() {
 }
 
 export function southBankView(aspect) {
-  // From above the north bank, the longer lens keeps the six ridge towers
-  // visible above the slope and leaves room below the bridge for its reflection.
-  const wide=clamp((aspect-.91)/.83,0,1);
-  const x=3700;
-  const halfWidth=Math.tan(THREE.MathUtils.degToRad(lerp(23.2,23.8,wide))*.5);
+  const wide=clamp((aspect-.82)/.89,0,1);
+  const halfWidth=Math.tan(THREE.MathUtils.degToRad(lerp(23.4,23.1,wide))*.5);
   return {
-    eye:[x,333,north(x)-927],
-    target:[2960,lerp(111,132,wide),-312],
+    eye:[3480,274,-1285],
+    target:[2861,lerp(111,104,wide),-222],
     horizontalFov:THREE.MathUtils.radToDeg(2*Math.atan(halfWidth*Math.max(1,aspect/(16/9)))),
-    fogDensity:.000185,
+    fogDensity:.000164,
   };
 }
 

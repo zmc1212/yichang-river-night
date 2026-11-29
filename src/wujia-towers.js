@@ -8,9 +8,9 @@ import data from './map.json';
 
 const footprints=data.wujia.buildings;
 const wandaOffices=[
-  {id:1002203065,height:114,floors:24},
-  {id:1002203066,height:116,floors:24},
-  {id:1002203067,height:120,floors:25},
+  {id:1002203065,height:114,floors:24,occupancy:.19,west:.76,east:.34},
+  {id:1002203066,height:116,floors:24,occupancy:.123,west:.45,east:.63},
+  {id:1002203067,height:120,floors:25,occupancy:.168,west:.83,east:.78},
 ];
 const crownePlaza={id:1002203064,height:109,floors:21,hotel:true};
 const ifcTower={id:1013100018,height:230};
@@ -98,7 +98,7 @@ function hotelEntrance(solid,draw,face,grade,mats) {
   facadeSign(draw,face,'CROWNE PLAZA',center,grade+5.77,Math.min(right-left-2,22),1.18,'#fff2db',5.44);
 }
 
-function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false},grade) {
+function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false,occupancy,west,east},grade) {
   const plan=outwardOutline(footprints[id]);
   const top=grade+height;
   const crown=top-(hotel?5.4:3.65);
@@ -114,15 +114,17 @@ function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false},grade)
     const guestBays=hotel?Array.from({length:count},()=>.10+rng()*.22):[];
     const rooms=hotel?Array.from({length:floors},(_,row)=>guestBays.map(chance=>
       rng()<chance*(row<4?.70:row>floors-5?1.27:1)?8+Math.floor(rng()*4):0))
-      :officeWindows(count,floors,rng,face.riverFacing?.142:.090);
+      :officeWindows(count,floors,rng,occupancy*(face.riverFacing?1:.64));
     const glassDepth=hotel?-.235:-.142;
     draw.panel(face,mats.crownShadow,0,base,face.length,top,-.36);
     grille(draw,face,frame,0,crown,face.length,top,hotel?.65:1.02,.41);
     if(!hotel&&face.riverFacing) {
-      draw.panel(face,mats.wandaEdgeLight,.14,top-.61,face.length-.14,top-.35,.44);
-      for(const x of [.26,face.length-.55]) {
+      draw.panel(face,mats.wandaEdgeLight,.25,top-.59,face.length-.34,top-.38,.44);
+      for(const [x,strength] of [[.26,east],[face.length-.53,west]]) {
         draw.band(face,mats.officeEdge,x-.075,base+.31,x+.38,top-.47,.12,.31);
-        draw.panel(face,mats.wandaEdgeLight,x,base+1.45,x+.25,top-.49,.334);
+        const start=top-(top-base)*strength;
+        draw.panel(face,mats.wandaEdgeMuted,x,start+.055,x+.139,top-.50,.334);
+        if(strength>.7) draw.panel(face,mats.wandaEdgeLight,x+.015,start+.085,x+.105,start+(top-start)*.43,.337);
       }
     }
 
@@ -308,7 +310,7 @@ function apartments(solid,draw,mats,glazing,{id,height,floors,twins=false,pale=f
     if (!twins) draw.band(face,wall,0,grade,face.length,base,-.06,.11);
     for(let i=0;i<floors;i++) {
       const y=base+i*course;
-      const edgeLight=twins&&i>1?(i%2===0?mats.twinTrace:mats.twinSoft):null;
+      const edgeLight=twins&&i>1?(i%9===3?null:i%7===1?mats.twinTrace:mats.twinSoft):null;
       if(balcony) balconySlab(draw,outer,inner,edge,y,mats,edgeLight,wharf?mats.wharfSlab:undefined);
       if(face.length<1.44) continue;
       draw.panel(face,balcony?mats.recess:wall,0,y+.03,face.length,y+.26,.075);

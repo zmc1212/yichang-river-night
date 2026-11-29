@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { beam, box, cylinder, grid, group, mesh, orb, texture, tube } from './geometry.js';
-import { walkZ } from './walk-layout.js';
+import { twinSquareX, walkZ } from './walk-layout.js';
 
 const octagon=Array.from({length:9},(_,i)=>Math.PI/8+i*Math.PI/4);
 
@@ -120,7 +120,7 @@ function carvedStone() {
 
 function gateway(square,mats,lamps,pathY) {
   const gate=group(square,'云集路滨江公园石牌坊');
-  gate.position.set(1080,pathY-.12,walkZ(1080)-23.7);
+  gate.position.set(twinSquareX,pathY-.12,walkZ(twinSquareX)-49.6);
   gate.rotation.y=-.081;
   for(const x of [-8.24,-3.55,3.55,8.24]) {
     const inner=Math.abs(x)<5, top=inner?7.41:6.34;
@@ -162,6 +162,38 @@ function gateway(square,mats,lamps,pathY) {
   }
 }
 
+function plazaInlay(parent,walkGround) {
+  const map=texture(384,384,(ctx,w,h)=>{
+    ctx.translate(w*.5,h*.5);
+    ctx.fillStyle='#9e9584';
+    ctx.beginPath();ctx.arc(0,0,w*.493,0,Math.PI*2);ctx.fill();
+    ctx.lineWidth=4;ctx.strokeStyle='#716a5e';
+    for(const radius of [163,179]) {
+      ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.strokeStyle='#665e50';ctx.lineWidth=5;
+    ctx.beginPath();
+    ctx.moveTo(-132,54);
+    ctx.bezierCurveTo(-72,66,-52,26,-23,1);
+    ctx.bezierCurveTo(7,-24,37,27,55,-3);
+    ctx.bezierCurveTo(72,-25,48,-63,82,-107);
+    ctx.bezierCurveTo(50,-91,21,-107,30,-136);
+    ctx.bezierCurveTo(9,-123,10,-92,30,-62);
+    ctx.bezierCurveTo(45,-31,21,-27,-19,-43);
+    ctx.bezierCurveTo(-79,-66,-94,-16,-132,54);
+    ctx.stroke();
+    for(let i=0;i<6;i++) {
+      ctx.beginPath();
+      ctx.moveTo(14+i*7,12+i*6);
+      ctx.quadraticCurveTo(85+i*5,30+i*8,111+i*5,91+i*4);
+      ctx.stroke();
+    }
+  });
+  const x=twinSquareX,z=walkZ(x)-18.4,y=walkGround(x,z)+.085;
+  const surface=new THREE.MeshStandardMaterial({map,transparent:true,roughness:.91,depthWrite:false});
+  mesh(parent,new THREE.PlaneGeometry(11.2,11.2),surface,x,y,z).rotation.x=-Math.PI/2;
+}
+
 export function buildTwinSquare(parent,mat,paving,lamps,{strip,walkGround,pathY}) {
   const square=group(parent,'双亭广场');
   const mats={
@@ -175,12 +207,20 @@ export function buildTwinSquare(parent,mat,paving,lamps,{strip,walkGround,pathY}
     roll:mat('双亭高光筒瓦与翘脊','#3d785f',{roughness:.31,metalness:.19,envMapIntensity:1.26}),
     agedTile:mat('双亭深色筒瓦与宝顶','#315948',{roughness:.48,metalness:.10}),
   };
-  strip(square,paving.stone,1016,1138,x=>[-24,28].map(offset=>{
+  strip(square,paving.stone,1034,1142,x=>[-56,17.4].map(offset=>{
     const z=walkZ(x)+offset;
     return [walkGround(x,z)+.064,z];
-  }),1.65);
-  for(const x of [1049,1100]) {
-    const z=walkZ(x)+14.5;
+  }),1.68,(x,y,z)=>[x*.32,z*.32]);
+  for(const offset of [-8.5,8.5]) {
+    grid(square,paving.riser,1,32,(u,v)=>{
+      const x=twinSquareX+offset+(u-.5)*.38;
+      const z=walkZ(x)-50+v*42;
+      return [x,walkGround(x,z)+.076,z];
+    });
+  }
+  plazaInlay(square,walkGround);
+  for(const x of [1057,1119]) {
+    const z=walkZ(x)+9.55;
     const pavilion=group(square,'双层八角重檐亭');
     pavilion.position.set(x,walkGround(x,z)+.086,z);
     pavilion.rotation.y=.155;

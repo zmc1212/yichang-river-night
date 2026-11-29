@@ -2,6 +2,9 @@ import map from './map.json';
 
 export const walkStart=3728;
 export const walkEnd=48;
+export const orangeSite=[1016,78];
+export const teaSite=[516,112.5];
+export const twinSquareX=1090;
 
 function sample(line,key) {
   if(key<=line[0][0]) return line[0][1];
@@ -45,11 +48,17 @@ export const walkStops=[
   {key:'peace',x:3095,title:'世界和平公园',short:'和平公园',note:'沿临江草坡、休憩平台和绿道走向桥头。',look:[3041,11,-434]},
   {key:'bridge',x:2643,title:'夷陵大桥北桥头',short:'夷陵桥',note:'沿江穿过桥底，石砌护坡上的步道逐层下到江边。',look:[2690,9.3,-296],narrowLook:[2662,9.3,-310]},
   {key:'memorial',x:2615,title:'宜昌大撤退纪念园',short:'纪念园',note:'石壁上的镂刻日期、船队浮雕与蓝色船锚。',look:[2586,13.5,-330]},
-  {key:'hotel',x:2282,title:'宜昌国际大酒店',short:'胜利四路',note:'这里能看清国酒的折面幕墙、旋转餐厅和朱红雨棚。',look:[2253,48,-328]},
-  {x:1840,title:'一马路江边',short:'一马路',note:'沿江大道在这里与一马路相接，临街是住宅和底商。',look:[1787,22,-168]},
-  {key:'ermalu',x:1219,title:'二马路老街口',short:'二马路',note:'隔着沿江大道看二马路街口的灰砖、窗台和临街铺面。',look:[1211,14.0,-15],fov:45},
-  {key:'pavilions',x:1134,title:'双亭广场',short:'双亭广场',note:'云集路尽头的青瓦双亭和石牌坊临江而立。',look:[1092,13.7,109],narrowLook:[1092,15.4,123.8]},
-  {x:586,title:'学院街江边',short:'学院街',note:'沿树荫下的石铺小路，走向镇江阁。',look:[530,14,116]},
+  {key:'hotel',x:2282,title:'宜昌国际大酒店',short:'胜利四路',note:'从江边看国酒的折面幕墙和圆形旋转餐厅。',look:[2253,48,-328],
+    detail:{key:'entry',button:'看门厅',title:'国酒门厅',note:'从沿江大道对面看朱红雨棚、旗杆和石铺落客区。',
+      eye:[2253.5,11.13,-269.4],look:[2258.0,14.75,-310.6],width:53}},
+  {key:'yima',x:1836,title:'一马路江边',short:'一马路',note:'砖红铺地和树池从江边接到一马路口。',look:[1800.5,11.4,-111.7],fov:51},
+  {key:'ermalu',x:1219,title:'二马路老街口',short:'二马路',note:'隔着沿江大道看二马路街口的灰砖、窗台和临街铺面。',look:[1211,14.0,-15],fov:45,
+    detail:{key:'street',button:'看街口',title:'二马路街口',note:'过街口正对老街，灰砖立面和石板路沿巷口展开。',
+      eye:[1216.0,11.07,28.7],look:[1208.8,13.55,-29],width:52}},
+  {key:'pavilions',x:1147,title:'双亭广场',short:'双亭广场',note:'云集路石牌坊、凤纹石铺和临江双亭沿广场排开。',look:[1090,13.2,100],narrowLook:[1090,14,109],
+    detail:{key:'orange',button:'看橘屋',title:'橘 · 元宇宙',note:'架空石基托起玻璃厅，橘色旋梯通向屋顶。',
+      eye:[1038,10.99,113.9],look:[orangeSite[0],13.65,orangeSite[1]],width:46}},
+  {key:'college',x:548,title:'学院街宜红茶室',short:'学院街',note:'宜红茶室的镜面玻璃映着树色，屋檐像展开的羽翼。',look:[teaSite[0],12.17,teaSite[1]],fov:49},
   {key:'quyuan',x:88,title:'屈原广场',short:'屈原广场',note:'石柱上的屈原手持《离骚》，广场边是木桨灯和石栏。',look:[72.7,13.43,39],fov:48},
   {x:walkEnd,title:'镇江阁',short:'镇江阁',note:'到达西陵一路江边，回望走过的滨江绿道。',look:[-4,22,5]},
 ].map(stop=>({...stop,distance:walkingDistance(stop.x)}));

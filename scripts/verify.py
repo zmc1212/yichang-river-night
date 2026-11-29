@@ -111,6 +111,23 @@ def check_waterfront_walk(page, name):
     assert abs(hotel["camera"][0] - 2282) < .02 and hotel["direction"][1] > .21, hotel
     assert stage.locator('[aria-current="location"]').inner_text() == "胜利四路"
     page.screenshot(path=QA / f"{name}-walk-hotel.jpg", type="jpeg", quality=93)
+    detail = page.locator("#walk-detail")
+    assert detail.inner_text() == "看门厅"
+    detail.click()
+    entry = shore_frame(page, "walktour")
+    assert entry["walkDetail"] == "entry" and entry["camera"][2] < hotel["camera"][2]-48, entry
+    assert page.locator("#place").inner_text() == "国酒门厅"
+    page.keyboard.press("Escape")
+    back = shore_frame(page, "walktour")
+    assert back["walkDetail"] is None and back["walkDistance"] == hotel["walkDistance"], back
+    stops.get_by_text("双亭广场").click()
+    detail.click()
+    orange = shore_frame(page, "walktour")
+    assert orange["walkDetail"] == "orange" and page.locator("#place").inner_text() == "橘 · 元宇宙", orange
+    page.keyboard.down("w")
+    page.wait_for_function("x => riverNight.frame().walkDistance > x+.14", arg=orange["walkDistance"])
+    page.keyboard.up("w")
+    assert shore_frame(page, "walktour")["walkDetail"] is None
     stops.get_by_text("屈原广场").click()
     quyuan = shore_frame(page, "walktour")
     assert abs(quyuan["camera"][0]-88) < .02 and 3700 < quyuan["walkDistance"] < 3810, quyuan
@@ -393,6 +410,11 @@ def check_mobile(browser, address):
     assert abs(shore_frame(page,"walktour")["camera"][0]-88) < .02
     assert page.locator("#walk-stops [aria-current=location]").inner_text() == "屈原广场"
     page.screenshot(path=QA / "mobile-walk-quyuan.jpg", type="jpeg", quality=93)
+    page.goto(address + "?view=walk&stop=hotel&detail=entry", wait_until="load")
+    assert shore_frame(page,"walktour")["walkDetail"] == "entry"
+    page.screenshot(path=QA / "mobile-walk-hotel-entry.jpg", type="jpeg", quality=93)
+    page.get_by_role("button", name="回到江边").tap()
+    assert abs(shore_frame(page,"walktour")["camera"][0]-2282) < .02
     assert not issues, issues
     page.close()
 

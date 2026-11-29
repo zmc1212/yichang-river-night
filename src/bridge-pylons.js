@@ -228,11 +228,13 @@ function lightStays(material,night) {
         uniform float stayViewportHeight;
         varying vec3 stayTint;
         varying vec2 staySheath;
+        varying float stayCoverage;
       `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         stayTint = vec3(1.);
         staySheath = vec2(position.y + .5,0.);
+        stayCoverage = 1.;
         #ifdef USE_INSTANCING_COLOR
           stayTint = instanceColor;
         #endif
@@ -242,6 +244,7 @@ function lightStays(material,night) {
           float stayPixelsPerMeter = .5*stayViewportHeight*projectionMatrix[1][1]/max(1.,-stayCenter.z);
           float stayScale = clamp(.50/(stayRadius*stayPixelsPerMeter),1.,3.0);
           transformed.xz *= stayScale;
+          stayCoverage = 1./stayScale;
           staySheath.y = (position.y + .5) * length(instanceMatrix[1].xyz) * .81 + uv.x;
         #endif
       `);
@@ -250,16 +253,17 @@ function lightStays(material,night) {
         uniform float bridgeNight;
         varying vec3 stayTint;
         varying vec2 staySheath;
+        varying float stayCoverage;
       `)
       .replace('#include <color_fragment>',`#include <color_fragment>
         diffuseColor.rgb /= max(vec3(.002),stayTint);
         float wrap = (1.-smoothstep(.025,.13,abs(fract(staySheath.y)-.5))) * (1.-smoothstep(.12,.47,fwidth(staySheath.y)));
-        diffuseColor.rgb *= 1.-wrap*.14;
+        diffuseColor.rgb *= (1.-wrap*.14)*mix(.74,1.,stayCoverage);
       `)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         float alongStay = clamp(staySheath.x,0.,1.);
         vec3 light = mix(stayTint,vec3(.91,.92,1.),.13+.23*(1.-alongStay));
-        totalEmissiveRadiance += light * (.32+.61*pow(alongStay,1.38)) * bridgeNight;
+        totalEmissiveRadiance += light * (.32+.61*pow(alongStay,1.38)) * bridgeNight * mix(.53,1.,stayCoverage);
       `);
   };
 }

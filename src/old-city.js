@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { outwardOutline, walls } from './facade-geometry.js';
 import { roomUV } from './facade-materials.js';
-import { beam, box, footprintTop, grid, group, randomFrom } from './geometry.js';
-import { walkZ } from './walk-layout.js';
+import { beam, box, footprintTop, grid, group, lettering, randomFrom } from './geometry.js';
+import { twinSquareX, walkZ } from './walk-layout.js';
 import { facadeSign } from './wujia-waterfront.js';
 
 const lots=new Map([
@@ -150,7 +150,7 @@ export function buildOldCityEntries(parent,mat,paving,lamps,{road,walkGround,pat
   const white=paint('沿江大道过街白线','#c8c3aa','asphalt');
   const gray=paint('二马路老城石板路','#777671','pavers');
   const pavingUV={texture:([x,,z])=>[x*.47,z*.47]};
-  for(const {x,shift,width,oldTown} of [{x:1213,shift:0,width:7.4,oldTown:true},{x:1064,shift:16,width:8.2}]) {
+  for(const {x,shift,width,oldTown} of [{x:1213,shift:0,width:7.4,oldTown:true},{x:twinSquareX-16,shift:16,width:8.2}]) {
     const point=(u,v)=>{
       const px=x+(u-.5)*width;
       return [px,pathY-.132,road(px)+(v-.5)*25.86];
@@ -168,10 +168,26 @@ export function buildOldCityEntries(parent,mat,paving,lamps,{road,walkGround,pat
       return [a,walkGround(a,z)+.081,z];
     },pavingUV);
     if(oldTown) {
-      grid(street,gray,10,36,(u,v)=>{
+      const alley=(u,v)=>{
         const a=x-12*v+(u-.5)*(width+3.46*v);
         return [a,pathY-.090,THREE.MathUtils.lerp(road(a)-12.91,-120.5,v)];
-      },pavingUV);
+      };
+      grid(street,gray,10,36,alley,pavingUV);
+      for(const side of [0,1]) {
+        grid(street,paving.edge,2,24,(u,v)=>{
+          const [a,y,z]=alley(side+(u-.5)*.069,v);
+          return [a,y+.023,z];
+        },pavingUV);
+        for(const v of [.11,.28,.49]) {
+          const [a,y,z]=alley(side,v);
+          box(street,paving.metal,a,y+1.26,z,.052,2.55,.052);
+          box(street,paving.riser,a,y+2.57,z,.18,.22,.18);
+          box(street,lamps.low,a,y+2.54,z+.091,.103,.115,.031);
+        }
+      }
+      const [a,y,z]=alley(.72,.024);
+      box(street,paving.metal,a,y+.985,z,.100,1.90,.097);
+      lettering(street,'二马路',a,y+1.979,z+.055,1.15,.26,{backing:'#424a46',ink:'#dedac1',glow:.31});
       for(const side of [-1,1]) {
         for(let i=0;i<5;i++) {
           const a=x+side*(width*.61+i*.91), z=road(a)+15.1;

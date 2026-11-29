@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { batchStatic, box, cylinder, grid, group, instances, lettering, randomFrom, texture, tube } from './geometry.js';
 import { buildOldCityEntries } from './old-city.js';
+import { buildOldCityPark } from './old-city-park.js';
 import { buildPeacePark } from './peace-park.js';
 import { buildQuyuanSquare } from './quyuan-square.js';
 import { buildRetreatMemorial } from './retreat-memorial.js';
@@ -32,7 +33,7 @@ function greenway(shore,mats,{strip,walkGround}) {
 
 function parkEntries(shore,mats,{road,walkGround}) {
   const entries=[
-    [546,4.75,-2.4], [1799,7.4,4.1], [2218,8.4,2.8], [3175,6.6,-3.9],
+    [546,7.2,-2.4], [2218,8.4,2.8], [3175,6.6,-3.9],
   ];
   for(const [x,width,offset] of entries) {
     const near=walkZ(x)-5.78, far=road(x)+12.8;
@@ -54,7 +55,7 @@ function parkEntries(shore,mats,{road,walkGround}) {
 function pathLights(shore,mats,lamps,{walkGround}) {
   const pools=[];
   for(let x=95;x<walkStart+8;x+=35.2) {
-    if((x>2646&&x<2758)||(x>1040&&x<1135)||(x>=51&&x<97)) continue;
+    if((x>2646&&x<2758)||(x>1040&&x<1135)||(x>=51&&x<97)||(x>1795&&x<1831)) continue;
     const z=walkZ(x)-6.02, base=walkGround(x,z);
     cylinder(shore,mats.metal,x,base+.06,z,.136,.18,.17,10);
     cylinder(shore,mats.metal,x,base+1.85,z,.051,.087,3.72,10);
@@ -119,7 +120,7 @@ function plantedBorders(shore,mats,{walkGround}) {
 }
 
 function entriesClear(x) {
-  return Math.abs(x-1080)<13||Math.abs(x-1213)<13||Math.abs(x-1799)<9||
+  return Math.abs(x-1090)<13||Math.abs(x-1213)<13||Math.abs(x-1816)<15||
     Math.abs(x-2218)<8||Math.abs(x-3175)<8;
 }
 
@@ -168,10 +169,12 @@ export function buildWalkingShore(parent,mat,context) {
   buildPeacePark(shore,mat,mats,lamps,context);
   buildRetreatMemorial(shore,mat,mats,lamps,context);
   buildOldCityEntries(shore,mat,mats,lamps,context);
+  const setOldCityDusk=buildOldCityPark(shore,mat,mats,lamps,context);
   buildTwinSquare(shore,mat,mats,lamps,context);
   buildQuyuanSquare(shore,mat,mats,lamps,context);
   batchStatic(shore);
   return dusk=>{
+    setOldCityDusk(dusk);
     lamps.pool.opacity=.39*(1-.92*dusk);
     for(const [material,strength] of lit) material.emissiveIntensity=strength*(1-.91*dusk);
     for(const [light,intensity] of lamps.spots) light.intensity=intensity*(1-.87*dusk);
