@@ -57,6 +57,14 @@ h1 {
 .location p { margin: 4px 0 0; font-size: 12px; color: #d2d6d7; }
 #stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"]) .location { top: 74px; bottom: auto; }
 #stage:is([data-mode="north"],[data-mode="moji"]) .location { left: 4vw; right: auto; }
+.moji-colors { display: flex; align-items: center; gap: 5px; margin-top: 10px; }
+.moji-colors > span { margin-right: 3px; color: var(--muted); font-size: 11px; }
+.moji-colors button { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 8px; border-color: var(--edge); font-size: 12px; }
+.moji-colors button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--swatch); }
+.moji-colors button[aria-pressed="true"] { color: #fff3dc; border-color: #f5ce8796; background: #f5ce8723; }
+.moji-colors [data-moji-color="jade"] { --swatch: linear-gradient(160deg,#f4d27d,#75b983 60%); }
+.moji-colors [data-moji-color="ice"] { --swatch: linear-gradient(160deg,#d7f4ff,#5ba6e2 64%); }
+.moji-colors [data-moji-color="ember"] { --swatch: linear-gradient(160deg,#ffd090,#db6356 62%); }
 .dock {
   position: absolute; bottom: max(22px,env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   width: min(950px, 92vw); display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 20px;
@@ -128,6 +136,8 @@ h1 {
   #stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"]) .location { top: 61px; }
   .location strong { font-size: 17px; }
   .location p { display: none; }
+  .moji-colors { margin-top: 7px; }
+  .moji-colors button { min-height: 42px; padding-inline: 9px; }
   .movement, .toast { bottom: 159px; }
   .attribution { right: auto; left: 4.15vw; bottom: 139px; }
   .toast { white-space: nowrap; max-width: 90vw; }

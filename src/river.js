@@ -212,7 +212,7 @@ export function addRiver(scene, renderer) {
         vec2 uv=roughProjection.xy/max(.0001,roughProjection.w);
         vec2 boundaryUV=min(flatUV,1.-flatUV);
         uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
-        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*.23-bankCalm*.34-mojiWater*.36;
+        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*.23-bankCalm*.34+mojiWater*.12;
         float longSpread=mix(5.6+broad*8.4,3.5+broad*6.1,bridgeReach)+nearBridgeWater*4.3;
         vec2 kernel=texel*vec2((1.54+broad*2.2)*(1.-wujiaWater*.16-bankCalm*.17),
           (longSpread+wujiaWater*2.5-bankCalm*1.6)*(1.-mojiWater*.30))
@@ -223,7 +223,7 @@ export function addRiver(scene, renderer) {
         spread+=mirrorColor(uv+kernel*vec2(.82,.58),mip+1.72)*.16;
         spread+=mirrorColor(uv+kernel*vec2(-.82,-.58),mip+1.72)*.16;
         spread+=mirrorColor(uv,mip+2.1)*.20;
-        vec3 light=mix(spread,sharp,.38+.18*fine-nearBridgeWater*.17+bankCalm*.16);
+        vec3 light=mix(spread,sharp,.38+.18*fine-nearBridgeWater*.17+bankCalm*.16-mojiWater*.07);
         float fresnel=.027+.973*pow(1.-clamp(dot(view,normal),0.,1.),4.52);
         float ripple=clamp(.78+.32*broad+flecks*fine*.15,.65,1.15);
         float radiance=max(light.r,max(light.g,light.b));
@@ -244,10 +244,10 @@ export function addRiver(scene, renderer) {
         vec2 shoreCurrent=current+vec2(3.9,-4.3)*(broad-.5);
         float waveCrests=noise2(shoreCurrent*vec2(.079,1.19));
         float brightCrests=mix(.46,smoothstep(.31,.78,waveCrests),1.-smoothstep(1.6,6.3,footprint));
-        float reach=smoothstep(102.,310.,distanceToEye);
+        float reach=smoothstep(128.,348.,distanceToEye);
         vec3 hillGlints=max(sharp-.76*spread-vec3(.014),vec3(0.));
-        light+=hillGlints*mojiWater*(.10+.64*brightCrests)*(.40+.60*reach);
-        ripple*=1.-mojiWater*(.23*(1.-reach)+.17*(1.-brightCrests));
+        light+=hillGlints*mojiWater*(.07+.36*brightCrests)*(.32+.68*reach);
+        ripple*=1.-mojiWater*(.29*(1.-reach)+.15*(1.-brightCrests));
         vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
         float reflectance=mix(.45+.60*fresnel,.24+.74*fresnel,nearBridgeWater);
         vec3 color=darkWater + light*reflectance*ripple*vec3(1.043,.99,.966);

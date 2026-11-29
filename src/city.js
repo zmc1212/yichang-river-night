@@ -254,8 +254,8 @@ export function buildCity(root, mat, maps) {
   buildPromenade(root,mat,maps,{left,max,north,park,pathY,bankHeight});
   const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight});
   const breeze=buildVegetation(root,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
-  const setDusk=(dusk,time)=>{
-    setTerrainDusk(dusk,time);
+  const setDusk=(dusk,time,mojiColors)=>{
+    setTerrainDusk(dusk,time,mojiColors);
     setSkylineDusk(dusk);
   };
   return {breeze,setDusk};

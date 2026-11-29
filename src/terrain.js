@@ -132,8 +132,9 @@ function hillsideMaterial(lighting) {
 
       float local=groves(xy*.092+thickets*2.7);
       float towardBank=max(.0,-inverseTransformDirection(normal,viewMatrix).z);
-      float shade=(.065+.20*thickets+.25*local*crowns)*(.73+.27*towardBank);
-      totalEmissiveRadiance+=mojiColor(hillside,open)*mojiLight(hillside)*shade;
+      float shade=(.072+.16*thickets+.17*local*crowns)*(.87+.13*towardBank);
+      vec2 hillLight=mojiLight(hillside);
+      totalEmissiveRadiance+=mojiColor(hillside,open,hillLight.g)*hillLight.r*shade;
     `);
   };
   return material;
@@ -187,8 +188,10 @@ export function buildTerrain(parent,context) {
       color:color.multiplyScalar(brightness)});
   }
   instances(terrain,new THREE.SphereGeometry(1,6,4),new THREE.MeshBasicMaterial({color:'#fff'}),lamps);
-  return {ground,mojiLighting,setTerrainDusk(dusk,time) {
+  return {ground,mojiLighting,setTerrainDusk(dusk,time,mojiColors) {
     mojiLighting.mojiNight.value=1-.90*dusk;
     mojiLighting.mojiClock.value=time;
+    if(mojiColors) mojiLighting.mojiColors.value.copy(mojiColors);
+    else mojiLighting.mojiColors.value.set(0,0,0);
   }};
 }

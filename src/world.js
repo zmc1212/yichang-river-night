@@ -278,7 +278,7 @@ export function makeWorld(scene, maps) {
     box(beacon,mat('航标灯','#c23e2e',{emissive:'#ff6038',emissiveIntensity:3.0}),x,.92,z,.13,.21,.13);
   }
 
-  function update({time, boatX, channel, dusk}, river) {
+  function update({time, boatX, channel, dusk, mojiColors}, river) {
     const pose=boatPose(boatX,time,channel);
     boat.position.set(pose.x,pose.y,pose.z);
     boat.rotation.set(.016*Math.sin(time*.74),-pose.angle,.008*Math.sin(time*1.14));
@@ -286,7 +286,7 @@ export function makeWorld(scene, maps) {
     animateBridge(time);
     animateStreet(time);
     animatePeople(time);
-    setDusk(dusk,time);
+    setDusk(dusk,time,mojiColors);
     info.setDusk(dusk);
     breeze.value=time;
     ambient.intensity=1.13+dusk*.59;

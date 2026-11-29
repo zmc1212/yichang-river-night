@@ -158,7 +158,23 @@ def check_moji_view(page):
     assert dock and shore + .022 < reflection < dock["y"] / viewport["height"], (shore,reflection,dock)
     button = page.locator('button[data-mode="moji"]')
     assert button.get_attribute("aria-pressed") == "true"
+    assert page.locator("#moji-colors").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth") == viewport["width"]
+
+
+def check_moji_colors(page, touch=False):
+    controls = page.locator("#moji-colors")
+    active = controls.locator('button[aria-pressed="true"]')
+    lights = page.locator("#lights")
+    assert active.inner_text() == "青金"
+    (lights.tap if touch else lights.click)()
+    assert lights.inner_text() == "黄昏"
+    for label in ("冰蓝", "金红", "青金"):
+        button = controls.get_by_role("button", name=label, exact=True)
+        (button.tap if touch else button.click)()
+        assert active.inner_text() == label
+        assert lights.inner_text() == "夜景"
+    assert page.evaluate("riverNight.frame().mode") == "moji"
 
 
 def check_desktop(browser, address, name, play_film):
@@ -209,8 +225,10 @@ def check_desktop(browser, address, name, play_film):
     page.locator('[data-stop="2"]').click()
     moji.click()
     check_moji_view(page)
+    check_moji_colors(page)
 
     page.locator('[data-stop="0"]').click()
+    assert page.locator("#moji-colors").is_hidden()
     page.locator('button[data-mode="walk"]').click()
     x = read_frame()["camera"][0]
     button = page.locator("#forward")
@@ -305,6 +323,7 @@ def check_mobile(browser, address):
     page.goto(address + "?view=moji", wait_until="load")
     check_moji_view(page)
     page.screenshot(path=QA / "mobile-moji.jpg", type="jpeg", quality=93)
+    check_moji_colors(page, touch=True)
     assert not issues, issues
     page.close()
 

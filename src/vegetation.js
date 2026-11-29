@@ -50,10 +50,10 @@ export function buildVegetation(parent, mat, maps, land) {
       `)
       .replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
-        float lit=mojiLight(mojiLeaf);
+        vec2 lit=mojiLight(mojiLeaf);
         float leafTone=dot(diffuseColor.rgb,vec3(.24,.64,.12));
-        float lightThroughLeaves=smoothstep(.018,.27,leafTone);
-        totalEmissiveRadiance+=mojiColor(mojiLeaf,leafTone)*lit*mix(.18,.82,lightThroughLeaves);
+        float lightThroughLeaves=sqrt(clamp(leafTone*3.4,0.,1.));
+        totalEmissiveRadiance+=mojiColor(mojiLeaf,leafTone,lit.g)*lit.r*mix(.25,.75,lightThroughLeaves);
       `);
   };
   const stems=[], limbs=[], cards=[], shadows=[];

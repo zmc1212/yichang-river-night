@@ -22,6 +22,7 @@ const requestedView=query.get('view');
 const openShore=!recording&&Object.prototype.hasOwnProperty.call(crossRiverViews,requestedView)?crossRiverViews[requestedView]:null;
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
+const mojiColorButtons=[...document.querySelectorAll('[data-moji-color]')];
 const clamp=THREE.MathUtils.clamp;
 const state={
   progress:openShore?stops[openShore.stop].mark:0, mode:openShore?requestedView:'route', playing:false, time:0, dusk:0,
@@ -57,6 +58,7 @@ async function setup() {
   const nightHaze=new THREE.Color('#313b50'), duskHaze=new THREE.Color('#606d82');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch=matchMedia('(pointer:coarse)');
+  const mojiColor=new THREE.Vector3(1,0,0), targetMojiColor=mojiColor.clone();
   const held=new Set();
   let currentView, ready=false, previous=performance.now(), pointer=null, toastTimer;
 
@@ -96,7 +98,7 @@ async function setup() {
     river.driver.dusk.value=dusk;
     river.driver.distortion.value=distortion;
     river.driver.wake.value=wake;
-    world.update({...view,dusk},river);
+    world.update({...view,dusk,mojiColors:state.mode==='moji'?mojiColor:null},river);
     river.reflect(camera);
     composer.render();
   }
@@ -126,6 +128,7 @@ async function setup() {
     stage.dataset.mode=state.mode;
     stage.dataset.station=String(i);
     $('movement').hidden=state.mode!=='walk';
+    $('moji-colors').hidden=state.mode!=='moji';
     routeButtons.forEach((button,j)=>{
       if(i===j)button.setAttribute('aria-current','location');
       else button.removeAttribute('aria-current');
@@ -171,6 +174,7 @@ async function setup() {
     previous=now;
     if(!document.hidden&&!document.querySelector('dialog[open]')) {
       state.time+=dt;
+      if(state.mode==='moji') mojiColor.lerp(targetMojiColor,reduced?1:1-Math.exp(-dt*6.3));
       if(state.playing) {
         const was=station(state.progress);
         state.progress=Math.min(1,state.progress+dt/64);
@@ -251,10 +255,18 @@ async function setup() {
   });
   routeButtons.forEach(button=>button.addEventListener('click',()=>setStop(Number(button.dataset.stop))));
   modeButtons.forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.mode)));
-  $('lights').addEventListener('click',()=>{
-    state.dusk=state.dusk?0:1;
+  function setDusk(dusk) {
+    state.dusk=dusk;
     $('lights').textContent=state.dusk?'黄昏':'夜景';
     $('lights').setAttribute('aria-pressed',String(Boolean(state.dusk)));
+  }
+  $('lights').addEventListener('click',()=>setDusk(state.dusk?0:1));
+  mojiColorButtons.forEach((button,index)=>{
+    button.addEventListener('click',()=>{
+      targetMojiColor.set(0,0,0).setComponent(index,1);
+      mojiColorButtons.forEach(choice=>choice.setAttribute('aria-pressed',String(choice===button)));
+      setDusk(0);
+    });
   });
   let ambientAudio;
   $('sound').addEventListener('click',audioToggle);
