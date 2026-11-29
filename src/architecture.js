@@ -4,6 +4,7 @@ import { facadeMaterials } from './facade-materials.js';
 import { batchStatic, footprintTop, group, mesh } from './geometry.js';
 import { buildRiverfrontTowers } from './riverfront-towers.js';
 import { replacesFootprint, waterfrontHeight } from './riverfront-layout.js';
+import { buildWujia, replacesWujiaFootprint } from './wujia-buildings.js';
 import data from './map.json';
 
 const styles = [
@@ -61,7 +62,8 @@ function backgroundWalls(parent, poly, base, floors, style, seed, material) {
   mesh(parent,geometry,material);
 }
 
-export function buildSkyline(parent,mat,maps,{north,pathY,ground}) {
+export function buildSkyline(parent,mat,maps,context) {
+  const {north,pathY,ground}=context;
   const blocks=group(parent,'滨江后街与远岸楼群');
   const materials=styles.map(style=>new THREE.MeshStandardMaterial({
     map:maps.facade,emissiveMap:maps.windows,emissive:'#f5e3cc',emissiveIntensity:1.28,
@@ -70,7 +72,7 @@ export function buildSkyline(parent,mat,maps,{north,pathY,ground}) {
   const roofMat=mat('沿江背景屋面','#51565a',{roughness:.88});
   for (const [outline,height,type,id] of data.buildings) {
     const [x,z]=outline.reduce(([a,b],[px,pz])=>[a+px/outline.length,b+pz/outline.length],[0,0]);
-    if (replacesFootprint(id)) continue;
+    if (replacesFootprint(id)||replacesWujiaFootprint(id)) continue;
     const inland=north(x)-z;
     // The blocks around the pavilion mix mid-rises and older low buildings.
     // The taller blocks in this stretch are modeled separately from map and photography.
@@ -87,9 +89,11 @@ export function buildSkyline(parent,mat,maps,{north,pathY,ground}) {
   const facades=facadeMaterials(mat);
   buildRiverfrontTowers(parent,mat,pathY,facades);
   const setDianjunDusk=buildDianjun(parent,mat,facades,ground);
+  const setWujiaDusk=buildWujia(parent,mat,facades,context);
   return dusk=>{
     facades.setDusk(dusk);
     setDianjunDusk(dusk);
+    setWujiaDusk(dusk);
     for (const material of materials) material.emissiveIntensity=1.28-dusk*.88;
   };
 }

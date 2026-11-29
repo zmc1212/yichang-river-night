@@ -72,6 +72,12 @@ def polygon_area(pts):
 
 buildings = []
 south_buildings = {}
+north_buildings = {}
+north_building_ids = {
+    517890989, *range(1002203063, 1002203070), 1551918388,
+    1013100017, 1013100018, 1021459141, 1021459142,
+    1101402442, 1101402443, 1551918391, 1551918392, 1101402446, 1551918393,
+}
 south_building_ids = {
     1466143608, 1547606055, 1547606056,
     *range(1031898380, 1031898389),
@@ -89,6 +95,8 @@ for element in read("buildings"):
     feature_id = int(element["id"])
     if feature_id in south_building_ids:
         south_buildings[feature_id] = points
+    if feature_id in north_building_ids:
+        north_buildings[feature_id] = points
     x = sum(p[0] for p in points) / len(points)
     z = sum(p[1] for p in points) / len(points)
     inland = interpolate(x, north) - z
@@ -117,6 +125,11 @@ bridge = roads[118117484]
 ends = [project(bridge["geometry"][i]) for i in (0, -1)]
 mid = [round((a + b) / 2, 1) for a, b in zip(*ends)]
 angle = math.atan2(ends[0][1] - ends[1][1], ends[1][0] - ends[0][0])
+wujia_lanes = [sorted(map(project, roads[road]["geometry"])) for road in (1543968653, 1543968654)]
+wujia_avenue = [
+    [x, round(sum(interpolate(x, lane) for lane in wujia_lanes) / 2, 2)]
+    for x in range(3320, 4341, 20)
+]
 data = {
     "north": north,
     "south": south,
@@ -130,6 +143,7 @@ data = {
                          1472147352, 971101013, 971101012, 563560687, 724142044)
         },
     },
+    "wujia": {"buildings": north_buildings, "avenue": wujia_avenue},
 }
 destination = ROOT / "src/map.json"
 destination.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")

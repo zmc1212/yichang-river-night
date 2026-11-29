@@ -7,18 +7,23 @@ import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
-import { aerialView, bankView, boatView, filmShots, filmView, navigate, pierView, routeState, southBankView, station, stops, tourView } from './tour.js';
+import { aerialView, bankView, boatView, filmShots, filmView, navigate, northBankView, pierView, routeState, southBankView, station, stops, tourView } from './tour.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
 const query=new URLSearchParams(location.search);
 const recording=query.has('film');
-const openSouthBank=!recording&&query.get('view')==='south';
+const crossRiverViews={
+  north:{view:northBankView, title:'江北主城', note:'九码头、万达广场与宜昌国际广场。'},
+  south:{view:southBankView, title:'点军南岸', note:'从江北高处看夷陵长江大桥、江面倒影和国华锦都。'},
+};
+const requestedView=query.get('view');
+const openShore=!recording&&Object.prototype.hasOwnProperty.call(crossRiverViews,requestedView);
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const clamp=THREE.MathUtils.clamp;
 const state={
-  progress:openSouthBank?stops[3].mark:0, mode:openSouthBank?'south':'route', playing:false, time:0, dusk:0,
+  progress:openShore?stops[3].mark:0, mode:openShore?requestedView:'route', playing:false, time:0, dusk:0,
   yaw:0, pitch:0, walkX:-47, boatX:11,
 };
 
@@ -98,7 +103,8 @@ async function setup() {
     if(state.mode==='walk') return {...route,...bankView(state.walkX)};
     if(state.mode==='aerial') return {...route,...aerialView(state.progress,camera.aspect)};
     if(state.mode==='pier') return {...route,...pierView()};
-    if(state.mode==='south') return {...route,...southBankView(camera.aspect)};
+    const shore=crossRiverViews[state.mode];
+    if(shore) return {...route,...shore.view(camera.aspect)};
     if(state.mode==='boat') return {...route,...boatView(state.boatX,state.time,route.channel),boatX:state.boatX};
     return {...route,...tourView(state.progress)};
   }
@@ -106,21 +112,23 @@ async function setup() {
   function refresh() {
     const i=station(state.progress);
     const stop=stops[i];
-    $('place').textContent=state.mode==='south'?'点军南岸':stop.title;
-    $('place-note').textContent=state.mode==='south'?'从江北高处看夷陵长江大桥、江面倒影和国华锦都。':stop.sub;
+    const shore=crossRiverViews[state.mode];
+    $('place').textContent=shore?.title??stop.title;
+    $('place-note').textContent=shore?.note??stop.sub;
     $('hint').textContent=state.mode==='walk'?'W / S 移动 · 拖动转头':state.mode==='boat'?'随船前进 · 拖动看两岸':'拖动画面转头 · 方向键切换机位';
     $('progress').value=Math.round(state.progress*1000);
     $('progress').setAttribute('aria-valuetext',stop.title);
     $('play').setAttribute('aria-pressed',String(state.playing));
     $('play').innerHTML=state.playing?'<span aria-hidden="true">Ⅱ</span> 暂停夜游':'<span aria-hidden="true">▷</span> 自动夜游';
     stage.dataset.mode=state.mode;
+    stage.dataset.station=String(i);
     $('movement').hidden=state.mode!=='walk';
     routeButtons.forEach((button,j)=>{
       if(i===j)button.setAttribute('aria-current','location');
       else button.removeAttribute('aria-current');
     });
     modeButtons.forEach(button=>{
-      if(button.dataset.mode==='pier'||button.dataset.mode==='south') button.hidden=i!==3;
+      if(button.dataset.mode==='pier'||crossRiverViews[button.dataset.mode]) button.hidden=i!==3;
       button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
     });
     document.body.classList.toggle('film-hide-title',state.mode!=='route'||state.progress>.15);

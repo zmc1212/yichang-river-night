@@ -260,6 +260,17 @@ export function makeWorld(scene, maps) {
   });
   const animatePeople=walkers(scene,mat);
   const boat=buildBoat(scene,mat);
+  const moored=buildBoat(city,mat);
+  moored.name='九码头靠泊游船';
+  const secondMooring=moored.clone();
+  city.add(secondMooring);
+  for(const [vessel,x,setback,direction,scale] of [
+    [moored,3383,42,0,1.16],[secondMooring,3491,43,Math.PI,.93],
+  ]) {
+    vessel.position.set(x,.13,north(x)+setback);
+    vessel.rotation.y=direction-Math.atan2(north(x+22)-north(x-22),44);
+    vessel.scale.set(scale,scale*.94,scale*.93);
+  }
   const beacon=group(scene,'航道浮标');
   for(const x of [425,1048,2370,2530,3150]){
     const z=north(x)+85;

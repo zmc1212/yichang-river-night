@@ -59,3 +59,8 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 - 「夷陵大桥 → 南岸」参考万达江边夜拍中近塔在右、磨基山在左后的关系。网页使用约 24° 水平视角的江北高机位，让山后六座住宅和三座桥塔同框，并在桥下留出倒影。 [万达江边夜拍](https://www.sina.cn/news/detail/5214178501199046.html) · [北岸三塔夜景](https://dp.pconline.com.cn/dphoto/list_3453511.html)
 - 国华锦都高层按公开的 32 层资料做体量，加入退进的窗组和阳台。对照点军航拍，用暖色屋檐灯和较柔和的墙面亮度区分楼座。后排五龙阳光按现有住宅组团和坡地分层。江南大道、医院路、五龙一路和部分楼座轮廓使用 OpenStreetMap。部分楼座的间距、楼高和灯具位置按照片及航拍影像估算。 [国华锦都楼层资料](https://m.fang.com/xf/yc/2615184068/housedetail.html) · [五龙阳光整治楼栋资料](https://ggzy.sc.yichang.gov.cn/djweb/jyxx/003002/003002005/20261021/8d792e9c-d40b-4e03-bb23-86549d76da93.html) · [点军蓝调航拍](https://www.thepaper.cn/newsDetail_forward_7400695)
 - 江南院区的弧形门诊楼和住院楼按公开实拍校形。磨基山补上转播塔、公园入口大相框和临江悬挑观景台。山体保留实拍中的明暗层次，江南大道用暖白路灯。 [江南院区实拍](https://www.cnhubei.com/xwzt/2018/ycyy/yylq/201805/t4110887.shtml) · [大相框实拍](https://news.hubeidaily.net/pc/c_4758876.html) · [磨基山观景台实拍](https://news.cnhubei.com/content/2026-10/06/content_20223955.html)
+
+## 江北主城
+
+- 「夷陵大桥 → 北岸」从长江下游看向伍家岗。九码头的出挑屋面、玻璃大厅、暖色木肋、钟楼和并排泊位按公开实拍校形。 [极目新闻九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html) · [三峡旅游集团港站资料](https://www.sxykzxgw.cn/stxh/3.html)
+- 万达的三座写字楼、商场入口与皇冠假日酒店分开建模。写字楼与酒店使用不同的窗灯密度，商场门面有暖光，宜昌国际广场采用冷色玻璃和楼冠灯，江面使用同一场景的实时倒影。楼座轮廓和沿江大道双向车道来自 OpenStreetMap，商场分段、楼高和灯光强弱按照片与公开建筑资料估算。 [酒店外景照片](https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail) · [万达三座写字楼](https://www.yichang.gov.cn/show-64228-1077261-1.html) · [宜昌国际广场设计方资料](https://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [人民网页面夜景实拍](https://hb.people.com.cn/n2/2026/1018/c194063-41725141.html)

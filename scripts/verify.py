@@ -18,7 +18,6 @@ BASE = Path(__file__).resolve().parents[1]
 ROOT = BASE.parent
 QA = BASE / "qa"
 MAP = json.loads((BASE / "src" / "map.json").read_text(encoding="utf-8"))
-NORTH_BANK = MAP["north"]
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -61,17 +60,47 @@ def screen_point(frame, viewport, point):
             0.5 - dot(up) / (2 * scale))
 
 
-def check_south_view(page):
-    page.wait_for_function("window.riverNight?.frame().mode === 'south' && riverNight.frame().ready")
-    frame = page.evaluate("new Promise(resolve => requestAnimationFrame(() => "
-                          "requestAnimationFrame(() => resolve(riverNight.frame()))))")
-    x, _, z = frame["camera"]
-    step = NORTH_BANK[1][0] - NORTH_BANK[0][0]
-    sample = (x - NORTH_BANK[0][0]) / step
+def bank_z(side, x):
+    points = MAP[side]
+    step = points[1][0] - points[0][0]
+    sample = (x - points[0][0]) / step
     index = math.floor(sample)
-    assert 0 <= index < len(NORTH_BANK) - 1
-    bank_z = NORTH_BANK[index][1] + (sample - index) * (NORTH_BANK[index + 1][1] - NORTH_BANK[index][1])
-    assert z < bank_z - 5 and frame["direction"][2] > .40, frame
+    assert 0 <= index < len(points) - 1
+    return points[index][1] + (sample - index) * (points[index + 1][1] - points[index][1])
+
+
+def shore_frame(page, mode):
+    page.wait_for_function("mode => window.riverNight?.frame().mode === mode && riverNight.frame().ready", arg=mode)
+    return page.evaluate("new Promise(resolve => requestAnimationFrame(() => "
+                         "requestAnimationFrame(() => resolve(riverNight.frame()))))")
+
+
+def check_north_view(page):
+    frame = shore_frame(page, "north")
+    x, _, z = frame["camera"]
+    assert bank_z("north", x) < z < bank_z("south", x) and frame["direction"][2] < -.35, frame
+    assert page.locator("#place").inner_text() == "江北主城"
+    viewport = page.viewport_size
+    assert viewport
+
+    # Nine Wharf, the Crowne Plaza office frontage and the IFC need room together.
+    key_points = [(3427, 24, -563), (3826, 110, -730), (3915, 232, -753), (4045, 177, -789)]
+    landmarks = [screen_point(frame, viewport, point) for point in key_points]
+    assert all(.07 < sx < .96 and .08 < sy < .69 for sx, sy in landmarks), landmarks
+    assert landmarks[2][1] + .025 < landmarks[1][1], landmarks
+    waterline = screen_point(frame, viewport, (3724, 0, -723))[1]
+    reflection = screen_point(frame, viewport, (3724, -53, -723))[1]
+    dock = page.locator(".dock").bounding_box()
+    assert dock and waterline + .025 < reflection < dock["y"] / viewport["height"], (waterline, reflection, dock)
+    for mode in ("north", "south"):
+        button = page.locator(f'button[data-mode="{mode}"]').bounding_box()
+        assert button and button["x"] + button["width"] < viewport["width"], button
+
+
+def check_south_view(page):
+    frame = shore_frame(page, "south")
+    x, _, z = frame["camera"]
+    assert z < bank_z("north", x) - 5 and frame["direction"][2] > .40, frame
     assert page.locator("#place").inner_text() == "点军南岸"
     viewport = page.viewport_size
     assert viewport
@@ -118,8 +147,9 @@ def check_desktop(browser, address, name, play_film):
     read_frame = lambda: page.evaluate("riverNight.frame()")
     before = read_frame()
     pier = page.locator('button[data-mode="pier"]')
+    north = page.locator('button[data-mode="north"]')
     south = page.locator('button[data-mode="south"]')
-    assert pier.is_hidden() and south.is_hidden()
+    assert pier.is_hidden() and north.is_hidden() and south.is_hidden()
     assert before["bridge"] == {
         "towers": [-348, 0, 348], "span": 936, "spans": [120, 348, 348, 120], "width": 23,
         "rises": [76.2, 93, 76.2], "cables": 236, "byTower": [72, 92, 72],
@@ -144,6 +174,10 @@ def check_desktop(browser, address, name, play_film):
     page.screenshot(path=QA / f"{name}-pier.jpg", type="jpeg", quality=93)
     page.locator('button[data-mode="aerial"]').click()
     page.wait_for_function("riverNight.frame().camera[1] > 120")
+    north.click()
+    check_north_view(page)
+    assert north.get_attribute("aria-pressed") == "true"
+    page.screenshot(path=QA / f"{name}-north.jpg", type="jpeg", quality=93)
     south.click()
     check_south_view(page)
     page.screenshot(path=QA / f"{name}-south.jpg", type="jpeg", quality=93)
@@ -216,6 +250,10 @@ def check_mobile(browser, address):
     page.locator('button[data-mode="aerial"]').tap()
     page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().camera[1] > 120")
     page.screenshot(path=QA / "mobile-bridge-aerial.jpg", type="jpeg", quality=91)
+    north = page.locator('button[data-mode="north"]')
+    north.tap()
+    check_north_view(page)
+    page.screenshot(path=QA / "mobile-north.jpg", type="jpeg", quality=93)
     south = page.locator('button[data-mode="south"]')
     south.tap()
     check_south_view(page)
@@ -230,6 +268,9 @@ def check_mobile(browser, address):
     page.goto(address + "?view=south", wait_until="load")
     check_south_view(page)
     assert south.get_attribute("aria-pressed") == "true"
+    page.goto(address + "?view=north", wait_until="load")
+    check_north_view(page)
+    assert north.get_attribute("aria-pressed") == "true"
     assert not issues, issues
     page.close()
 

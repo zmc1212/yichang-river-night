@@ -11,16 +11,19 @@ const step = map.north[1][0] - left;
 const max = map.north.at(-1)[0];
 
 function bank(line, x) {
-  const sample = (THREE.MathUtils.clamp(x, left, max - .001) - left) / step;
+  const first=line[0][0], last=line.at(-1)[0];
+  const sample = (THREE.MathUtils.clamp(x, first, last - .001) - first) / step;
   const index = Math.floor(sample);
   return THREE.MathUtils.lerp(line[index][1], line[index + 1][1], sample - index);
 }
 
 export const north = x => bank(map.north, x);
 export const south = x => bank(map.south, x);
-export const park = x => north(x) - 50 - 21 * Math.exp(-Math.pow(x/220, 2));
+const wujiaAvenue=x=>THREE.MathUtils.smoothstep(x,3320,3430)*(1-THREE.MathUtils.smoothstep(x,4200,4340));
+export const park = x => north(x) - 50 - 21 * Math.exp(-Math.pow(x/220, 2)) + 12*wujiaAvenue(x);
 export const pathY = 9.32;
-export const road = x => park(x) - 40 - 23 * Math.exp(-Math.pow(x/185, 2));
+export const road = x => THREE.MathUtils.lerp(park(x)-40-23*Math.exp(-Math.pow(x/185,2)),
+  bank(map.wujia.avenue,x),wujiaAvenue(x));
 const revetmentProfile = [[0,pathY-.13],[.23,7.19],[.31,7.12],[.61,4.46],[.68,4.43],[1,1.64]];
 
 function bankHeight(x,z) {
@@ -86,8 +89,12 @@ function waterfront(parent, mat) {
         float flow = .48+.52*pow(abs(sin(revetment.x*.41)+.35*sin(revetment.x*1.53)),1.3);
         float glow = exp(-interval*interval*3.2)*smoothstep(3.1,7.1,revetment.y)*(1.-smoothstep(8.78,9.4,revetment.y));
         float central = exp(-pow((revetment.x-36.)/209.,2.));
+        float quay = exp(-pow((revetment.x-3435.)/135.,2.));
+        float retail = exp(-pow((revetment.x-3700.)/178.,2.));
+        float glass = exp(-pow((revetment.x-3980.)/113.,2.));
         diffuseColor.rgb *= mix(.47,.95,dry)*mix(.90,1.06,flow);
         vec3 lamp = mix(vec3(.024,.019,.014),vec3(.135,.068,.032),central);
+        lamp += vec3(.13,.071,.027)*quay + vec3(.077,.056,.036)*retail + vec3(.022,.048,.081)*glass;
         vec3 response = mix(vec3(.27),vec3(1.3),clamp(diffuseColor.rgb*3.2,0.,1.));
         totalEmissiveRadiance += glow*lamp*(.55+.45*contrast)*response;
       `);
@@ -107,6 +114,12 @@ function waterfront(parent, mat) {
   strip(shore,asphalt,left,max,x=>[[pathY-.17,road(x)+12.9],[pathY-.16,road(x)-13.2]]);
   strip(shore,parkStone,left,max,x=>[[pathY-.13,road(x)-13],[pathY-.14,road(x)-18]]);
   strip(shore,parkGround,left,max,x=>[[pathY-.16,road(x)-18],[pathY-.42,north(x)-312]],20);
+  const wandaPath=x=>THREE.MathUtils.lerp(road(x)+16,park(x)-8,.44+.24*Math.sin((x-3591)/29));
+  strip(shore,parkStone,3550,3869,x=>[[pathY-.106,wandaPath(x)+1.50],[pathY-.109,wandaPath(x)-1.50]],3);
+  strip(shore,walk,3710,3802,x=>{
+    const width=2.9+3.8*Math.sin((x-3710)/92*Math.PI);
+    return [[pathY-.099,wandaPath(x)+width],[pathY-.103,wandaPath(x)+1.10]];
+  },3);
   const edgeStone=mat('水阶压顶磨边','#898476',{surface:'ashlar',side:THREE.DoubleSide});
   for(const fraction of [.23,.61]){
     strip(shore,edgeStone,left,max,x=>{
@@ -181,6 +194,25 @@ function waterfront(parent, mat) {
     markers.push({pos:[x,pathY-.06,edge],scale:[1.1,.075,.063]});
     if(x<-45||x>61)glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
   }
+  for(let x=3331;x<4240;x+=28.7) {
+    const z=road(x)+(x<3555?-13.1:12.9), y=pathY+7.1;
+    const arm=x<3555?1.9:-1.9;
+    poles.push({pos:[x,pathY+3.47,z],scale:[.17,7.45,.17]});
+    beam(shore,shade,[x,y,z],[x,y+.31,z+arm],.085);
+    lamps.push({pos:[x,y+.27,z+arm],scale:[.24,.12,.71]});
+    glowInstances.push({pos:[x,pathY-.118,z+arm*3.0],scale:[19,16,1],rotation:[-Math.PI/2,0,0]});
+  }
+  for(let x=3335;x<4237;x+=12) {
+    for(const across of [-7.4,7.4]) {
+      beam(shore,rim,[x,pathY-.138,road(x)+across],[x+4.2,pathY-.138,road(x+4.2)+across],.078,.021);
+    }
+  }
+  for(let x=3564;x<3853;x+=16.5) {
+    const z=wandaPath(x)-1.71;
+    poles.push({pos:[x,pathY+.19,z],scale:[.13,.62,.13]});
+    lamps.push({pos:[x,pathY+.54,z],scale:[.12,.07,.15]});
+    glowInstances.push({pos:[x,pathY-.086,z+.58],scale:[4.0,3.2,1],rotation:[-Math.PI/2,0,0]});
+  }
   instances(shore,new THREE.CylinderGeometry(.72,1,1,8),rail,poles);
   instances(shore,new THREE.BoxGeometry(),rail,balusters);
   instances(shore,new THREE.BoxGeometry(),warm,lamps);
@@ -220,7 +252,7 @@ export function buildCity(root, mat, maps) {
   const {ground,setTerrainDusk}=buildTerrain(root,{left,max,north,south,pathY});
   waterfront(root, mat);
   buildPromenade(root,mat,maps,{left,max,north,park,pathY,bankHeight});
-  const setSkylineDusk=buildSkyline(root,mat,maps,{north,pathY,ground});
+  const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight});
   const breeze=buildVegetation(root,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight});
   const setDusk=dusk=>{
     setTerrainDusk(dusk);

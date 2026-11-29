@@ -7,7 +7,7 @@ export const stops = [
   {title:'镇江阁', sub:'从江面看古阁，切到航拍看建行大厦和沿江楼群。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
   {title:'长江夜航', sub:'上船，顺着水纹看向点军一侧的磨基山。', mark:.51, boatX:1628, channel:.37},
-  {title:'夷陵长江大桥', sub:'切到「南岸」，从江北看桥塔、江面和点军楼群。', mark:.78, boatX:2638, channel:.50},
+  {title:'夷陵长江大桥', sub:'选「北岸」看九码头与万达，选「南岸」隔江看点军。', mark:.78, boatX:2638, channel:.50},
 ];
 
 const lerp=THREE.MathUtils.lerp;
@@ -96,6 +96,17 @@ export function southBankView(aspect) {
     target:[2960,lerp(111,132,wide),-312],
     horizontalFov:THREE.MathUtils.radToDeg(2*Math.atan(halfWidth*Math.max(1,aspect/(16/9)))),
     fogDensity:.000185,
+  };
+}
+
+export function northBankView(aspect) {
+  const wide=clamp((aspect-.46)/1.23,0,1);
+  const halfWidth=Math.tan(THREE.MathUtils.degToRad(lerp(38,43,wide))*.5);
+  return {
+    eye:vector([4820,101,-175],[4520,105,98],wide),
+    target:vector([3755,99,-700],[3710,76,-687],wide),
+    horizontalFov:THREE.MathUtils.radToDeg(2*Math.atan(halfWidth*Math.max(1,aspect/(16/9)))),
+    fogDensity:.000255,
   };
 }
 
