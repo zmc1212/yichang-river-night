@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { group, instances, mesh, randomFrom } from './geometry.js';
-import { mojiFieldAt, mojiLightingGLSL, mojiLightUniforms } from './moji-lighting.js';
+import { buildMojiLighting, mojiLightingGLSL, mojiLightUniforms } from './moji-lighting.js';
 import data from './terrain.json';
 
 // The terrain data gives elevations above sea level. The scene measures from the river.
@@ -132,7 +132,7 @@ function hillsideMaterial(lighting) {
 
       float local=groves(xy*.092+thickets*2.7);
       float towardBank=max(.0,-inverseTransformDirection(normal,viewMatrix).z);
-      float shade=(.038+.13*thickets+.12*local*crowns)*(.37+.63*towardBank);
+      float shade=(.065+.20*thickets+.25*local*crowns)*(.73+.27*towardBank);
       totalEmissiveRadiance+=mojiColor(hillside,open)*mojiLight(hillside)*shade;
     `);
   };
@@ -172,6 +172,7 @@ export function buildTerrain(parent,context) {
   const mojiLighting=mojiLightUniforms();
   const ground=landMesh(terrain,hillsideMaterial(mojiLighting),context);
   southTrail(terrain,context.south,ground);
+  buildMojiLighting(terrain,context.south,ground,mojiLighting);
 
   // A few lights at the feet of the slopes follow the terrain rather than floating at one height.
   const random = randomFrom(29171);
@@ -182,7 +183,7 @@ export function buildTerrain(parent,context) {
     if(Math.sin(x*.011+z*.039)+random()*.75<-.10) continue;
     const color = new THREE.Color(i%5===0?'#f0c186':i%3===0?'#76aaa2':'#468281');
     const brightness=.92+random()*1.8;
-    if(mojiFieldAt(x,z)<.35) lamps.push({pos:[x,ground(x,z)+.6,z],scale:[.36,.54,.36],
+    if(x<1100||x>2540) lamps.push({pos:[x,ground(x,z)+.6,z],scale:[.36,.54,.36],
       color:color.multiplyScalar(brightness)});
   }
   instances(terrain,new THREE.SphereGeometry(1,6,4),new THREE.MeshBasicMaterial({color:'#fff'}),lamps);

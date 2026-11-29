@@ -1,113 +1,157 @@
 import * as THREE from 'three';
-import { randomFrom, texture } from './geometry.js';
+import { randomFrom } from './geometry.js';
 
 export const mojiSummit=[2112,735];
 export const mojiLookout=[2358,536];
 
-// Light falls in separate groves along the river-facing ridges.
-const groves=[
-  {x:1249,z:1074,width:124,depth:113,strength:.79},
-  {x:1452,z:952,width:122,depth:114,strength:.68},
-  {x:1635,z:899,width:146,depth:103,strength:.86},
-  {x:1898,z:808,width:187,depth:136,strength:.76},
-  {x:2122,z:725,width:178,depth:146,strength:1.00},
-  {x:2381,z:684,width:153,depth:139,strength:.72},
-];
+const west=1050, east=2590, waterward=451, inland=1381;
+const texelSize=3;
+const clamp=THREE.MathUtils.clamp, smooth=THREE.MathUtils.smoothstep, lerp=THREE.MathUtils.lerp;
 
-export function mojiFieldAt(x,z) {
-  let strength=0;
-  for(const grove of groves) {
-    const dx=(x-grove.x)/grove.width, dz=(z-grove.z)/grove.depth;
-    strength+=grove.strength*Math.exp(-(dx*dx+dz*dz)*1.23);
-  }
-  return Math.min(1,strength);
+function groveNoise(x,z) {
+  const left=Math.floor(x), near=Math.floor(z);
+  const u=smooth(x-left,0,1), v=smooth(z-near,0,1);
+  const hash=(i,j)=>{
+    const n=Math.sin(i*127.1+j*311.7)*43758.5453;
+    return n-Math.floor(n);
+  };
+  return lerp(lerp(hash(left,near),hash(left+1,near),u),lerp(hash(left,near+1),hash(left+1,near+1),u),v);
 }
 
-export function mojiLightUniforms() {
-  return {mojiNight:{value:1},mojiClock:{value:0}};
-}
-
-export const mojiLightingGLSL=`
-  uniform float mojiNight;
-  uniform float mojiClock;
-
-  float mojiGrove(vec2 p,vec2 center,vec2 radius) {
-    vec2 d=(p-center)/radius;
-    return exp(-dot(d,d)*1.23);
-  }
-
-  float mojiLight(vec3 p) {
-    float field=0.0;
-    ${groves.map(({x,z,width,depth,strength})=>
-      `field+=mojiGrove(p.xz,vec2(${x}.,${z}.),vec2(${width}.,${depth}.))*${strength.toFixed(2)};`).join('\n    ')}
-    float movement=.87+.13*sin(mojiClock*.23-p.x*.009+p.y*.021);
-    return min(field,1.0)*smoothstep(9.,38.,p.y)*movement*mojiNight;
-  }
-
-  vec3 mojiColor(vec3 p,float seed) {
-    float ridge=smoothstep(27.,134.,p.y);
-    float palette=.5+.5*sin(mojiClock*.17+.69-(p.x-2090.)*.0025);
-    vec3 jade=vec3(.024,.20,.073);
-    vec3 gold=vec3(.85,.37,.068);
-    vec3 blue=vec3(.040,.36,.87);
-    vec3 violet=vec3(.28,.11,.78);
-    float seam=.5+.5*sin(p.x*.017+p.z*.014);
-    vec3 warm=mix(jade,gold,clamp(ridge*.55+.31*seam+.25*seed,0.,1.));
-    vec3 cool=mix(blue,violet,clamp(.15+.55*ridge+.23*seed,0.,1.));
-    return mix(warm,cool,smoothstep(.24,.91,palette));
-  }
-`;
-
-export function mojiSlopeLights(south,ground) {
-  const random=randomFrom(88441),lights=[];
-  for(let east=1138;east<2530;east+=6.25) {
-    for(let depth=22;depth<369;depth+=6.3) {
-      const x=east+(random()-.5)*6.2,z=south(x)+depth+(random()-.5)*6.2;
-      const field=mojiFieldAt(x,z);
-      if(field<.26||random()>field*.62) continue;
+function slopeLights(south,ground) {
+  const random=randomFrom(88441), lights=[];
+  for(let column=west+8;column<east-8;column+=5.1) {
+    const bank=south(column);
+    let ridgeHeight=0, ridgeZ=bank+60;
+    for(let z=bank+44;z<bank+465;z+=9) {
+      const height=ground(column,z);
+      if(height>ridgeHeight) {
+        ridgeHeight=height;
+        ridgeZ=z;
+      }
+    }
+    const reach=smooth(column,west+10,west+178)*(1-smooth(column,east-161,east-12));
+    const summit=Math.exp(-Math.pow((column-mojiSummit[0])/128,2));
+    const ridgeLevel=.69+.31*smooth(ridgeHeight,45,133);
+    // The lit band follows the local crest, with dark gaps in the lower woods and gullies.
+    for(let row=bank+34;row<ridgeZ+33;row+=5.25) {
+      const x=column+(random()-.5)*5.6, z=row+(random()-.5)*5.7;
       const y=ground(x,z);
-      if(y<19||ground(x,z+8)<ground(x,z-8)-.7) continue;
+      const rise=(y-16)/Math.max(24,ridgeHeight-16);
+      const crest=smooth(rise,.61,1.01);
+      const facing=smooth(ground(x,z+11)-ground(x,z-11),-4.5,4.2);
+      const woodland=.66*groveNoise(x/55,z/33)+.34*groveNoise(x/23-7,z/19+4);
+      const clearing=smooth(woodland,.26,.67);
+      const upperSlope=smooth(rise,.24,.69)*smooth(y,21,49)*(1-smooth(z-ridgeZ,5,33));
+      const density=reach*upperSlope*(.19+.72*clearing+.24*crest)*(.27+.73*facing);
+      if(random()>density) continue;
       const seed=random();
-      lights.push([x,y+.7+3.6*random(),z,seed]);
+      const output=(.21+.79*Math.pow(random(),2.3))*ridgeLevel*(.39+.49*crest+.28*clearing+.47*crest*summit);
+      const radius=3.0+random()*6.3;
+      lights.push({x,y:y+1.7+3.0*random(),z,seed,output,radius});
     }
   }
   return lights;
 }
 
-export function addMojiPoints(parent,lights,uniforms) {
+function lightMap(lights) {
+  const width=Math.ceil((east-west)/texelSize), height=Math.ceil((inland-waterward)/texelSize);
+  // Use the same fixtures for the visible highlights and the light falling through the canopy.
+  const spill=new Float32Array(width*height);
+  for(const {x,z,output,radius} of lights) {
+    const a=(x-west)/(east-west)*width-.5, b=(z-waterward)/(inland-waterward)*height-.5;
+    const r=radius/texelSize;
+    for(let j=Math.max(0,Math.floor(b-2*r));j<Math.min(height,b+2*r);j++) {
+      for(let i=Math.max(0,Math.floor(a-2*r));i<Math.min(width,a+2*r);i++) {
+        const dx=(i-a)/r, dz=(j-b)/r;
+        spill[i+j*width]+=output*Math.exp(-(dx*dx+dz*dz*1.43)*1.53);
+      }
+    }
+  }
+  const data=Uint8Array.from(spill,energy=>Math.round(255*(1-Math.exp(-energy*.91))));
+  const map=new THREE.DataTexture(data,width,height,THREE.RedFormat);
+  map.minFilter=THREE.LinearFilter;
+  map.magFilter=THREE.LinearFilter;
+  map.needsUpdate=true;
+  return map;
+}
+
+export function buildMojiLighting(parent,south,ground,uniforms) {
+  const lights=slopeLights(south,ground);
+  uniforms.mojiLightMap.value=lightMap(lights);
+  addCrownLights(parent,lights,uniforms);
+}
+
+export function mojiLightUniforms() {
+  return {mojiNight:{value:1},mojiClock:{value:0},mojiLightMap:{value:null}};
+}
+
+export const mojiLightingGLSL=`
+  uniform float mojiNight;
+  uniform float mojiClock;
+  uniform sampler2D mojiLightMap;
+
+  float mojiMovement(vec3 p) {
+    return mojiNight*(.92+.08*sin(mojiClock*.19-p.x*.008+p.y*.022));
+  }
+
+  float mojiLight(vec3 p) {
+    vec2 uv=(p.xz-vec2(${west}.,${waterward}.))/vec2(${east-west}.,${inland-waterward}.);
+    if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))) return 0.;
+    return texture2D(mojiLightMap,uv).r*mojiMovement(p);
+  }
+
+  vec3 mojiColor(vec3 p,float seed) {
+    float ridge=smoothstep(35.,148.,p.y);
+    float palette=.5+.5*sin(mojiClock*.115+.46-(p.x-2160.)*.00255);
+    float hills=.5+.5*sin(p.x*.014+p.z*.009);
+    vec3 amber=mix(vec3(.061,.225,.067),vec3(.81,.36,.075),clamp(ridge*.70+.29*hills+.13*seed,0.,1.));
+    vec3 blue=mix(vec3(.033,.31,.65),vec3(.30,.14,.66),ridge*(.72+.16*seed));
+    return mix(amber,blue,smoothstep(.33,.84,palette));
+  }
+`;
+
+function addCrownLights(parent,lights,uniforms) {
   const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(lights.flatMap(point=>point.slice(0,3)),3));
-  geometry.setAttribute('lampSeed',new THREE.Float32BufferAttribute(lights.map(point=>point[3]),1));
-  const sprite=texture(32,32,(ctx,w,h)=>{
-    const halo=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
-    halo.addColorStop(0,'rgba(255,255,255,1)');
-    halo.addColorStop(.27,'rgba(255,255,255,.92)');
-    halo.addColorStop(.62,'rgba(255,255,255,.28)');
-    halo.addColorStop(1,'rgba(255,255,255,0)');
-    ctx.fillStyle=halo;
-    ctx.fillRect(0,0,w,h);
-  });
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(lights.flatMap(({x,y,z})=>[x,y,z]),3));
+  geometry.setAttribute('lamp',new THREE.Float32BufferAttribute(lights.flatMap(({seed,output,radius})=>[seed,output,radius]),3));
   const material=new THREE.PointsMaterial({
-    map:sprite,size:5.4,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    size:1,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
   });
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>',`#include <common>
-        attribute float lampSeed;
-        varying vec3 mojiPointColor;
+        attribute vec3 lamp;
+        varying vec3 lampColor;
+        varying vec2 crown;
         ${mojiLightingGLSL}
       `)
       .replace('gl_PointSize = size;',`
         vec3 p=(modelMatrix*vec4(transformed,1.)).xyz;
-        mojiPointColor=mojiColor(p,lampSeed)*mojiLight(p)*(.79+lampSeed*lampSeed*2.02);
-        gl_PointSize = size*(.58+.89*lampSeed)*clamp(projectionMatrix[1][1]*.34,.57,1.06);
+        lampColor=mojiColor(p,lamp.x);
+        crown=vec2(lamp.x,lamp.y*mojiMovement(p));
+        gl_PointSize=size*(2.1+lamp.z*.94)*projectionMatrix[1][1];
       `);
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\nvarying vec3 mojiPointColor;')
-      .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mojiPointColor;');
+      .replace('#include <common>',`#include <common>
+        varying vec3 lampColor;
+        varying vec2 crown;
+      `)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        vec2 p=gl_PointCoord*2.-1.;
+        float lean=(crown.x-.5)*1.10;
+        vec2 leaves=vec2(p.x+lean*p.y,p.y*(1.08+.65*crown.x));
+        float edge=dot(leaves,leaves);
+        float needles=.65+.35*sin(leaves.x*8.2+leaves.y*4.4+crown.x*8.)*sin(leaves.y*10.1-crown.x*4.2);
+        float foliage=exp(-edge*3.6)*needles*(1.-smoothstep(.51,1.0,edge));
+        vec2 center=leaves+vec2((crown.x-.46)*.54,.21);
+        float fixture=.29*smoothstep(.63,.97,crown.x)*exp(-dot(center,center)*30.);
+        diffuseColor.rgb*=lampColor*1.53;
+        diffuseColor.a*=crown.y*(foliage+fixture);
+      `);
   };
   const points=new THREE.Points(geometry,material);
-  points.name='磨基山山脊点光';
+  points.name='磨基山树冠灯光';
   parent.add(points);
 }

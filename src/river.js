@@ -175,6 +175,8 @@ export function addRiver(scene, renderer) {
         float bankAlong=clamp((p.x-wujiaBank.x)/(wujiaBank.z-wujiaBank.x),0.,1.);
         float fromBank=p.y-mix(wujiaBank.y,wujiaBank.w,bankAlong);
         float bankCalm=wujiaWater*(1.-smoothstep(35.,395.,fromBank));
+        float mojiWater=smoothstep(1020.,1430.,p.x)*(1.-smoothstep(2450.,2870.,p.x))
+          *smoothstep(.36,.86,-view.z)*(1.-.70*dusk);
 
         vec2 fromBoat = p - boat.xy;
         float along=dot(fromBoat,boat.zw);
@@ -200,6 +202,7 @@ export function addRiver(scene, renderer) {
         vec2 cityCurrent=current+wujiaWater*vec2(3.8,-4.4)*(broad-.5);
         vec2 slope=mix(surfaceSlope(cityCurrent,fine,footprint),
           alongBridge*riverSlope.x+bridgeLine.zw*riverSlope.y,bridgeReach*.27+nearBridgeWater*.65);
+        slope*=mix(vec2(1.),vec2(.72,1.08),mojiWater);
         slope+=vec2(sign(across),-.37)*((hullWave-innerWave)*.37+bowWash*.38);
         float amplitude=(.019+view.y*.041)*distortion*(1.-nearBridgeWater*.11-bankCalm*.24);
         vec3 normal=normalize(vec3(slope.x*amplitude,1.,slope.y*amplitude));
@@ -209,10 +212,10 @@ export function addRiver(scene, renderer) {
         vec2 uv=roughProjection.xy/max(.0001,roughProjection.w);
         vec2 boundaryUV=min(flatUV,1.-flatUV);
         uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
-        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*.23-bankCalm*.34;
+        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*.23-bankCalm*.34-mojiWater*.36;
         float longSpread=mix(5.6+broad*8.4,3.5+broad*6.1,bridgeReach)+nearBridgeWater*4.3;
         vec2 kernel=texel*vec2((1.54+broad*2.2)*(1.-wujiaWater*.16-bankCalm*.17),
-          longSpread+wujiaWater*2.5-bankCalm*1.6)
+          (longSpread+wujiaWater*2.5-bankCalm*1.6)*(1.-mojiWater*.30))
           *(.91+.58*view.y);
         vec3 sharp=mirrorColor(uv,mip);
         vec3 spread=mirrorColor(uv+vec2(0.,kernel.y*1.72),mip+1.22)*.24;
@@ -236,6 +239,15 @@ export function addRiver(scene, renderer) {
         vec3 highlights=max(sharp-.64*spread,vec3(0.));
         light+=highlights*cityPeak*(.32+.92*cityBands)*(1.-.70*dusk);
         ripple*=1.+cityPeak*(cityBands-.46)*.28;
+
+        // Reflected hillside lights collect on long wave crests and break up in the darker troughs.
+        vec2 shoreCurrent=current+vec2(3.9,-4.3)*(broad-.5);
+        float waveCrests=noise2(shoreCurrent*vec2(.079,1.19));
+        float brightCrests=mix(.46,smoothstep(.31,.78,waveCrests),1.-smoothstep(1.6,6.3,footprint));
+        float reach=smoothstep(102.,310.,distanceToEye);
+        vec3 hillGlints=max(sharp-.76*spread-vec3(.014),vec3(0.));
+        light+=hillGlints*mojiWater*(.10+.64*brightCrests)*(.40+.60*reach);
+        ripple*=1.-mojiWater*(.23*(1.-reach)+.17*(1.-brightCrests));
         vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
         float reflectance=mix(.45+.60*fresnel,.24+.74*fresnel,nearBridgeWater);
         vec3 color=darkWater + light*reflectance*ripple*vec3(1.043,.99,.966);

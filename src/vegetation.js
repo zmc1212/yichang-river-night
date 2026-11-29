@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { group, instances, randomFrom, texture } from './geometry.js';
-import { addMojiPoints, mojiFieldAt, mojiLightingGLSL, mojiSlopeLights } from './moji-lighting.js';
+import { mojiLightingGLSL } from './moji-lighting.js';
 
 const UP=new THREE.Vector3(0,1,0);
 const TURN=Math.PI*(3-Math.sqrt(5));
@@ -52,8 +52,8 @@ export function buildVegetation(parent, mat, maps, land) {
         #include <emissivemap_fragment>
         float lit=mojiLight(mojiLeaf);
         float leafTone=dot(diffuseColor.rgb,vec3(.24,.64,.12));
-        float branch=fract(sin(dot(floor(mojiLeaf.xz/5.0),vec2(1.72,.43)))*813.25);
-        totalEmissiveRadiance+=mojiColor(mojiLeaf,branch)*lit*(.20+.48*leafTone)*(.64+.43*branch);
+        float lightThroughLeaves=smoothstep(.018,.27,leafTone);
+        totalEmissiveRadiance+=mojiColor(mojiLeaf,leafTone)*lit*mix(.18,.82,lightThroughLeaves);
       `);
   };
   const stems=[], limbs=[], cards=[], shadows=[];
@@ -155,8 +155,7 @@ export function buildVegetation(parent, mat, maps, land) {
       new THREE.Color(tints[i%4]).multiplyScalar(.61+random()*.41));
   }
 
-  const woodland=[], hillLights=[];
-  const fixture=randomFrom(650221);
+  const woodland=[];
   const woodlandTints=['#75896d','#899672','#64765d','#a09b73','#7c8863'].map(color=>new THREE.Color(color));
   for(let row=0;row<50;row++)for(let col=0;col<165;col++){
     const x=1000+col*10.8+random()*9.5;
@@ -173,13 +172,8 @@ export function buildVegetation(parent, mat, maps, land) {
     woodland.push({pos:[x+.86,tip+.28,z-.83],scale:[width*.87,height*.98,1],rotation:[.18,angle+Math.PI/2,-.17],color:shade});
     woodland.push({pos:[x-.33,tip+height*.24,z+.44],scale:[width*.81,height*.79,1],
       rotation:[-.93,angle-.61,.36],color:shade});
-    const field=mojiFieldAt(x,z);
-    if(rootY>17&&field>.19&&fixture()<field*.83&&hill(x,z+8)>hill(x,z-8)-.6) {
-      hillLights.push([x+(fixture()-.5)*width*.6,rootY+height*(.49+fixture()*.36),z-width*.40,fixture()]);
-    }
   }
   instances(parkway,new THREE.PlaneGeometry(1,1),leaves,woodland);
-  addMojiPoints(parkway,hillLights.concat(mojiSlopeLights(south,hill)),mojiLighting);
 
   const stemGeo=new THREE.CylinderGeometry(.48,1,1,9,1);
   const limbGeo=new THREE.CylinderGeometry(.44,1,1,6,1);
