@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { hillsideHousing, mappedHousing, otherHospital, outpatient, streets, wardId } from './dianjun-layout.js';
 import { facadeMesh, walls } from './facade-geometry.js';
-import { roomUV } from './facade-materials.js';
+import { corniceWash, roomUV } from './facade-materials.js';
 import { batchStatic, beam, box, cylinder, footprintTop, grid, group, instances, mesh, randomFrom, texture, tube } from './geometry.js';
 import { mojiLookout, mojiSummit } from './moji-lighting.js';
 import data from './map.json';
@@ -71,8 +71,12 @@ function apartmentBlock(solid, draw, mats, ground, outline, floors, style, seed,
     const flank=ridge&&length<25&&!riverFacing;
     const count=Math.max(1,Math.round(length/(flank?bay*1.31:bay)));
     const w=length/count;
+    const households=Array.from({length:count},()=>({
+      use:.54+rnd()*.85,warm:rnd()>.32,
+    }));
     const column=Math.min(ridge?1.09:.65,w*.33);
     const front=ridge&&riverFacing&&length>13;
+    const stairBay=style==='bridgehead'&&riverFacing&&length>18?Math.floor(count*.38):-1;
     if(ridge){
       draw.band(face,mats.terracotta,0,base+.17,length,base+lobby,-.18,.13,mats.recess);
       if(front){
@@ -91,9 +95,15 @@ function apartmentBlock(solid, draw, mats, ground, outline, floors, style, seed,
       const a=Math.max(0,at-column/2), b=Math.min(length,at+column/2);
       const trim=ridge&&(i===0||i===count||i===count-1);
       draw.band(face,trim?pilaster:wall,a,base+lobby+.2,b,top,-depth,trim?.38:.084,mats.recess);
+      if(trim&&roofLight&&(riverFacing||i===count)) {
+        const reach=(i===0?6.3:3.8)*course;
+        draw.panel(face,mats.eaveWash,a,top-reach,b,top,.396,[.18,0,.82,1]);
+      }
     }
     if (roofLight && length>7) {
       draw.panel(face,roofLight,.09,top+roofHeight-.61,length-.09,top+roofHeight-.27,.124);
+      draw.panel(face,mats.eaveWash,.11,top-.08,length-.11,top+roofHeight-.36,.14,
+        [0,0,Math.max(2,Math.round(length/4.8)),1]);
     }
 
     for(let floor=0;floor<floors-(ridge?1:0);floor++){
@@ -107,8 +117,24 @@ function apartmentBlock(solid, draw, mats, ground, outline, floors, style, seed,
         const railTop=y+(ridge?1.23:1.10);
         draw.band(face,ledge,a,y+.035,b,bandY,-depth,projection,mats.recess);
         draw.band(face,wall,a,y+course-.43,b,y+course+.032,-depth,.065,mats.recess);
-        const chosen=rnd()<lit+(lightFloor-.50)*.19-(flank?.055:0);
-        const room=chosen?4+Math.floor(rnd()*8):Math.floor(rnd()*4);
+        if(i===stairBay) {
+          const mid=(a+b)*.5;
+          const door=floor===0;
+          const half=Math.min((b-a)*.38,door?.91:.67);
+          draw.panel(face,wall,a,y+.14,b,y+course-.36,-depth+.02);
+          const bottom=y+(door?.18:1.08), upper=y+(door?2.54:2.31);
+          const material=door||floor%3!==1?mats.landing:mats.unlit;
+          draw.panel(face,material,mid-half,bottom,mid+half,upper,-depth+.055,roomUV(door?14:8));
+          draw.panel(face,mats.metal,mid-.045,bottom,mid+.045,upper,-depth+.078);
+          if(door) {
+            draw.band(face,ledge,a-.16,y+2.60,b+.16,y+2.88,-depth,1.04);
+            draw.panel(face,mats.entranceLamp,mid-.34,y+2.64,mid+.34,y+2.75,1.052);
+          }
+          continue;
+        }
+        const household=households[i];
+        const chosen=rnd()<lit*household.use+(lightFloor-.50)*.19-(flank?.055:0);
+        const room=chosen?(household.warm?4:8)+Math.floor(rnd()*4):Math.floor(rnd()*4);
         const split=a+(b-a)*(i%2===1?.55:.39);
         const bottom=bandY+.04, upper=y+course-.49;
         const glass=chosen?mats.rooms:mats.unlit;
@@ -130,6 +156,11 @@ function apartmentBlock(solid, draw, mats, ground, outline, floors, style, seed,
   for(const face of walls(cap,-1)) {
     draw.panel(face,ridge?wall:mats.rooftop,0,top,face.length,top+capHeight);
     draw.band(face,mats.coping,0,top+capHeight-.18,face.length,top+capHeight,-.09,.18);
+    if(roofLight&&face.length>4) {
+      draw.panel(face,mats.eaveWash,.10,top+.18,face.length-.10,top+capHeight-.19,.036,
+        [0,0,Math.max(2,Math.round(face.length/4.2)),1]);
+      draw.panel(face,roofLight,.06,top+capHeight-.24,face.length-.06,top+capHeight-.14,.19);
+    }
   }
   footprintTop(solid,cap,top+capHeight,mats.roof);
 }
@@ -318,7 +349,7 @@ export function buildDianjun(parent,mat,mats,ground) {
   const town=group(parent,'点军南岸 · 磨基山与五陇');
   const solid=group(town,'住宅屋面、街道与转播塔');
   const meshDraft=facadeMesh(town);
-  const roof=mat('点军屋檐暖白灯','#e9b17b',{emissive:'#ffc48a',emissiveIntensity:1.50});
+  const roof=mat('点军屋檐暖白灯','#e9b17b',{emissive:'#ffbf74',emissiveIntensity:2.65});
   const coolRoof=mat('点军檐口白光','#e1ceb0',{emissive:'#ffedd0',emissiveIntensity:.96});
   const limestone=mats.limestone.clone();
   limestone.emissive.set('#b6a99a');
@@ -328,7 +359,13 @@ export function buildDianjun(parent,mat,mats,ground) {
   sandstone.emissiveMap=sandstone.map;
   const ridgeRooms=mats.rooms.clone();
   ridgeRooms.emissive.set('#ffe9d0');
-  const ridgeMats={...mats,limestone,sandstone,rooms:ridgeRooms};
+  const duskUniform={value:0};
+  const eaveWash=corniceWash('国华锦都檐下石材与屋顶机房','#ffb15f',3.15,duskUniform);
+  const ridgeMats={...mats,limestone,sandstone,rooms:ridgeRooms,eaveWash};
+  const landing=mats.rooms.clone();
+  landing.emissive.set('#ffcf91');
+  const entranceLamp=mat('点军住宅门廊灯','#c9ab7f',{emissive:'#ffcb88',emissiveIntensity:1.72});
+  const bridgeheadMats={...mats,landing,entranceLamp};
   const roadLamp=mat('江南大道暖白路灯','#dec4a1',{emissive:'#ffe0b7',emissiveIntensity:2.00});
   const red=mat('磨基山转播塔信号灯','#bd4346',{emissive:'#ff393b',emissiveIntensity:2.15});
   const mastLight=mat('磨基山转播塔白光','#d0ded8',{emissive:'#ddf2ec',emissiveIntensity:1.68});
@@ -351,7 +388,7 @@ export function buildDianjun(parent,mat,mats,ground) {
   }
   const footprints=data.dianjun.buildings;
   for(const [id,floors,style] of mappedHousing) {
-    apartmentBlock(solid,meshDraft,mats,ground,footprints[id],floors,style,id,null);
+    apartmentBlock(solid,meshDraft,style==='bridgehead'?bridgeheadMats:mats,ground,footprints[id],floors,style,id,null);
   }
   for(const [id,floors] of [[wardId,10],...otherHospital]){
     apartmentBlock(solid,meshDraft,mats,ground,footprints[id],floors,'ward',id,null);
@@ -373,11 +410,14 @@ export function buildDianjun(parent,mat,mats,ground) {
   batchStatic(solid);
 
   return dusk=>{
-    roof.emissiveIntensity=1.50*(1-.88*dusk);
+    duskUniform.value=dusk;
+    roof.emissiveIntensity=2.65*(1-.91*dusk);
     coolRoof.emissiveIntensity=.96*(1-.86*dusk);
-    limestone.emissiveIntensity=.23*(1-.91*dusk);
-    sandstone.emissiveIntensity=.27*(1-.91*dusk);
-    ridgeRooms.emissiveIntensity=1.06*(1-.82*dusk);
+    limestone.emissiveIntensity=.17*(1-.91*dusk);
+    sandstone.emissiveIntensity=.24*(1-.91*dusk);
+    ridgeRooms.emissiveIntensity=1.63*(1-.82*dusk);
+    landing.emissiveIntensity=1.82*(1-.85*dusk);
+    entranceLamp.emissiveIntensity=1.72*(1-.91*dusk);
     roadLamp.emissiveIntensity=2.00*(1-.91*dusk);
     red.emissiveIntensity=2.15*(1-.57*dusk);
     mastLight.emissiveIntensity=1.68*(1-.84*dusk);

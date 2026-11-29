@@ -92,6 +92,7 @@ export function addRiver(scene, renderer) {
     reflected: { value: reflection.texture },
     reflectedTransform: { value: textureMatrix },
     texel: { value: new THREE.Vector2() },
+    lensScale: { value: new THREE.Vector2() },
     boat: { value: new THREE.Vector4(-9999, 0, 1, 0) },
     wake: { value: 1 },
     bridgeLine: { value: new THREE.Vector4(bridgeX,bridgeZ,Math.sin(bridgeYaw),Math.cos(bridgeYaw)) },
@@ -113,6 +114,7 @@ export function addRiver(scene, renderer) {
     fragmentShader: `
       uniform sampler2D reflected;
       uniform vec2 texel;
+      uniform vec2 lensScale;
       uniform float clock;
       uniform float distortion;
       uniform float dusk;
@@ -162,6 +164,7 @@ export function addRiver(scene, renderer) {
         float distanceToEye = length(eye);
         vec3 view = eye / distanceToEye;
         float footprint=max(length(dFdx(p)),length(dFdy(p)));
+        float lateralFootprint=min(length(dFdx(p)),length(dFdy(p)));
         float fine=1.0-smoothstep(.085,.82,footprint);
         float broad=noise2(current*vec2(.044,.104));
         float flecks=noise2(current*vec2(1.3,3.7));
@@ -203,11 +206,17 @@ export function addRiver(scene, renderer) {
         vec2 crossAxis=vec2(-shoreAxis.y,shoreAxis.x);
         vec2 harbor=vec2(dot(current,shoreAxis),dot(current,crossAxis));
         float windPatch=noise2(harbor*vec2(.028,.068)+vec2(7.8,31.));
+        // Wind streaks are anchored in metres along the river. Integrate the fine crests
+        // over their pixel footprint so a distant shoal doesn't sparkle when the camera turns.
+        float train=dot(harbor,vec2(.19,1.12))+3.4*windPatch+2.1*broad-clock*.39;
+        float trainWidth=max(.001,fwidth(train));
+        float crest=.5+.5*cos(train)*clamp(1.-trainWidth/5.8,0.,1.);
         vec2 cityCurrent=current+wujiaWater*(vec2(3.8,-4.4)*(broad-.5)+crossAxis*(windPatch-.5)*7.);
         vec2 slope=mix(surfaceSlope(cityCurrent,fine,footprint),
           alongBridge*riverSlope.x+bridgeLine.zw*riverSlope.y,bridgeReach*.27+nearBridgeWater*.65);
         slope*=1.+wujiaWater*(windPatch-.54)*(.27+.18*bankCalm);
         slope*=mix(vec2(1.),vec2(.72,1.08),mojiWater);
+        slope+=crossAxis*((crest-.5)*(.22+.31*windPatch));
         slope+=vec2(sign(across),-.37)*((hullWave-innerWave)*.37+bowWash*.38);
         float amplitude=(.019+view.y*.041)*distortion*(1.-nearBridgeWater*.11-bankCalm*.24);
         vec3 normal=normalize(vec3(slope.x*amplitude,1.,slope.y*amplitude));
@@ -216,20 +225,35 @@ export function addRiver(scene, renderer) {
         vec2 flatUV=mirrorUV.xy/max(.0001,mirrorUV.w);
         vec2 uv=roughProjection.xy/max(.0001,roughProjection.w);
         vec2 boundaryUV=min(flatUV,1.-flatUV);
+        float foreground=1.-smoothstep(95.,780.,distanceToEye);
+        float drift=noise2(harbor*vec2(.057,.085)+vec2(19.,31.))-.5;
+        uv.x+=drift*(.003+.019*foreground)*lensScale.x*distortion;
         uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
-        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*(.28-.40*windPatch)
+        // A grazing view covers metres of water in depth but can still separate two adjacent
+        // window stacks across the river. Filter their vertical spread independently.
+        float detailFootprint=min(footprint,.62+2.15*lateralFootprint);
+        float mip=.45+min(2.55,detailFootprint*.42)+.58*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*(.28-.40*windPatch)
           -bankCalm*.38+mojiWater*.12;
-        float longSpread=mix(5.6+broad*8.4,3.5+broad*6.1,bridgeReach)+nearBridgeWater*4.3;
-        vec2 kernel=texel*vec2((1.54+broad*2.2)*(1.-wujiaWater*.16-bankCalm*.17),
-          (longSpread+wujiaWater*2.5-bankCalm*1.6)*(1.-mojiWater*.30))
-          *(.91+.58*view.y);
+        float grazing=pow(1.-clamp(view.y,0.,1.),2.);
+        vec2 roughness=vec2(.004+.008*windPatch+.014*foreground,
+          .007+.0085*broad+.0056*grazing+.010*foreground);
+        roughness*=vec2(1.-.22*bankCalm,1.-.16*bridgeReach-.12*mojiWater);
+        vec2 kernel=max(texel,roughness*lensScale)*distortion;
         vec3 sharp=mirrorColor(uv,mip);
-        vec3 spread=mirrorColor(uv+vec2(0.,kernel.y*1.72),mip+1.22)*.24;
-        spread+=mirrorColor(uv-vec2(0.,kernel.y*1.72),mip+1.22)*.24;
-        spread+=mirrorColor(uv+kernel*vec2(.82,.58),mip+1.72)*.16;
-        spread+=mirrorColor(uv+kernel*vec2(-.82,-.58),mip+1.72)*.16;
-        spread+=mirrorColor(uv,mip+2.1)*.20;
-        vec3 light=mix(spread,sharp,.38+.18*fine-nearBridgeWater*.17+bankCalm*.16-mojiWater*.07);
+        vec3 spread=mirrorColor(uv+vec2(0.,kernel.y*1.72),mip+1.22)*.20;
+        spread+=mirrorColor(uv-vec2(0.,kernel.y*1.72),mip+1.22)*.20;
+        spread+=mirrorColor(uv+kernel*vec2(.82,.58),mip+1.72)*.14;
+        spread+=mirrorColor(uv+kernel*vec2(-.82,-.58),mip+1.72)*.14;
+        spread+=mirrorColor(uv+vec2(kernel.x,0.),mip+1.35)*.09;
+        spread+=mirrorColor(uv-vec2(kernel.x,0.),mip+1.35)*.09;
+        spread+=mirrorColor(uv,mip+2.1)*.14;
+        vec3 light=mix(spread,sharp,.47+.19*fine-foreground*.14-nearBridgeWater*.17+bankCalm*.13-mojiWater*.07);
+        float source=max(sharp.r,max(sharp.g,sharp.b));
+        float sourceMask=smoothstep(.07,.46,source)*(1.-.87*dusk)*distortion;
+        vec3 brokenLight=max(sharp-.77*spread-vec3(.010),vec3(0.));
+        float facet=smoothstep(.35,.85,crest*.72+broad*.28);
+        light+=brokenLight*sourceMask*(.13+1.24*facet)*(.66+.34*grazing);
+        light*=1.-sourceMask*(1.-facet)*.21;
         float fresnel=.027+.973*pow(1.-clamp(dot(view,normal),0.,1.),4.52);
         float ripple=clamp(.78+.32*broad+flecks*fine*.15,.65,1.15);
         float radiance=max(light.r,max(light.g,light.b));
@@ -286,6 +310,7 @@ export function addRiver(scene, renderer) {
   }
 
   function reflect(camera) {
+    driver.lensScale.value.set(camera.projectionMatrix.elements[0]*.5,camera.projectionMatrix.elements[5]*.5);
     camera.getWorldDirection(direction);
     mirrored.position.copy(camera.position);
     mirrored.position.y *= -1;

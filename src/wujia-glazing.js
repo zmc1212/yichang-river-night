@@ -128,7 +128,7 @@ export function officeWindows(count, levels, random, usage, hotelFloor=Infinity)
 function ifcFacadeLights(dusk,clock) {
   return new ShaderMaterial({
     name:'宜昌国际广场竖向媒体灯带',transparent:true,depthWrite:false,blending:AdditiveBlending,
-    uniforms:{dusk,clock},
+    uniforms:{dusk,clock,stripsAround:{value:1}},
     vertexShader:`
       varying vec2 led;
       varying vec3 worldPoint;
@@ -142,6 +142,7 @@ function ifcFacadeLights(dusk,clock) {
     fragmentShader:`
       uniform float dusk;
       uniform float clock;
+      uniform float stripsAround;
       varying vec2 led;
       varying vec3 worldPoint;
       float litWidth(float x) {
@@ -151,14 +152,19 @@ function ifcFacadeLights(dusk,clock) {
         // Average each strip over the pixel footprint to keep far-off strips from sparkling.
         float width=max(.035,fwidth(led.x));
         float coverage=(litWidth(led.x+width*.5)-litWidth(led.x-width*.5))/width;
-        float phase=led.y*9.4-clock*.25+.76*sin(led.x*.12+led.y*3.1);
-        float current=smoothstep(-.18,.98,sin(phase));
-        float lane=.56+.44*pow(.5+.5*sin(floor(led.x)*1.798+.47),.57);
-        float throat=smoothstep(.015,.16,led.y);
-        float falloff=exp(-length(worldPoint-cameraPosition)*.00020);
-        vec3 cool=mix(vec3(.12,.25,.40),vec3(.29,.52,.80),current);
-        float outputLevel=(.095+.58*current)*coverage*lane*throat*falloff*(1.-.98*dusk);
-        gl_FragColor=vec4(cool*1.42,outputLevel);
+        // A long sweep wraps continuously across the four faces and their rounded corners.
+        float azimuth=6.2831853*led.x/stripsAround;
+        float phase=led.y*7.8-azimuth*2.-clock*.25+.93*sin(azimuth+led.y*5.2);
+        float current=.5+.5*cos(phase);
+        float crest=smoothstep(.63,.99,current);
+        float second=.5+.5*cos(led.y*12.+azimuth-clock*.15);
+        float lane=.73+.27*cos(floor(led.x)*1.798+.47);
+        float throat=.35+.65*smoothstep(.015,.16,led.y);
+        float falloff=exp(-length(worldPoint-cameraPosition)*.00018);
+        vec3 cool=mix(vec3(.026,.095,.64),vec3(.087,.35,.91),current);
+        cool+=vec3(.30,.38,.20)*crest*(.27+.73*second);
+        float outputLevel=(.53+.76*current+.23*crest)*coverage*lane*throat*falloff*(1.-.985*dusk);
+        gl_FragColor=vec4(cool*1.65,outputLevel);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -264,11 +270,11 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
   }
 
   return {
-    wanda:pane('万达银灰自洁玻璃','#293741','#879ba7',.33,1.84,1.20),
+    wanda:pane('万达银灰自洁玻璃','#293741','#879ba7',.33,2.28,1.20),
     wandaSide:pane('万达烟灰侧向玻璃','#1e2a33','#738795',.37,1.53,1.08),
     wandaSpandrel:pane('万达背漆层间玻璃','#202d34','#5c7485',.46,.75,1.20),
     wandaSash:pane('万达开启扇玻璃','#304049','#8c9e9f',.28,1.13,1.57),
-    hotel:pane('皇冠假日客房玻璃','#222c32','#75828a',.32,1.94,.98),
+    hotel:pane('皇冠假日客房玻璃','#222c32','#75828a',.32,2.58,.98),
     ifc:pane('国际广场低辐射蓝灰玻璃','#192b38','#7494aa',.24,1.38,1.18),
     ifcCurve:pane('国际广场圆角蓝灰玻璃','#1b3042','#97b4d2',.25,1.65,1.78),
     ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#597b97',.25,1.48,1.00),

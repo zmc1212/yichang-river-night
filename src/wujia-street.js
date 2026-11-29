@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampHaloMaterial } from './atmosphere.js';
 import { batchStatic, beam, box, cylinder, grid, group, instances, randomFrom, texture } from './geometry.js';
 
 export const wujiaAvenueLimits=[3338,4230];
@@ -76,6 +77,7 @@ export function buildWujiaStreet(parent,mat,{road,park,pathY,walkGround}) {
   }
 
   const amberPools=[], whitePools=[], random=randomFrom(261019);
+  const night={value:1}, fixtures=[];
   for(const spec of lightFronts) {
     const {x:middle,radius,side,step,warm:amber}=spec;
     const light=amber?warm:white, pools=amber?amberPools:whitePools;
@@ -86,6 +88,7 @@ export function buildWujiaStreet(parent,mat,{road,park,pathY,walkGround}) {
       beam(street,pole,[x,y+height-.29,z],[x,y+height+.026,z-side*1.21],.054,.057);
       box(street,pole,x,y+height-.014,z-side*1.19,.18,.080,.36);
       box(street,light,x,y+height-.062,z-side*1.22,.112,.027,.29);
+      fixtures.push({pos:[x,y+height-.11,z-side*1.22],scale:[4.8,4.6,1],color:light.emissive});
       pools.push({pos:[x+.28,y+.136,z-side*3.6],
         scale:[12.0+random()*7.0,10.2+random()*4.2,1],rotation:[-Math.PI/2,0,.14]});
     }
@@ -100,11 +103,17 @@ export function buildWujiaStreet(parent,mat,{road,park,pathY,walkGround}) {
     for(let x=start;x<end;x+=stride) {
       const z=park(x)+3.83, ground=walkGround(x,z);
       box(street,pole,x,ground+.218,z,.28,.43,.34);
-      box(street,end<3900?warm:white,x,ground+.322,z+.178,.171,.054,.029);
+      const light=end<3900?warm:white;
+      box(street,light,x,ground+.322,z+.178,.171,.054,.029);
+      fixtures.push({pos:[x,ground+.322,z+.23],scale:[2.2,1.38,1],color:light.emissive});
     }
   }
   batchStatic(street);
+  const halos=instances(street,shape,lampHaloMaterial(night),fixtures);
+  halos.name='沿江大道和亲水台阶的灯晕';
+  halos.renderOrder=3;
   return dusk=>{
+    night.value=1-.95*dusk;
     warm.emissiveIntensity=2.0*(1-.94*dusk);
     white.emissiveIntensity=1.62*(1-.92*dusk);
     poolWarm.opacity=.60*(1-.94*dusk);

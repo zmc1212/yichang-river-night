@@ -7,7 +7,7 @@ import data from './map.json';
 export const stops = [
   {title:'镇江阁', sub:'从江面看四层金檐，点「阁灯」近看楼体光影。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
-  {title:'长江夜航', sub:'选「磨基山」，隔江看山脊灯光和临江观景台。', mark:.51, boatX:1628, channel:.37},
+  {title:'长江夜航', sub:'选「两岸」在江心转头看楼灯，也可单独看磨基山。', mark:.51, boatX:1628, channel:.37},
   {title:'夷陵长江大桥', sub:'选「北岸」看九码头与万达，选「南岸」隔江看点军。', mark:.78, boatX:2638, channel:.50},
 ];
 
@@ -136,6 +136,25 @@ export function northBankView(aspect) {
     // The river view has no close geometry, so a farther near plane preserves facade depth precision.
     near:18,
     fogDensity:.000255,
+  };
+}
+
+export function riverbanksView(aspect, turn, time) {
+  const wide=THREE.MathUtils.smoothstep(aspect,.50,1.72);
+  const blend=smooth(turn);
+  const eye=[3610,13.4,42];
+  const northTarget=vector([3760,23,-670],[3716,37,-652],wide);
+  const southTarget=vector([2227,29,1110],[2245,50,1070],wide);
+  const bearing=p=>Math.atan2(p[2]-eye[2],p[0]-eye[0]);
+  const tilt=p=>Math.atan2(p[1]-eye[1],Math.hypot(p[0]-eye[0],p[2]-eye[2]));
+  const from=bearing(northTarget);
+  const sweep=wrap(bearing(southTarget)-from+Math.PI,2*Math.PI)-Math.PI;
+  const heading=from+blend*sweep;
+  return {
+    eye,target:[eye[0]+100*Math.cos(heading),eye[1]+100*Math.tan(lerp(tilt(northTarget),tilt(southTarget),blend)),eye[2]+100*Math.sin(heading)],
+    horizontalFov:lerp(lerp(35.5,60,wide),lerp(14.6,31,wide),blend),
+    near:2,fogDensity:lerp(.000245,.000215,blend),
+    boatX:3140+wrap(483+time*3.0,1450),channel:.36,
   };
 }
 

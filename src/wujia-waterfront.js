@@ -298,11 +298,11 @@ export function buildNineWharf(parent,mat,shared,context) {
     terminalConcrete:mat('三峡游客中心桥台石材','#877f6f',{surface:'concrete'}),
     terminalGlass:glass,
     lobbyShadow:mat('港站较暗的室内与背墙','#657170',{map:shared.rooms.map,roughness:.58}),
-    concourse:light('港站内部暖光','#bba17c','#f2d4ad',1.20,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
+    concourse:light('港站内部暖光','#bba17c','#ffcf8a',2.22,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
     darkRoof:mat('九码头深灰金属屋面','#394147',{surface:'concrete',side:THREE.DoubleSide}),
     standingSeam:mat('九码头钛灰屋面立边','#4b5354',{roughness:.43,metalness:.40}),
-    roofSoffit:mat('九码头挑檐木格栅','#705440',{surface:'wood',side:THREE.DoubleSide}),
-    timber:light('港站木肋暖反光','#987456','#d79259',.31),
+    roofSoffit:light('九码头挑檐木格栅','#705440','#e3a15e',.50,{surface:'wood',side:THREE.DoubleSide}),
+    timber:light('港站木肋暖反光','#987456','#eb9852',.71),
     frame:mat('港站黑灰窗框与引桥栏杆','#343947',{metalness:.39}),
     towerStone:mat('九码头钟楼板缝石材','#767168',{surface:'concrete',roughness:.87}),
     clockPanel:light('钟楼临街深底及暖光','#aea2a0','#fff4e6',.89,{map:clockFaceWash,emissiveMap:clockFaceWash}),
@@ -317,11 +317,11 @@ export function buildNineWharf(parent,mat,shared,context) {
   mats.post=mats.pierPost;
   mats.rail=mats.frame;
   const lamps={
-    amber:light('港站檐口与坡道暖光','#dcae77','#ffd49a',1.48),
+    amber:light('港站檐口与坡道暖光','#dcae77','#ffce84',2.26),
     cabinWarm:light('九码头舱窗暖光','#b8aa92','#efcda6',.76),
     cabinCool:light('九码头舱窗冷光','#a1b1b7','#e4e9e9',.58),
     purple:light('九码头钟楼边灯','#8d688f','#ba88be',.96),
-    low:light('九码头淡金木肋与舷光','#b9b17d','#edce89',.92),
+    low:light('九码头淡金木肋与舷光','#b9b17d','#f3c982',1.36),
     directory:light('九码头小型导视灯箱','#d4cfac','#ece4bf',.97),
   };
   const grade=context.pathY+.07;

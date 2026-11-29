@@ -43,6 +43,10 @@
         <div aria-live="polite"><strong id="place">镇江阁</strong><p id="place-note">从江面看四层飞檐和沿江灯火。</p></div>
         <button id="open-north-walk" class="walk-link" type="button" data-open-walk hidden>从万达步行</button>
         <button id="walk-detail" class="walk-link" type="button" hidden>看近处</button>
+        <div id="riverbanks" class="bank-selector" role="group" aria-label="江心朝向" hidden>
+          <button type="button" data-bank="north" aria-pressed="true">看北岸</button>
+          <button type="button" data-bank="south" aria-pressed="false">看南岸</button>
+        </div>
         <div id="moji-colors" class="moji-colors" role="group" aria-label="磨基山灯光配色" hidden>
           <span aria-hidden="true">灯光</span>
           <button type="button" data-moji-color="jade" aria-pressed="true">青金</button>
@@ -75,6 +79,7 @@
           <button type="button" data-mode="boat" aria-pressed="false">船上看</button>
           <button type="button" data-mode="aerial" aria-pressed="false">航拍</button>
           <button type="button" data-mode="pavilion" aria-pressed="false" title="从江面近看镇江阁楼体光影">阁灯</button>
+          <button type="button" data-mode="banks" aria-pressed="false" title="在江心转向，近水看两岸楼灯和倒影" hidden>两岸</button>
           <button type="button" data-mode="moji" aria-pressed="false" title="隔江看磨基山山体夜景" hidden>磨基山</button>
           <button type="button" data-mode="pier" aria-pressed="false" title="近看桥墩" hidden>桥墩</button>
           <button type="button" data-mode="north" aria-pressed="false" title="从江上看九码头与江北主城" hidden>北岸</button>

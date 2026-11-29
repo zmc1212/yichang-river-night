@@ -7,7 +7,7 @@ import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
-import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pavilionView, pierView, routeState, southBankView, station, stops, tourView, waterfrontWalkView } from './tour.js';
+import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pavilionView, pierView, riverbanksView, routeState, southBankView, station, stops, tourView, waterfrontWalkView } from './tour.js';
 import { walkLength, walkStation, walkStops } from './walk-layout.js';
 
 const $=id=>document.getElementById(id);
@@ -16,6 +16,7 @@ const query=new URLSearchParams(location.search);
 const recording=query.has('film');
 const stationViews={
   pavilion:{view:pavilionView,stop:0,title:'镇江阁 · 楼体光影',note:'从江面看金檐和山水光纹，切到黄昏可看屋瓦本色。'},
+  banks:{view:riverbanksView,stop:2},
   north:{view:northBankView, stop:3, title:'江北主城', note:'九码头、万达广场与宜昌国际广场。'},
   south:{view:southBankView, stop:3, title:'点军南岸', note:'从江北高处看夷陵长江大桥、江面倒影和国华锦都。'},
   moji:{view:mojiView, stop:2, title:'磨基山', note:'隔江看山脊点光、山顶塔灯与临江观景台。'},
@@ -29,11 +30,17 @@ const openWalkDetail=requestedDetail?.key===query.get('detail')?requestedDetail:
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const mojiColorButtons=[...document.querySelectorAll('[data-moji-color]')];
+const bankButtons=[...document.querySelectorAll('[data-bank]')];
+const bankLabels={
+  north:{title:'江心 · 伍家岗北岸',note:'九码头的暖灯往东接上万达楼群和国际广场的蓝色幕墙。'},
+  south:{title:'江心 · 点军南岸',note:'顺着山脊看国华锦都的金色楼冠，桥灯映在右侧江面。'},
+};
 const clamp=THREE.MathUtils.clamp;
 const state={
   progress:openWalk?stops[3].mark:openStation?stops[openStation.stop].mark:0,
   mode:openWalk?'walktour':openStation?requestedView:'route', playing:false, time:0, dusk:0,
   yaw:0, pitch:0, walkX:-47, walkDistance:openWalkStop?.distance??0, walkDetail:openWalkDetail, boatX:11,
+  bank:requestedView==='banks'&&query.get('bank')==='south'?'south':'north',
 };
 
 async function setup() {
@@ -65,6 +72,7 @@ async function setup() {
   const nightHaze=new THREE.Color('#313b50'), duskHaze=new THREE.Color('#606d82');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch=matchMedia('(pointer:coarse)');
+  let bankTurn=state.bank==='south'?1:0;
   const mojiColor=new THREE.Vector3(1,0,0), targetMojiColor=mojiColor.clone();
   const held=new Set();
   const walkProgress=$('walk-progress');
@@ -97,7 +105,7 @@ async function setup() {
   function draw(view, {yaw=0,pitch=0,distortion=1,wake=1}={}) {
     currentView=view;
     camera.position.set(...view.eye);
-    if (camera.aspect<.84&&state.mode!=='walktour') camera.position.z+=1.1;
+    if (camera.aspect<.84&&state.mode!=='walktour'&&state.mode!=='banks') camera.position.z+=1.1;
     direction.set(...view.target).sub(camera.position).normalize();
     euler.set(clamp(Math.asin(direction.y)+pitch,-1.32,1.32),Math.atan2(-direction.x,-direction.z)+yaw,0,'YXZ');
     camera.rotation.copy(euler);
@@ -140,7 +148,7 @@ async function setup() {
     if(state.mode==='aerial') return {...route,...aerialView(state.progress,camera.aspect)};
     if(state.mode==='pier') return {...route,...pierView()};
     const shore=stationViews[state.mode];
-    if(shore) return {...route,...shore.view(camera.aspect)};
+    if(shore) return {...route,...shore.view(camera.aspect,bankTurn,state.time)};
     if(state.mode==='boat') return {...route,...boatView(state.boatX,state.time,route.channel),boatX:state.boatX};
     return {...route,...tourView(state.progress,camera.aspect)};
   }
@@ -192,7 +200,7 @@ async function setup() {
   function refresh() {
     const i=station(state.progress);
     const stop=stops[i];
-    const shore=stationViews[state.mode];
+    const shore=state.mode==='banks'?bankLabels[state.bank]:stationViews[state.mode];
     const walking=state.mode==='walktour';
     if(walking) refreshWalk();
     else {
@@ -213,6 +221,8 @@ async function setup() {
     $('walk-dock').hidden=!walking;
     $('open-north-walk').hidden=state.mode!=='north';
     $('moji-colors').hidden=state.mode!=='moji';
+    $('riverbanks').hidden=state.mode!=='banks';
+    bankButtons.forEach(button=>button.setAttribute('aria-pressed',String(state.bank===button.dataset.bank)));
     routeButtons.forEach((button,j)=>{
       if(i===j)button.setAttribute('aria-current','location');
       else button.removeAttribute('aria-current');
@@ -242,6 +252,7 @@ async function setup() {
       const i=station(state.progress);
       state.mode=mode;
       if(mode==='pavilion') setDusk(0);
+      if(mode==='banks') bankTurn=state.bank==='south'?1:0;
       if(mode==='walk') {
         state.walkX=[41,34,1501,2548][i];
         state.yaw=i===0||i===1?Math.PI+.26:i===3?-.81:0;
@@ -255,10 +266,16 @@ async function setup() {
   }
 
   function animate(now) {
-    const dt=Math.min(.050,(now-previous)/1000);
+    const elapsed=Math.max(0,(now-previous)/1000);
+    const dt=Math.min(.050,elapsed);
     previous=now;
     if(!document.hidden&&!document.querySelector('dialog[open]')) {
       state.time+=dt;
+      if(state.mode==='banks') {
+        const target=state.bank==='south'?1:0;
+        const step=elapsed/1.15;
+        bankTurn=reduced?target:bankTurn+clamp(target-bankTurn,-step,step);
+      }
       if(state.mode==='moji') mojiColor.lerp(targetMojiColor,reduced?1:1-Math.exp(-dt*6.3));
       if(state.playing) {
         const was=station(state.progress);
@@ -345,6 +362,11 @@ async function setup() {
   });
   routeButtons.forEach(button=>button.addEventListener('click',()=>setStop(Number(button.dataset.stop))));
   modeButtons.forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.mode)));
+  bankButtons.forEach(button=>button.addEventListener('click',()=>{
+    state.bank=button.dataset.bank;
+    state.yaw=state.pitch=0;
+    refresh();
+  }));
   document.querySelectorAll('[data-open-walk]').forEach(button=>button.addEventListener('click',enterWalk));
   walkProgress.addEventListener('input',()=>setWalkDistance(Number(walkProgress.value),true));
   walkDetail.addEventListener('click',()=>{

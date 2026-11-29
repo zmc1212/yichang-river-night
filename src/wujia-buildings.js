@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { facadeMesh, outwardOutline, walls } from './facade-geometry.js';
-import { roomUV } from './facade-materials.js';
+import { corniceWash, roomUV } from './facade-materials.js';
 import { batchStatic, footprintTop, group, randomFrom } from './geometry.js';
 import { wujiaGlazing } from './wujia-glazing.js';
 import { buildWujiaHorizon, buildWujiaTowers } from './wujia-towers.js';
@@ -160,11 +160,13 @@ export function buildWujia(parent,mat,shared,context) {
   const materials={
     officeGlass:glass('万达深灰幕墙','#304751','#668795',.12),
     officeReturn:glass('万达幕墙阴面','#23333c','#507186',.08),
-    officeFrame:glow('万达临江灰银竖框','#929a9e','#bac4c6',.15,{metalness:.41,roughness:.43}),
-    officeSideFrame:glow('万达侧向灰银竖框','#798589','#96a0a5',.15,{metalness:.43,roughness:.42}),
+    officeFrame:glow('万达临江灰银竖框','#929a9e','#a8b8c2',.082,{metalness:.41,roughness:.43}),
+    officeSideFrame:glow('万达侧向灰银竖框','#798589','#96a0a5',.065,{metalness:.43,roughness:.42}),
+    officeCrownWash:corniceWash('万达格栅内侧暖白光','#ffc88a',2.15,retailDusk),
+    hotelWash:corniceWash('皇冠假日石窗套暖光','#ffae69',1.80,retailDusk),
     officeEdge:glow('万达银灰收边','#828f95','#aab7bd',.20,{metalness:.39,roughness:.47}),
     officeSpandrel:glow('万达深灰层间背板','#343d41','#657b85',.045,{metalness:.24,roughness:.55}),
-    wandaEdgeLight:glow('万达临江立面暖白灯带','#a69a82','#ffe3b3',1.62),
+    wandaEdgeLight:glow('万达临江立面暖白灯带','#a69a82','#ffda99',2.32),
     wandaEdgeMuted:glow('万达立面银灰收边的弱光','#958e7c','#f2d9b2',.79),
     hotelStone:glow('酒店灰米色石材竖框','#8e877e','#c5b19c',.08,{surface:'concrete'}),
     hotelRib:glow('酒店深银色窗框与吊杆','#767572','#a6988b',.16,{metalness:.38,roughness:.47}),
@@ -181,7 +183,7 @@ export function buildWujia(parent,mat,shared,context) {
     vent:glow('国际广场设备层深色格栅','#1b242a','#52616a',.08,{metalness:.34,roughness:.73}),
     ventBlade:glow('国际广场设备层百叶横片','#3b4853','#6f8da0',.16,{metalness:.38,roughness:.62}),
     ifcLobby:glow('国际广场塔楼门厅玻璃','#8499a6','#e0e8f1',1.18,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
-    ifcEdge:glow('国际广场冰蓝线光','#78a0b8','#a6d9ef',1.58),
+    ifcEdge:glow('国际广场冰蓝线光','#78a0b8','#7dcdf7',1.95),
     ifcCrown:glow('国际广场楼冠银白灯','#95b0ba','#ccdce1',1.21),
     crownGlass:glass('塔楼楼冠深色玻璃','#253845','#546c7d',.11),
     crownShadow:mat('楼冠内层阴影','#202a30',{metalness:.24,roughness:.65}),
@@ -190,15 +192,16 @@ export function buildWujia(parent,mat,shared,context) {
     officeLine:glow('江北商铺檐下暖白灯','#a7aeaa','#f4dfbd',.94),
     residenceGlass:glass('江边住宅玻璃','#243944','#587991',.105),
     slabStone:glow('北岸住宅灰白阳台板','#a39c90','#bebcb0',.215,{surface:'concrete'}),
-    paleStone:glow('国际广场旁住宅浅色石材','#b5b0a2','#c1baae',.22,{surface:'concrete'}),
+    paleStone:glow('国际广场旁住宅浅色石材','#b5b0a2','#c1baae',.12,{surface:'concrete'}),
     recess:glow('住宅阳台内墙','#454e55','#657b8a',.10,{roughness:.79}),
     balcony:glass('北岸住宅阳台深玻璃','#344855','#7295a9',.18),
     wharfGlass:glass('九码头后排住宅烟蓝玻璃','#222e3b','#557589',.105),
     wharfWall:glow('九码头后排住宅灰蓝面砖','#67747d','#9aa9af',.095,{surface:'concrete'}),
     wharfSlab:glow('九码头后排住宅浅灰楼板','#aaa7a1','#bec8cd',.14,{surface:'concrete'}),
+    wharfAmber:glow('九码头住宅沿楼板金色檐灯','#bc8c59','#ffbd69',2.80),
+    wharfIndigo:glow('九码头住宅上层蓝紫灯带','#595c95','#868af8',1.60),
     twinGrille:glow('国际广场住宅山墙金属竖框','#42515b','#768c97',.14,{metalness:.3,roughness:.49}),
-    twinTrace:glow('国际广场住宅阳台灯','#93a5aa','#d3edec',.84),
-    twinSoft:glow('国际广场住宅阳台反射光','#748992','#b6d3e0',.33),
+    twinTrace:glow('国际广场住宅阳台灯','#93a5aa','#83cbf5',2.05),
     aluminum:mat('北岸商住银灰包边','#7d898e',{metalness:.34,roughness:.49}),
     storeRed:glow('万达裙房铜红覆板','#915045','#bc6a50',.12,{surface:'concrete'}),
     storeBlue:glow('万达裙房蓝灰覆板','#394e60','#53748a',.11,{metalness:.21,roughness:.58}),

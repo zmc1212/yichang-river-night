@@ -92,6 +92,38 @@ export function roomUV(index, start=0, end=1) {
     (x + end * 118) / size, 1 - top / size];
 }
 
+// UVs span the row of fittings horizontally, with the cornice at v=1.
+export function corniceWash(name, color, strength, dusk) {
+  return new THREE.ShaderMaterial({
+    name,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    uniforms:{tint:{value:new THREE.Color(color).multiplyScalar(strength)},dusk},
+    vertexShader:`
+      varying vec2 wallUv;
+      varying float depth;
+      void main(){
+        wallUv=uv;
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        depth=-eye.z;
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader:`
+      uniform vec3 tint;
+      uniform float dusk;
+      varying vec2 wallUv;
+      varying float depth;
+      void main(){
+        float drop=1.-clamp(wallUv.y,0.,1.);
+        float offset=fract(wallUv.x)-.5;
+        float width=.14+.34*drop;
+        float cone=exp(-offset*offset/(width*width));
+        float coverage=mix(cone,min(1.,1.77*width),smoothstep(.28,1.15,fwidth(wallUv.x)));
+        float falloff=exp(-3.2*drop)*smoothstep(0.,.19,wallUv.y);
+        float haze=exp(-depth*depth*.000000065);
+        gl_FragColor=vec4(tint,(.16+.84*coverage)*falloff*haze*(1.-.97*dusk));
+      }`,
+  });
+}
+
 export function facadeMaterials(mat) {
   const roomMap = texture(tile * 4, tile * 4, drawRooms);
   const wall = (name, color) => mat(name, color, {surface:'concrete', roughness:.81});

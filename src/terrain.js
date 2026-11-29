@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lampHaloMaterial } from './atmosphere.js';
 import { group, instances, mesh, randomFrom } from './geometry.js';
 import { buildMojiLighting, mojiLightingGLSL, mojiLightUniforms } from './moji-lighting.js';
 import data from './terrain.json';
@@ -140,15 +141,21 @@ function hillsideMaterial(lighting) {
   return material;
 }
 
-function southTrail(parent,south,ground) {
-  const positions=[], indices=[], lights=[], posts=[];
+function southTrail(parent,south,ground,night) {
+  const positions=[], indices=[], lightField=[], lights=[], posts=[], halos=[];
   const distance = x=>27+10*Math.sin(x*.0064)+5*Math.sin(x*.015);
-  for(let i=0;i<=210;i++) {
+  for(let step=0;step<=840;step++) {
+    const i=step/4;
     const x=1010+i*7.3;
     const z=south(x)+distance(x);
-    for(const delta of [-1.65,1.65]) positions.push(x,ground(x,z+delta)+.16,z+delta);
-    if(i) {
-      const n=i*2;
+    for(const delta of [-1.65,1.65]) {
+      positions.push(x,ground(x,z+delta)+.16,z+delta);
+      const phase=i%6;
+      const along=Math.min(Math.abs(phase-1),Math.abs(phase-3),7-phase)*7.3;
+      lightField.push(Math.exp(-.5*(along/3.15)**2)*(delta<0?.92:.47));
+    }
+    if(step) {
+      const n=step*2;
       indices.push(n-2,n-1,n,n,n-1,n+1);
     }
     if(i%6===1 || i%6===3) {
@@ -156,23 +163,39 @@ function southTrail(parent,south,ground) {
       posts.push({pos:[x,y+1.15,z-1.42],scale:[.09,2.3,.09]});
       lights.push({pos:[x+.05,y+2.28,z-1.53],scale:[.23,.13,.32],
         color:new THREE.Color(i%7===1?'#eef0c8':'#ffce97').multiplyScalar(2.30)});
+      halos.push({pos:[x+.05,y+2.23,z-1.73],scale:[4.6,3.7,1],color:lights.at(-1).color});
     }
   }
   const path=new THREE.BufferGeometry();
   path.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  path.setAttribute('illumination',new THREE.Float32BufferAttribute(lightField,1));
   path.setIndex(indices);
   path.computeVertexNormals();
-  mesh(parent,path,new THREE.MeshStandardMaterial({color:'#575752',roughness:.91}));
+  const paving=new THREE.MeshStandardMaterial({color:'#575752',roughness:.91});
+  paving.onBeforeCompile=shader=>{
+    shader.uniforms.trailNight=night;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',
+      '#include <common>\nattribute float illumination;\nvarying float trailLight;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\ntrailLight=illumination;');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
+      '#include <common>\nuniform float trailNight;\nvarying float trailLight;')
+      .replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(.46,.255,.095)*trailLight*trailNight;');
+  };
+  mesh(parent,path,paving);
   const pole=new THREE.CylinderGeometry(.46,1,1,7);
   instances(parent,pole,new THREE.MeshStandardMaterial({color:'#373b37',roughness:.78}),posts);
   instances(parent,new THREE.BoxGeometry(),new THREE.MeshBasicMaterial({color:'#ffffff'}),lights);
+  const glow=instances(parent,new THREE.PlaneGeometry(),lampHaloMaterial(night),halos);
+  glow.name='磨基山临水步道灯晕';
+  glow.renderOrder=3;
 }
 
 export function buildTerrain(parent,context) {
   const terrain = group(parent,'磨基山与长江两岸高程');
   const mojiLighting=mojiLightUniforms();
   const ground=landMesh(terrain,hillsideMaterial(mojiLighting),context);
-  southTrail(terrain,context.south,ground);
+  southTrail(terrain,context.south,ground,mojiLighting.mojiNight);
   buildMojiLighting(terrain,context.south,ground,mojiLighting);
 
   // A few lights at the feet of the slopes follow the terrain rather than floating at one height.

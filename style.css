@@ -55,10 +55,13 @@ h1 {
 .location-dot { margin-top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 12px #f4c17d; }
 .location strong { font-family: "STSong", "Songti SC", SimSun, serif; font-size: 21px; letter-spacing: .055em; }
 .location p { margin: 4px 0 0; font-size: 12px; color: #d2d6d7; }
-#stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="south"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 74px; bottom: auto; }
-#stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="moji"],[data-mode="walktour"]) .location { left: 4vw; right: auto; }
+#stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="south"],[data-mode="banks"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 74px; bottom: auto; }
+#stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="banks"],[data-mode="moji"],[data-mode="walktour"]) .location { left: 4vw; right: auto; }
 #stage[data-mode="walktour"] .location p { max-width: min(70vw,365px); }
 .moji-colors { display: flex; align-items: center; gap: 5px; margin-top: 10px; }
+.bank-selector { display: flex; gap: 5px; margin-top: 9px; }
+.bank-selector button { min-height: 34px; padding: 4px 11px; border-color: var(--edge); font-size: 12px; }
+.bank-selector button[aria-pressed="true"] { color: var(--gold); border-color: #f5ce8796; background: #f5ce8723; }
 .moji-colors > span { margin-right: 3px; color: var(--muted); font-size: 11px; }
 .moji-colors button { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 8px; border-color: var(--edge); font-size: 12px; }
 .moji-colors button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--swatch); }
@@ -133,15 +136,17 @@ h1 {
   .actions { justify-content: space-between; padding: 8px 2px 0; border-left: 0; border-top: 1px solid var(--edge); }
   .modes { gap: 4px; }
   .modes button { padding-inline: 7px; }
-  #stage[data-station="3"] .actions .play { flex: none; padding-inline: 8px; }
-  #stage[data-station="3"] .modes { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 1px; }
-  #stage[data-station="3"] .modes button { padding-inline: 4px; font-size: 11px; }
+  #stage:is([data-station="2"],[data-station="3"]) .actions .play { flex: none; padding-inline: 8px; }
+  #stage:is([data-station="2"],[data-station="3"]) .modes { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 1px; }
+  #stage:is([data-station="2"],[data-station="3"]) .modes button { padding-inline: 4px; font-size: 11px; }
   .location { bottom: 154px; right: 3vw; padding: 5px 10px; }
-  #stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="south"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 61px; }
+  #stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="south"],[data-mode="banks"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 61px; }
   .location strong { font-size: 17px; }
   .location p { display: none; }
   .moji-colors { margin-top: 7px; }
   .moji-colors button { min-height: 42px; padding-inline: 9px; }
+  .bank-selector button { min-height: 42px; }
+  #stage[data-mode="banks"] .attribution { top: 64px; bottom: auto; left: auto; right: 4vw; }
   .movement, .toast { bottom: 159px; }
   .attribution { right: auto; left: 4.15vw; bottom: 139px; }
   .toast { white-space: nowrap; max-width: 90vw; }

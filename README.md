@@ -6,6 +6,8 @@
 
 在镇江阁点「阁灯」，可从江上看金色檐口、楼体光纹和水面倒影。步行抵达终点后点「进广场看阁灯」，可从牌楼旁看回廊、格扇和台阶。 [江上看阁灯](index.html?view=pavilion) · [广场近看](index.html?view=walk&stop=pavilion&detail=show)
 
+在「长江夜航」点「两岸」，可以从距水面约 13 米的同一个江心位置转头。北岸能看到游船经过九码头，南岸可以沿磨基山山脊找国华锦都的楼冠。点右上角「夜景」可切到黄昏，在同一角度比较岸灯和倒影。[江心看北岸](index.html?view=banks) · [江心看南岸](index.html?view=banks&bank=south)
+
 ## 实景依据
 
 | 资料 | 场景依据 |
@@ -69,6 +71,11 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 - 国华锦都高层按公开的 32 层资料做体量，加入退进的窗组和阳台。对照点军航拍，用暖色屋檐灯和较柔和的墙面亮度区分楼座。后排五龙阳光按现有住宅组团和坡地分层。江南大道、医院路、五龙一路和部分楼座轮廓使用 OpenStreetMap。部分楼座的间距、楼高和灯具位置按照片及航拍影像估算。 [国华锦都楼层资料](https://m.fang.com/xf/yc/2615184068/housedetail.html) · [五龙阳光整治楼栋资料](https://ggzy.sc.yichang.gov.cn/djweb/jyxx/003002/003002005/20261021/8d792e9c-d40b-4e03-bb23-86549d76da93.html) · [点军蓝调航拍](https://www.thepaper.cn/newsDetail_forward_7400695)
 - 江南院区的弧形门诊楼和住院楼按公开实拍校形。磨基山补上转播塔、公园入口大相框和临江悬挑观景台。山体保留实拍中的明暗层次，江南大道用暖白路灯。 [江南院区实拍](https://www.cnhubei.com/xwzt/2018/ycyy/yylq/201805/t4110887.shtml) · [大相框实拍](https://news.hubeidaily.net/pc/c_4758876.html) · [磨基山观景台实拍](https://news.cnhubei.com/content/2026-10/06/content_20223955.html)
 - 「长江夜航 → 磨基山」从江北隔江看山脊、峰顶塔灯和观景台。山脊成簇照亮，余光向中坡衰减，坡脚保留暗部。左上角可切换青金、冰蓝和金红，江面实时反射相同的光色。灯位、配色与山顶平台尺度按公开资料及夜拍估算。 [青金实拍](https://www.gdzrlj.com/article/16120.html) · [冰蓝实拍](https://you.ctrip.com/travels/yichang313/4060192.html) · [金红实拍](https://news.hsw.cn/system/2026/1019/1967930.shtml)
+
+## 江心看两岸
+
+- 江心视角对照了重庆参考站中游船、近岸灯火和后排楼群的亮度层次。宜昌北岸按夜航照片区分九码头候船厅的暖光、后排住宅的窗灯、万达的格栅楼冠和国际广场的蓝色媒体幕墙。两座住宅的灯带从楼顶向下逐层收短。南岸按点军航拍处理国华锦都的暖檐、楼顶机房和桥头住宅的楼梯间。亮窗分布、幕墙动画和灯具强度均为网页取景设计。[重庆参考站](https://lab.ytdeepsea.com/games/chongqing/) · [宜昌市旅游发展委员会夜景图](https://m.thepaper.cn/newsDetail_forward_14212228) · [点军蓝调航拍](https://www.thepaper.cn/newsDetail_forward_7400695)
+- 江水反射当前三维场景，沿水流方向的波峰让同一组灯出现断续的亮痕。远处水面保留相邻窗口的间隔，靠近机位的水面把楼冠和船灯打散。转向南岸时，住宅受山脊遮挡的部分在镜像中也受遮挡。江面波况按夜航机位调校。[长江夜游实拍](https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm)
 
 ## 江北主城
 

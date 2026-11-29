@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { deckHeightAt, mainEnd } from './bridge-layout.js';
+import { lampHaloMaterial } from './atmosphere.js';
 
 const copper=new THREE.Color('#ff805b');
 const lavender=new THREE.Color('#d88ece');
@@ -105,37 +106,7 @@ export function addFasciaLights(api,night,edge) {
 }
 
 export function addBridgeLampHalos(api,night,fixtures) {
-  const material=new THREE.ShaderMaterial({
-    uniforms:{bridgeNight:night},
-    transparent:true,
-    blending:THREE.AdditiveBlending,
-    depthWrite:false,
-    vertexShader:`
-      varying vec2 lensPoint;
-      varying vec3 tint;
-      varying float rangeToLight;
-      void main(){
-        vec4 center = modelViewMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
-        vec2 size = vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
-        rangeToLight = -center.z;
-        center.xy += position.xy * size * mix(.59,1.,smoothstep(24.,145.,rangeToLight));
-        lensPoint = position.xy * 2.;
-        tint = instanceColor;
-        gl_Position = projectionMatrix * center;
-      }`,
-    fragmentShader:`
-      uniform float bridgeNight;
-      varying vec2 lensPoint;
-      varying vec3 tint;
-      varying float rangeToLight;
-      void main(){
-        float radius = dot(lensPoint,lensPoint);
-        float glow = (exp(-radius*26.)*.64 + exp(-radius*6.5)*.105) * (1.-smoothstep(.43,1.,radius));
-        float air = exp(-max(0.,rangeToLight)*.00069);
-        gl_FragColor = vec4(tint * 1.62,glow * air * bridgeNight);
-      }`,
-  });
-  const halo=api.instance(new THREE.PlaneGeometry(),material,fixtures);
+  const halo=api.instance(new THREE.PlaneGeometry(),lampHaloMaterial(night),fixtures);
   halo.name='桥面灯具近光晕';
   halo.renderOrder=3;
 }

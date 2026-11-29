@@ -198,6 +198,40 @@ def check_north_view(page):
         assert button and button["x"] + button["width"] < viewport["width"], button
 
 
+def check_riverbanks(page, name):
+    north = shore_frame(page, "banks")
+    eye = north["camera"]
+    assert bank_z("north", eye[0]) < eye[2] < bank_z("south", eye[0])
+    assert 8 < eye[1] < 20 and north["direction"][2] < -.9
+    viewport = page.viewport_size
+    dock = page.locator("#night-dock").bounding_box()
+    top, water, reflection = [screen_point(north, viewport, (3915, h, -753))
+                              for h in (236, 0, -64)]
+    assert .52 < top[0] < .88 and .07 < top[1] < water[1], (top, water)
+    assert water[1] + .025 < reflection[1] < dock["y"] / viewport["height"], reflection
+    page.screenshot(path=QA / f"{name}-banks-north.jpg", type="jpeg", quality=93)
+
+    south_button = page.locator('#riverbanks [data-bank="south"]')
+    if name == "mobile":
+        south_button.tap()
+    else:
+        south_button.click()
+    # Both desktop and portrait turn upstream towards the same group of apartment roofs.
+    page.wait_for_function("() => riverNight.frame().direction[2] > .598")
+    south = shore_frame(page, "banks")
+    assert south["camera"] == eye and south_button.get_attribute("aria-pressed") == "true"
+    roofs = [screen_point(south, viewport, point) for point in [(2081,111,1135), (2326,110,1243)]]
+    assert all(.04 < x < .85 and .15 < y < .55 for x, y in roofs), roofs
+    assert abs(roofs[0][0] - roofs[1][0]) > .16
+    page.screenshot(path=QA / f"{name}-banks-south.jpg", type="jpeg", quality=93)
+    page.locator("#lights").click()
+    assert page.locator("#lights").get_attribute("aria-pressed") == "true"
+    page.locator('#riverbanks [data-bank="north"]').click()
+    page.wait_for_function("() => riverNight.frame().direction[2] < -.96")
+    assert page.locator("#lights").get_attribute("aria-pressed") == "true"
+    page.locator("#lights").click()
+
+
 def check_south_view(page):
     frame = shore_frame(page, "south")
     x, _, z = frame["camera"]
@@ -335,7 +369,10 @@ def check_desktop(browser, address, name, play_film):
     page.locator("#lights").click()
 
     page.locator('[data-stop="2"]').click()
+    page.locator('[data-mode="banks"]').click()
+    check_riverbanks(page, name)
     moji.click()
+    assert page.locator("#riverbanks").is_hidden()
     check_moji_view(page)
     check_moji_colors(page)
 
@@ -393,6 +430,12 @@ def check_desktop(browser, address, name, play_film):
         page.goto(address + "?view=walk&stop=hotel", wait_until="load")
         assert abs(shore_frame(page, "walktour")["camera"][0] - 2282) < .02
         assert page.locator("#place").inner_text() == "宜昌国际大酒店"
+        page.emulate_media(reduced_motion="reduce")
+        page.goto(address + "?view=banks&bank=south", wait_until="load")
+        direct = shore_frame(page, "banks")
+        assert direct["reduced"] and direct["direction"][2] > .598
+        page.locator('#riverbanks [data-bank="north"]').click()
+        assert shore_frame(page, "banks")["direction"][2] < -.96
     assert not issues, issues
     page.close()
     return name
@@ -440,6 +483,8 @@ def check_mobile(browser, address):
     check_north_view(page)
     assert north.get_attribute("aria-pressed") == "true"
     page.locator('[data-stop="2"]').tap()
+    page.locator('[data-mode="banks"]').tap()
+    check_riverbanks(page, "mobile")
     page.locator('button[data-mode="moji"]').tap()
     check_moji_view(page)
     page.goto(address + "?view=moji", wait_until="load")

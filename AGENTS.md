@@ -19,3 +19,4 @@
 - 查看 0–5.75 秒的首次登场确认游船船艏、层间灯线和倒影都入画；5.75–10.292 秒检查镇江阁短边山花、檐下斗拱和台基雕板；26.667–31.333 秒观察桥底混凝土和节段缝是否随相机移动。
 - 镇江阁的「阁灯」可用 `index.html?view=pavilion` 直达。核对四层檐口、临江挑台到水面的倒影，再切黄昏查看粉墙、木栏和檐下望板。步行终点的近看入口为 `index.html?view=walk&stop=pavilion&detail=show`，用「回到江边」或 Esc 返回同一里程。阁体在 `src/pavilion.js`，观景台与广场在 `src/pavilion-terrace.js`，楼体投影和地面受光在 `src/pavilion-lighting.js`。运行 `python scripts/verify.py` 检查两个机位的桌面与手机取景。[照片与取景说明](README.md#镇江阁与临江观景台)
 - 更新本集时按[系列创作规则](../video-series/AGENTS.md)维护总览卡片和[成片索引](../video-series/manifest.md)。
+- 「长江夜航 → 两岸」在同一处江心转向，直达地址为 `index.html?view=banks` 和 `index.html?view=banks&bank=south`。在桌面和 390px 手机宽度切换两岸与黄昏，核对船、九码头和国际广场的倒影，以及南岸楼冠同山脊的遮挡。机位在 `src/tour.js`，楼体灯光在 `src/wujia-towers.js`、`src/wujia-glazing.js` 和 `src/dianjun.js`，反射滤波在 `src/river.js`。运行 `python scripts/verify.py` 检查两向取景和控件。
