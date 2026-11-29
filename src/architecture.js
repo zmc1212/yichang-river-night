@@ -89,7 +89,7 @@ export function buildSkyline(parent,mat,maps,context) {
   const facades=facadeMaterials(mat);
   buildRiverfrontTowers(parent,mat,pathY,facades);
   const setDianjunDusk=buildDianjun(parent,mat,facades,ground);
-  const setWujiaDusk=buildWujia(parent,mat,facades,context);
+  const setWujiaDusk=buildWujia(parent,mat,facades,{...context,skyPhoto:maps.sky});
   return dusk=>{
     facades.setDusk(dusk);
     setDianjunDusk(dusk);

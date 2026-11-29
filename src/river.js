@@ -15,6 +15,26 @@ float noise2(vec2 p) {
 }
 `;
 
+export const skyRadianceGLSL = `
+vec3 skyRadiance(vec3 d, float dusk, sampler2D photograph) {
+  float elevation = max(d.y, 0.0);
+  float west = pow(max(0.0, dot(normalize(vec2(d.x, d.z) + vec2(.0001)), vec2(-.97,.243))), 3.2);
+  vec3 upper = mix(vec3(.014,.020,.046), vec3(.032,.058,.114), dusk);
+  vec3 horizon = mix(vec3(.052,.065,.096), vec3(.113,.138,.202), dusk);
+  vec3 sunset = mix(vec3(.049,.022,.010), vec3(.31,.111,.044), dusk);
+  vec3 color = mix(horizon, upper, 1.0 - exp(-elevation * 4.5));
+  color += sunset * west * exp(-elevation * 7.8);
+  float cityGlow = smoothstep(.02,.88,d.x*.31-d.z*.61+.38) * exp(-elevation*7.5);
+  color += vec3(.042,.024,.016) * cityGlow;
+  vec2 azimuth = vec2(fract(atan(d.z,d.x)*.159155+.13),asin(clamp(d.y,-1.,1.))*.318310+.5);
+  vec3 captured = texture2D(photograph,azimuth).rgb;
+  float luma = dot(captured,vec3(.2126,.7152,.0722));
+  vec3 clouds = captured/(.95+luma);
+  vec3 tint = mix(vec3(.63,.76,1.06),vec3(.88,.91,1.00),dusk);
+  return mix(color,clouds*tint*mix(.081,.183,dusk),.74);
+}
+`;
+
 export function addSky(scene, photograph) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -34,25 +54,10 @@ export function addSky(scene, photograph) {
       varying vec3 skyPoint;
       uniform float dusk;
       uniform sampler2D photograph;
+      ${skyRadianceGLSL}
       void main() {
         vec3 d = normalize(skyPoint - cameraPosition);
-        float elevation = max(d.y, 0.0);
-        float west = pow(max(0.0, dot(normalize(vec2(d.x, d.z) + vec2(.0001)), vec2(-.97,.243))), 3.2);
-        vec3 upper = mix(vec3(.014,.020,.046), vec3(.032,.058,.114), dusk);
-        vec3 horizon = mix(vec3(.052,.065,.096), vec3(.113,.138,.202), dusk);
-        vec3 sunset = mix(vec3(.049,.022,.010), vec3(.31,.111,.044), dusk);
-        vec3 color = mix(horizon, upper, 1.0 - exp(-elevation * 4.5));
-        color += sunset * west * exp(-elevation * 7.8);
-        float cityGlow = smoothstep(.02,.88,d.x*.31-d.z*.61+.38) * exp(-elevation*7.5);
-        color += vec3(.042,.024,.016) * cityGlow;
-        vec2 azimuth = vec2(fract(atan(d.z,d.x)*.159155+.13),asin(clamp(d.y,-1.,1.))*.318310+.5);
-        vec3 captured = texture2D(photograph,azimuth).rgb;
-        float luma = dot(captured,vec3(.2126,.7152,.0722));
-        vec3 clouds = captured/(.95+luma);
-        vec3 tint = mix(vec3(.63,.76,1.06),vec3(.88,.91,1.00),dusk);
-        vec3 photo = clouds*tint*mix(.081,.183,dusk);
-        color = mix(color,photo,.74);
-        gl_FragColor = vec4(color, 1.);
+        gl_FragColor = vec4(skyRadiance(d,dusk,photograph), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -68,6 +73,7 @@ export function addSky(scene, photograph) {
 
 export function addRiver(scene, renderer) {
   const [[bridgeX,bridgeZ],bridgeYaw]=map.bridge;
+  const wujiaAvenue=map.wujia.avenue;
   const reflection = new THREE.WebGLRenderTarget(768, 432, {
     type: THREE.HalfFloatType,
     depthBuffer: true,
@@ -87,6 +93,7 @@ export function addRiver(scene, renderer) {
     boat: { value: new THREE.Vector4(-9999, 0, 1, 0) },
     wake: { value: 1 },
     bridgeLine: { value: new THREE.Vector4(bridgeX,bridgeZ,Math.sin(bridgeYaw),Math.cos(bridgeYaw)) },
+    wujiaRange: { value: new THREE.Vector2(wujiaAvenue[0][0],wujiaAvenue[wujiaAvenue.length-1][0]) },
   };
   const material = new THREE.ShaderMaterial({
     uniforms: driver,
@@ -110,6 +117,7 @@ export function addRiver(scene, renderer) {
       uniform vec4 boat;
       uniform float wake;
       uniform vec4 bridgeLine;
+      uniform vec2 wujiaRange;
       uniform mat4 reflectedTransform;
       varying vec3 positionOnRiver;
       varying vec4 mirrorUV;
@@ -160,6 +168,8 @@ export function addRiver(scene, renderer) {
         float acrossRiver=dot(fromBridge,vec2(bridgeLine.w,-bridgeLine.z));
         float bridgeReach=1.-smoothstep(370.,860.,abs(alongRiver));
         float nearBridgeWater=bridgeReach*(1.-smoothstep(42.,238.,distanceToEye));
+        float wujiaWater=smoothstep(wujiaRange.x-200.,wujiaRange.x+80.,p.x)
+          *(1.-smoothstep(wujiaRange.y,wujiaRange.y+360.,p.x));
 
         vec2 fromBoat = p - boat.xy;
         float along=dot(fromBoat,boat.zw);
@@ -193,9 +203,10 @@ export function addRiver(scene, renderer) {
         vec2 uv=roughProjection.xy/max(.0001,roughProjection.w);
         vec2 boundaryUV=min(flatUV,1.-flatUV);
         uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
-        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49;
+        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*.38;
         float longSpread=mix(5.6+broad*8.4,3.5+broad*6.1,bridgeReach)+nearBridgeWater*4.3;
-        vec2 kernel=texel*vec2(1.54+broad*2.2,longSpread)*(.91+.58*view.y);
+        vec2 kernel=texel*vec2((1.54+broad*2.2)*(1.-wujiaWater*.23),longSpread+wujiaWater*2.2)
+          *(.91+.58*view.y);
         vec3 sharp=mirrorColor(uv,mip);
         vec3 spread=mirrorColor(uv+vec2(0.,kernel.y*1.72),mip+1.22)*.24;
         spread+=mirrorColor(uv-vec2(0.,kernel.y*1.72),mip+1.22)*.24;
@@ -210,6 +221,13 @@ export function addRiver(scene, renderer) {
         float bands=smoothstep(.21,.81,mix(crossRipple,broad,smoothstep(.54,2.45,footprint)));
         ripple*=1.+pool*(bands*.49-.21);
         light+=spread*pool*(.14+.31*fresnel)*(1.-.58*dusk)*(1.-.30*nearBridgeWater);
+        // Bright shop and room reflections stay narrow and break up along the current.
+        float cityPeak=smoothstep(.105,.57,max(sharp.r,max(sharp.g,sharp.b)))*wujiaWater;
+        float cityCrests=noise2(current*vec2(.21,.95)+vec2(23.,5.));
+        float resolvedGlints=1.-smoothstep(1.4,4.8,footprint);
+        float cityBands=mix(.49,smoothstep(.27,.80,cityCrests),.74*resolvedGlints);
+        light+=mix(sharp,spread,.28)*cityPeak*(.13+.53*cityBands)*(1.-.70*dusk);
+        ripple*=1.+cityPeak*(cityBands-.49)*.31;
         vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
         float reflectance=mix(.45+.60*fresnel,.24+.74*fresnel,nearBridgeWater);
         vec3 color=darkWater + light*reflectance*ripple*vec3(1.043,.99,.966);

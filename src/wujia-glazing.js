@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { randomFrom, texture } from './geometry.js';
+import { skyRadianceGLSL } from './river.js';
 
 const tileSize=128;
 const atlasWidth=4;
@@ -114,7 +115,7 @@ export function officeWindows(count, levels, random, usage, hotelFloor=Infinity)
   });
 }
 
-export function wujiaGlazing(glow) {
+export function wujiaGlazing(glow, skyPhoto) {
   const windows=texture(tileSize*atlasWidth,tileSize*atlasHeight,drawWindowAtlas);
   const dusk={value:0};
 
@@ -127,6 +128,7 @@ export function wujiaGlazing(glow) {
       shader.uniforms.facadeDusk=dusk;
       shader.uniforms.facadeTint={value:new Color(reflection)};
       shader.uniforms.facadeNightReflection={value:nightReflection};
+      shader.uniforms.facadeSky={value:skyPhoto};
       shader.vertexShader=shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 facadePosition;')
         .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -138,6 +140,8 @@ export function wujiaGlazing(glow) {
           uniform float facadeDusk;
           uniform vec3 facadeTint;
           uniform float facadeNightReflection;
+          uniform sampler2D facadeSky;
+          ${skyRadianceGLSL}
         `)
         .replace('#include <emissivemap_fragment>', `
           vec3 eye=normalize(cameraPosition-facadePosition);
@@ -157,14 +161,18 @@ export function wujiaGlazing(glow) {
             *occupied*(.52+.48*headOn);
         `)
         .replace('#include <opaque_fragment>', `
-          // Reflections stay coherent across the wall and strengthen at grazing angles.
-          float sky=1.0-smoothstep(-.02,.36,mirrorRay.y);
+          // The same sky and cloud photograph light the visible sky and the glass.
+          vec3 skyRay=normalize(vec3(mirrorRay.x,max(.004,mirrorRay.y),mirrorRay.z));
+          vec3 skySample=skyRadiance(skyRay,facadeDusk,facadeSky);
+          float skyLuminance=dot(skySample,vec3(.2126,.7152,.0722));
+          float skyExposure=clamp(skyLuminance/mix(.050,.109,facadeDusk),.45,1.72);
+          vec3 skyTint=clamp(skySample/max(.012,skyLuminance),vec3(.59),vec3(1.44));
+          float airglow=1.0-smoothstep(-.015,.35,mirrorRay.y);
           float skyline=smoothstep(-.17,.09,mirrorRay.y);
-          float cloud=.5+.5*sin(mirrorRay.x*4.4+mirrorRay.y*19.0
-            +sin(mirrorRay.z*5.6+facadePosition.x*.016+facadePosition.y*.029));
-          float skyStrength=(.29+.39*sky+.14*cloud)*mix(.29,1.0,skyline);
+          float skyStrength=(.23+.45*airglow)*mix(.32,1.0,skyline)*(.57+.51*skyExposure);
           float reflectionStrength=mix(facadeNightReflection,1.45+.31*facadeNightReflection,facadeDusk);
-          vec3 reflectedSky=facadeTint*skyStrength*(.20+fresnel*.48)*reflectionStrength;
+          vec3 reflectedSky=facadeTint*mix(vec3(1.0),skyTint,.40)*skyStrength
+            *(.245+fresnel*.48)*reflectionStrength;
           float cityHorizon=smoothstep(-.19,-.07,mirrorRay.y)*(1.0-smoothstep(-.07,.065,mirrorRay.y));
           float streetBounce=1.0-smoothstep(19.0,96.0,facadePosition.y);
           vec3 reflectedCity=(vec3(.012,.009,.006)+streetBounce*vec3(.013,.007,.003))
