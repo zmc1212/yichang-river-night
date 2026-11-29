@@ -8,5 +8,6 @@
 - 首排楼座、凹入阳台和幕墙在 `src/riverfront-towers.js`，窗内材质在 `src/facade-materials.js`。背景楼体沿用 `src/architecture.js` 的材质图集。更新该图集时运行 `python scripts/bake-facades.py scripts/material-source/riverfront-facade-v2.png`，再运行 `npm run build`。树冠在 `src/vegetation.js`，河面镜像、波纹和尾流在 `src/river.js`。
 - 核对高楼时可停在镇江阁江面机位看弧顶和楼座错落，再从步道或楼阁侧面看栏板、窗洞与裙房进深。切换黄昏检查玻璃的亮度变化。成片可用 7.9 秒、13 秒和 23.25 秒对照立面、步道树冠与桥灯倒影。
 - 磨基山和远山使用 `src/terrain.json`，在项目目录执行 `python scripts/bake-terrain.py` 可重新采样公开高程。护坡贴图用 `python scripts/bake-revetment.py` 从项目原图重建。此后运行 `npm run build`。先核对「滨江步道」中的台阶和休憩亭，再切「长江夜航」核对坡形。从路线 84% 拖到 93% 检查桥下连续通过。
+- 夷陵长江大桥的跨度、桥面标高函数和索位放在 `src/bridge-layout.js`，塔柱和索锚在 `src/bridge-pylons.js`，主梁、桥面及辅助墩在 `src/bridge-structure.js`。在「夷陵大桥」站点先看三塔与主跨，再点「航拍」核对塔身开口和成对锚索。从导览 84% 拖到 93% 核对薄翼、箱底与墩身连接。设计立面、断面和索距出处见 [README.md](README.md#夷陵长江大桥结构修订)。
 - 查看 0–5.75 秒的首次登场确认游船船艏、层间灯线和倒影都入画；5.75–10.292 秒检查镇江阁短边山花、檐下斗拱和台基雕板；26.667–31.333 秒观察桥底混凝土和节段缝是否随相机移动。
 - 更新本集时按[系列创作规则](../video-series/AGENTS.md)维护总览卡片和[成片索引](../video-series/manifest.md)。

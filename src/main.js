@@ -329,10 +329,13 @@ async function setup() {
       draw({...view,dusk},{distortion,wake});
     },
     frame(){
+      const info=world.info;
       return {
         ready, progress:state.progress, mode:state.mode, camera:camera.position.toArray(),
-        direction:camera.getWorldDirection(forward).toArray(), boat:world.boat.position.toArray(),
-        size:[canvas.width,canvas.height], bridge:{towers:world.info.towerLocations,span:world.info.mainSpan}, reduced,
+        direction:camera.getWorldDirection(forward).toArray(), boat:world.boat.position.toArray(),size:[canvas.width,canvas.height],
+        bridge:{towers:info.towerLocations,span:info.mainSpan,spans:info.spanLengths,width:info.deckWidth,
+          rises:info.towerRises,cables:info.cableCount,byTower:info.byTower,auxiliaryPiers:info.auxiliaryPiers,
+          boxDepth:info.boxDepth,boxBottomWidth:info.boxBottomWidth},reduced,
       };
     },
   };

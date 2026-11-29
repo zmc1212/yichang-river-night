@@ -8,7 +8,7 @@
 | --- | --- |
 | [参考站《重庆》](https://lab.ytdeepsea.com/games/chongqing/) · 深海 AI 情报站 | 2026-11-29 查看开始页和自动游览。参考夜景中船、临水建筑和天际线的层次，以及低机位和自主切换视角。 |
 | [宜昌市城市园林绿化建设管护中心 · 镇江阁](https://ylj.yichang.gov.cn/content-43970-961458-1.html) · 2024-08-08 | 以 26.29 米总高、重檐歇山屋顶、青石须弥座和汉白玉栏板校形。基于工作区《宜昌十景》的楼阁模型细化两侧格窗及夜间照明。 |
-| [湖北省公共资源交易中心 · 夷陵长江大桥](https://www.hbbidcloud.cn/shengbenji/jyxx/004001/004001003/20240716/19fe53bc-3d2a-4920-8662-e325de050014.html) · 2024-07-17 | 核对三塔单索面结构、主桥 936 米、120+348+348+120 米跨度及 23 米主梁。采用工作区夷陵大桥模型，加入冷色斜拉索和沿梁红光。 |
+| [湖北省公共资源交易中心 · 夷陵长江大桥](https://www.hbbidcloud.cn/shengbenji/jyxx/004001/004001003/20240716/19fe53bc-3d2a-4920-8662-e325de050014.html) · 2024-07-17 | 核对三塔单索面结构、主桥 936 米、120+348+348+120 米跨度及 23 米主梁。 |
 | [中新社 · 长江星河](https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm) · 2026-10-20 | 周星亮航拍确认镇江阁暖色檐口、滨江护坡及邻近玻璃幕墙的冷暖关系。磨基山与船舶照片作为光照和取景参考。 |
 | [三峡游客中心 · 宜昌长江夜游](https://www.sxykzxgw.cn/) | 核对镇江阁、夷陵大桥、磨基山沿夜游线路的地理关系。 |
 | [© OpenStreetMap 贡献者 · ODbL](https://www.openstreetmap.org/copyright) | 长江面关系 3151691、夷陵长江大桥的道路中心线和附近建筑轮廓。数据由相邻宜昌词云站的 OSM 缓存重新投影，投影产物为 [map.json](src/map.json)。 |
@@ -40,3 +40,10 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 - 磨基山与两岸坡形采自 Mapzen Terrain Tiles（2026-11-29）。地形按本场景的江面高程、OpenStreetMap 岸线和现有桥面坐标调整。步道的休憩亭、花境、台阶与灯位按滨江公园的公开资料做取景设计。 [Terrarium 高程数据](https://registry.opendata.aws/terrain-tiles/) · [数据署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) · [磨基山森林公园](https://ylj.yichang.gov.cn/content-43955-959914-1.html) · [滨江绿道](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html)
 - 云层采用 Poly Haven 的 Industrial Sunset (Pure Sky) 广角实拍，作者 Sergej Majboroda，Jarod Guest 制作纯天空版本，许可 CC0。沥青复用《宜昌十景》的 CC0 贴图。 [天空原片](https://polyhaven.com/a/industrial_sunset_puresky) · [ambientCG 许可](https://docs.ambientcg.com/license/)
 - 护坡材质通过宿主原生生图生成。官方 Images API 请求返回 `expired_secret_key`。 [生图提示词](scripts/material-source/river-revetment-v5.txt) · [材质原图](scripts/material-source/river-revetment-v5.png)（SHA-256 `521267b7f306daedafc25972a83a54811faf9a53f0d16d078fb0b7dfbb830343`）
+
+## 夷陵长江大桥结构修订
+
+- 按设计图的塔身立面和主梁横断面重建三座倒 Y 形桥塔、塔腿与桥墩的接合处、四座边跨辅助墩和主梁。桥面宽 23 米，箱体深 3 米，中央箱底宽 5 米，两侧挑出薄翼。 [原设计论文图 3 和图 4](https://ptmc.tongji.edu.cn/yyljs/article/pdf/200403008)
+- 中央分隔带的每组锚点有两根拉索，横向间距 1.2 米。边塔各 72 根，中塔 92 根；主跨索距 8 米，边跨 5.5 米。蓝白塔身、蓝色梁边、红色栏杆和中墩防撞设施参照恢复通车后的实拍。 [成桥检测](https://ptmc.tongji.edu.cn/yyljs/article/pdf/201102006) · [湖北日报实拍](https://news.cnhubei.com/content/2024-12/31/content_18813052.html)
+
+网页按 120＋348＋348＋120 米的名义跨径布置主桥。江面标高、各跨首组锚点位置和构件装饰细节采用取景近似。

@@ -93,13 +93,9 @@ function bridgeModel(scene, mat) {
   bridge.position.set(center[0],0,center[1]);
   bridge.rotation.y=angle;
   const rnd=n=>{const a=Math.sin(n*127.1+19.71)*43758.5453;return a-Math.floor(a);};
-  const concreteColors=new Set(['#c5c9c3','#e0e1d7','#9ca49f']);
-  const material=(color,options={})=>mat(color+JSON.stringify(options),color,
-    concreteColors.has(color)?{surface:'concrete',...options}:options);
+  const material=(color,options={})=>mat(`bridge ${color} ${JSON.stringify(options)}`,color,options);
   const api={
-    group:bridge,
-    DECK:24, rnd, font:(size,weight)=>`${weight} ${size}px "Microsoft YaHei",sans-serif`,
-    glow:[],noInk:[],emissives:[],nightVisible:[],
+    rnd,font:(size,weight)=>`${weight} ${size}px "Microsoft YaHei",sans-serif`,
     mesh:(geo,ma,x,y,z)=>mesh(bridge,geo,ma,x,y,z),
     box:(w,h,d,x,y,z,ma)=>box(bridge,ma,x,y,z,w,h,d),
     cyl:(r1,r2,h,x,y,z,ma,n)=>cylinder(bridge,ma,x,y,z,r1,r2,h,n),
@@ -109,45 +105,14 @@ function bridgeModel(scene, mat) {
       return node;
     },
     beam:(a,b,w,d,ma)=>beam(bridge,ma,a,b,w,d),
-    prismX:(x0,x1,zy,ma)=>{
-      const shape=new THREE.Shape(zy.map(([z,y])=>new THREE.Vector2(-z,y)));
-      const geo=new THREE.ExtrudeGeometry(shape,{depth:x1-x0,bevelEnabled:false,curveSegments:1});
-      geo.rotateY(Math.PI/2);
-      const uv=geo.getAttribute('uv'), pos=geo.getAttribute('position');
-      const normals=geo.getAttribute('normal');
-      for(let i=0;i<uv.count;i++){
-        if(Math.abs(normals.getY(i))>.53)uv.setXY(i,(x0+pos.getX(i))/4.1,pos.getZ(i)/3.25);
-        else uv.setXY(i,(x0+pos.getX(i))/4.7,pos.getY(i)/2.15);
-      }
-      return mesh(bridge,geo,ma,x0);
-    },
     texture, material,
-    customMaterial:options=>new THREE.MeshStandardMaterial({...options,roughness:.87}),
+    customMaterial:options=>new THREE.MeshStandardMaterial({roughness:.87,...options}),
     emitting:(color,value)=>mat(`bridge lamp ${color} ${value}`,color,{
       emissive:color,emissiveIntensity:value*1.1,
     }),
     instance:(geo,ma,items)=>instances(bridge,geo,ma,items),
   };
   const info=buildBridgeStructure(api);
-  info.towerMaterial.color.set('#a4b1bd');
-  info.towerMaterial.emissive.set('#6a8d9c');
-  info.towerMaterial.emissiveIntensity=.43;
-  info.cableMaterial.color.set('#8aadb8');
-  info.cableMaterial.emissive.set('#79b6d2');
-  info.cableMaterial.emissiveIntensity=.79;
-  const deckRed=mat('桥面红色泛光','#d14139',{emissive:'#ff3727',emissiveIntensity:1.46});
-  const lowerIce=mat('桥墩蓝绿近水光','#619cb4',{surface:'concrete',emissive:'#39a6d1',emissiveIntensity:.66});
-  const joints=mat('桥腹节段接缝','#626868',{surface:'concrete',roughness:.93});
-  for(const side of [-1,1]){
-    for(let x=-462;x<462;x+=34){
-      const length=Math.min(34,462-x);
-      box(bridge,deckRed,x+length/2,22.96,side*10.61,length-.14,.28,.19);
-    }
-    for(const x of [-348,0,348]) box(bridge,lowerIce,x,3.6,side*5.77,9.6,6.7,.26);
-  }
-  for(let x=-435;x<449;x+=18){
-    box(bridge,joints,x,21.349,0,.066,.021,17.3);
-  }
   batchStatic(bridge);
   return {bridge,info};
 }
@@ -285,7 +250,8 @@ export function makeWorld(scene, maps) {
   const animateBridge=addTraffic(bridgeCars,mat,46,(t,time,lane)=>{
     const sign=lane<2?-1:1;
     const travel=THREE.MathUtils.euclideanModulo(t*1640+sign*time*15.8,1640)-820;
-    return [travel,info.deckHeightAt(travel),sign*(3.44+(lane%2)*3.63),sign<0?Math.PI:0];
+    const z=sign*(3.44+(lane%2)*3.63);
+    return [travel,info.deckHeightAt(travel,z)+.034,z,sign<0?Math.PI:0];
   });
   const animateStreet=addTraffic(scene,mat,86,(t,time,lane,i)=>{
     const sign=lane<2?-1:1;

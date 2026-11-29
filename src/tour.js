@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { boatPose } from './boat.js';
 import { north, park, pathY } from './city.js';
+import data from './map.json';
 
 export const stops = [
   {title:'镇江阁', sub:'从江面看四层飞檐和沿江灯火。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
   {title:'长江夜航', sub:'上船，顺着水纹看向点军一侧的磨基山。', mark:.51, boatX:1628, channel:.37},
-  {title:'夷陵长江大桥', sub:'三座倒 Y 形桥塔，把城市两岸连在一起。', mark:.78, boatX:2638, channel:.50},
+  {title:'夷陵长江大桥', sub:'中塔高，两侧塔低。航拍可看桥塔和桥面中央的索。', mark:.78, boatX:2638, channel:.50},
 ];
 
 const lerp=THREE.MathUtils.lerp;
@@ -76,6 +77,12 @@ export function bankView(x, angle=0) {
 }
 
 export function aerialView(progress) {
+  if(station(progress)===3 && progress<.88) {
+    const [[x,z],yaw]=data.bridge;
+    const point=(along,y,across)=>[x+Math.cos(yaw)*along+Math.sin(yaw)*across,
+      y,z-Math.sin(yaw)*along+Math.cos(yaw)*across];
+    return aim(point(563,125,-114),point(285,53,2),45);
+  }
   const base=tourView(progress);
   const [x,y,z]=base.eye;
   return aim([x-60,y+82,z+72],[base.target[0],base.target[1]-14,base.target[2]],51);

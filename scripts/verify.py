@@ -45,7 +45,11 @@ def check_desktop(browser, address, name, play_film):
     issues = ready(page, address)
     read_frame = lambda: page.evaluate("riverNight.frame()")
     before = read_frame()
-    assert before["bridge"] == {"towers": [-348, 0, 348], "span": 936}
+    assert before["bridge"] == {
+        "towers": [-348, 0, 348], "span": 936, "spans": [120, 348, 348, 120], "width": 23,
+        "rises": [76.2, 93, 76.2], "cables": 236, "byTower": [72, 92, 72],
+        "auxiliaryPiers": [-430, -391.5, 391.5, 430], "boxDepth": 3, "boxBottomWidth": 5,
+    }
     page.screenshot(path=QA / f"{name}-home.jpg", type="jpeg", quality=93)
     page.mouse.move(670, 410)
     page.mouse.down()
@@ -116,6 +120,9 @@ def check_mobile(browser, address):
     page.locator('[data-stop="3"]').tap()
     page.wait_for_function("riverNight.frame().camera[0]>2050")
     page.screenshot(path=QA / "mobile-bridge.jpg", type="jpeg", quality=91)
+    page.locator('button[data-mode="aerial"]').tap()
+    page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().camera[1] > 120")
+    page.screenshot(path=QA / "mobile-bridge-aerial.jpg", type="jpeg", quality=91)
     mode = page.locator('button[data-mode="boat"]')
     mode.tap()
     assert mode.get_attribute("aria-pressed") == "true"

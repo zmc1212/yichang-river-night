@@ -1,8 +1,10 @@
 export function addRiverHaze(scene) {
   const materials = new Set();
   scene.traverse(node=>{
-    if (!node.isMesh || Array.isArray(node.material) || node.material.isShaderMaterial || !node.material.fog) return;
-    materials.add(node.material);
+    if (!node.isMesh) return;
+    for(const material of [].concat(node.material)) {
+      if(!material.isShaderMaterial && material.fog) materials.add(material);
+    }
   });
 
   for (const material of materials) {
