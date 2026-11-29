@@ -1,5 +1,6 @@
 """Open both entry points in Chrome and exercise the river tour."""
 
+import base64
 import functools
 import http.server
 import json
@@ -16,6 +17,7 @@ from playwright.sync_api import sync_playwright
 BASE = Path(__file__).resolve().parents[1]
 ROOT = BASE.parent
 QA = BASE / "qa"
+NORTH_BANK = json.loads((BASE / "src" / "map.json").read_text(encoding="utf-8"))["north"]
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -38,6 +40,37 @@ def ready(page, address):
     page.goto(address, wait_until="load")
     page.wait_for_function("window.riverNight?.frame().ready")
     return issues
+
+
+def check_south_view(page):
+    page.wait_for_function("window.riverNight?.frame().mode === 'south' && riverNight.frame().ready")
+    frame = page.evaluate("new Promise(resolve => requestAnimationFrame(() => "
+                          "requestAnimationFrame(() => resolve(riverNight.frame()))))")
+    x, _, z = frame["camera"]
+    step = NORTH_BANK[1][0] - NORTH_BANK[0][0]
+    sample = (x - NORTH_BANK[0][0]) / step
+    index = math.floor(sample)
+    assert 0 <= index < len(NORTH_BANK) - 1
+    bank_z = NORTH_BANK[index][1] + (sample - index) * (NORTH_BANK[index + 1][1] - NORTH_BANK[index][1])
+    assert z < bank_z - 5 and frame["direction"][2] > .40, frame
+    assert page.locator("#place").inner_text() == "点军南岸"
+    viewport = page.viewport_size
+    assert viewport
+    sky = page.screenshot(type="png", clip={
+        "x": viewport["width"] // 2, "y": round(viewport["height"] * .23),
+        "width": 1, "height": 1,
+    })
+    pixel = page.evaluate("""async encoded => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + encoded;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0, 1, 1);
+        return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
+    }""", base64.b64encode(sky).decode("ascii"))
+    assert max(pixel) > 12, pixel
 
 
 def check_desktop(browser, address, name, play_film):
@@ -73,8 +106,7 @@ def check_desktop(browser, address, name, play_film):
     page.locator('button[data-mode="aerial"]').click()
     page.wait_for_function("riverNight.frame().camera[1] > 120")
     south.click()
-    page.wait_for_function("riverNight.frame().mode==='south' && riverNight.frame().camera[2]>850")
-    assert page.locator("#place").inner_text() == "点军南岸"
+    check_south_view(page)
     page.screenshot(path=QA / f"{name}-south.jpg", type="jpeg", quality=93)
     page.locator("#lights").click()
     assert page.locator("#lights").inner_text() == "黄昏"
@@ -147,7 +179,7 @@ def check_mobile(browser, address):
     page.screenshot(path=QA / "mobile-bridge-aerial.jpg", type="jpeg", quality=91)
     south = page.locator('button[data-mode="south"]')
     south.tap()
-    page.wait_for_function("riverNight.frame().mode==='south' && riverNight.frame().camera[2]>850")
+    check_south_view(page)
     assert south.get_attribute("aria-pressed") == "true"
     page.screenshot(path=QA / "mobile-south.jpg", type="jpeg", quality=91)
     mode = page.locator('button[data-mode="boat"]')
@@ -157,7 +189,7 @@ def check_mobile(browser, address):
     assert location and 0 < location["y"] < 844
     assert page.evaluate("document.documentElement.scrollWidth") == 390
     page.goto(address + "?view=south", wait_until="load")
-    page.wait_for_function("window.riverNight?.frame().ready && riverNight.frame().mode==='south'")
+    check_south_view(page)
     assert south.get_attribute("aria-pressed") == "true"
     assert not issues, issues
     page.close()

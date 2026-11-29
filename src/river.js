@@ -25,7 +25,9 @@ export function addSky(scene, photograph) {
       void main() {
         vec4 p = modelMatrix * vec4(position, 1.0);
         skyPoint = p.xyz;
-        gl_Position = projectionMatrix * viewMatrix * p;
+        vec4 clip = projectionMatrix * viewMatrix * p;
+        // The sky fills the far plane even when the camera sits off-centre.
+        gl_Position = clip.xyww;
       }
     `,
     fragmentShader: `

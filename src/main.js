@@ -72,11 +72,14 @@ async function setup() {
     direction.set(...view.target).sub(camera.position).normalize();
     euler.set(clamp(Math.asin(direction.y)+pitch,-1.32,1.32),Math.atan2(-direction.x,-direction.z)+yaw,0,'YXZ');
     camera.rotation.copy(euler);
-    camera.fov=view.fov+(camera.aspect<.84?8:0);
+    camera.fov=view.horizontalFov
+      ? THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(view.horizontalFov)*.5)/camera.aspect))
+      : view.fov+(camera.aspect<.84?8:0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const dusk=view.dusk??state.dusk;
     scene.fog.color.copy(nightHaze).lerp(duskHaze,dusk);
+    scene.fog.density=view.fogDensity??.00048;
     renderer.toneMappingExposure=1.20-dusk*.10;
     bloom.strength=.65-dusk*.27;
     bloom.threshold=.70+dusk*.20;
@@ -104,7 +107,7 @@ async function setup() {
     const i=station(state.progress);
     const stop=stops[i];
     $('place').textContent=state.mode==='south'?'点军南岸':stop.title;
-    $('place-note').textContent=state.mode==='south'?'看江南大道旁的国华锦都、五龙阳光和磨基山公园。':stop.sub;
+    $('place-note').textContent=state.mode==='south'?'从江北隔江看夷陵长江大桥、磨基山和点军楼群。':stop.sub;
     $('hint').textContent=state.mode==='walk'?'W / S 移动 · 拖动转头':state.mode==='boat'?'随船前进 · 拖动看两岸':'拖动画面转头 · 方向键切换机位';
     $('progress').value=Math.round(state.progress*1000);
     $('progress').setAttribute('aria-valuetext',stop.title);

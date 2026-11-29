@@ -56,5 +56,6 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 
 ## 点军南岸
 
-- 「夷陵大桥 → 南岸」沿江南大道看国华锦都高层和后排五龙阳光。前排按公开的 32 层资料做体量，加入退进的窗组、阳台和暖色檐口。后排按现有住宅组团和坡地分层。江南大道、医院路、五龙一路和部分楼座轮廓使用 OpenStreetMap。部分楼座的间距、楼高和灯具位置按照片及航拍影像估算。 [国华锦都楼层资料](https://m.fang.com/xf/yc/2615184068/housedetail.html) · [五龙阳光整治楼栋资料](https://ggzy.sc.yichang.gov.cn/djweb/jyxx/003002/003002005/20261021/8d792e9c-d40b-4e03-bb23-86549d76da93.html) · [点军夜间照明航拍](https://www.thepaper.cn/newsDetail_forward_7400695)
+- 「夷陵大桥 → 南岸」从江北下游的高机位看三座桥塔、江面倒影、磨基山和后方楼群。参考万达江边的朝向与三座桥塔的近远次序，抬高相机让南岸住宅露出更多。 [万达江边夜拍](https://www.sina.cn/news/detail/5214178501199046.html) · [北岸三塔夜景](https://dp.pconline.com.cn/dphoto/list_3453511.html)
+- 国华锦都高层按公开的 32 层资料做体量，加入退进的窗组、阳台和暖色檐口。后排五龙阳光按现有住宅组团和坡地分层。江南大道、医院路、五龙一路和部分楼座轮廓使用 OpenStreetMap。部分楼座的间距、楼高和灯具位置按照片及航拍影像估算。 [国华锦都楼层资料](https://m.fang.com/xf/yc/2615184068/housedetail.html) · [五龙阳光整治楼栋资料](https://ggzy.sc.yichang.gov.cn/djweb/jyxx/003002/003002005/20261021/8d792e9c-d40b-4e03-bb23-86549d76da93.html) · [点军夜间照明航拍](https://www.thepaper.cn/newsDetail_forward_7400695)
 - 江南院区的弧形门诊楼和住院楼按公开实拍校形。磨基山补上转播塔、公园入口大相框和临江悬挑观景台。山体保留实拍中的明暗层次，江南大道用暖白路灯。 [江南院区实拍](https://www.cnhubei.com/xwzt/2018/ycyy/yylq/201805/t4110887.shtml) · [大相框实拍](https://news.hubeidaily.net/pc/c_4758876.html) · [磨基山观景台实拍](https://news.cnhubei.com/content/2026-10/06/content_20223955.html)

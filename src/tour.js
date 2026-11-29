@@ -7,7 +7,7 @@ export const stops = [
   {title:'镇江阁', sub:'从江面看古阁，切到航拍看建行大厦和沿江楼群。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
   {title:'长江夜航', sub:'上船，顺着水纹看向点军一侧的磨基山。', mark:.51, boatX:1628, channel:.37},
-  {title:'夷陵长江大桥', sub:'从桥墩近看主桥，切到「南岸」看点军楼群。', mark:.78, boatX:2638, channel:.50},
+  {title:'夷陵长江大桥', sub:'切到「南岸」，从江北看桥塔、江面和点军楼群。', mark:.78, boatX:2638, channel:.50},
 ];
 
 const lerp=THREE.MathUtils.lerp;
@@ -86,9 +86,16 @@ export function pierView() {
 }
 
 export function southBankView(aspect) {
-  const landscape=aim([2728,190,943],[2216,70,1129],43);
-  const portrait=aim([2810,211,879],[2214,81,1161],54);
-  return blend(portrait,landscape,clamp((aspect-.50)/.58,0,1));
+  // Step farther downstream in portrait to fit the north tower and the
+  // buildings behind the south tower without crossing the river.
+  const wide=clamp((aspect-.46)/1.18,0,1);
+  const x=lerp(4060,3340,wide);
+  return {
+    eye:[x,lerp(142,155,wide),north(x)-23],
+    target:vector([2605,45,310],[2505,55,342],wide),
+    horizontalFov:lerp(47,73,wide),
+    fogDensity:.00034,
+  };
 }
 
 export function aerialView(progress, aspect) {
