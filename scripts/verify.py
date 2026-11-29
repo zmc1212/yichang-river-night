@@ -141,6 +141,26 @@ def check_south_view(page):
     assert max(pixel) > 12, pixel
 
 
+def check_moji_view(page):
+    frame = shore_frame(page, "moji")
+    x, _, z = frame["camera"]
+    assert bank_z("north", x) < z < bank_z("south", x) and frame["direction"][2] > .70, frame
+    assert page.locator("#place").inner_text() == "磨基山"
+    viewport = page.viewport_size
+    assert viewport
+    summit = screen_point(frame, viewport, (2112,187,735))
+    lookout = screen_point(frame, viewport, (2358,28,536))
+    assert all(.06 < sx < .95 and .13 < sy < .74 for sx, sy in (summit,lookout)), (summit,lookout)
+    assert summit[1] < lookout[1] - .06, (summit,lookout)
+    shore = screen_point(frame, viewport, (2112,0,bank_z("south",2112)))[1]
+    reflection = screen_point(frame, viewport, (2112,-68,735))[1]
+    dock = page.locator(".dock").bounding_box()
+    assert dock and shore + .022 < reflection < dock["y"] / viewport["height"], (shore,reflection,dock)
+    button = page.locator('button[data-mode="moji"]')
+    assert button.get_attribute("aria-pressed") == "true"
+    assert page.evaluate("document.documentElement.scrollWidth") == viewport["width"]
+
+
 def check_desktop(browser, address, name, play_film):
     page = browser.new_page(viewport={"width": 1440, "height": 810}, accept_downloads=True)
     issues = ready(page, address)
@@ -149,7 +169,8 @@ def check_desktop(browser, address, name, play_film):
     pier = page.locator('button[data-mode="pier"]')
     north = page.locator('button[data-mode="north"]')
     south = page.locator('button[data-mode="south"]')
-    assert pier.is_hidden() and north.is_hidden() and south.is_hidden()
+    moji = page.locator('button[data-mode="moji"]')
+    assert pier.is_hidden() and north.is_hidden() and south.is_hidden() and moji.is_hidden()
     assert before["bridge"] == {
         "towers": [-348, 0, 348], "span": 936, "spans": [120, 348, 348, 120], "width": 23,
         "rises": [76.2, 93, 76.2], "cables": 236, "byTower": [72, 92, 72],
@@ -184,6 +205,10 @@ def check_desktop(browser, address, name, play_film):
     page.locator("#lights").click()
     assert page.locator("#lights").inner_text() == "黄昏"
     page.locator("#lights").click()
+
+    page.locator('[data-stop="2"]').click()
+    moji.click()
+    check_moji_view(page)
 
     page.locator('[data-stop="0"]').click()
     page.locator('button[data-mode="walk"]').click()
@@ -229,6 +254,9 @@ def check_desktop(browser, address, name, play_film):
         page.wait_for_function("document.querySelector('#film-player').currentTime>.5", timeout=13_000)
         page.locator("#film-dialog .close").click()
         page.wait_for_function("document.querySelector('#film-player').paused")
+    page.goto(address + "?view=moji", wait_until="load")
+    check_moji_view(page)
+    page.screenshot(path=QA / f"{name}-moji.jpg", type="jpeg", quality=94)
     assert not issues, issues
     page.close()
     return name
@@ -271,6 +299,12 @@ def check_mobile(browser, address):
     page.goto(address + "?view=north", wait_until="load")
     check_north_view(page)
     assert north.get_attribute("aria-pressed") == "true"
+    page.locator('[data-stop="2"]').tap()
+    page.locator('button[data-mode="moji"]').tap()
+    check_moji_view(page)
+    page.goto(address + "?view=moji", wait_until="load")
+    check_moji_view(page)
+    page.screenshot(path=QA / "mobile-moji.jpg", type="jpeg", quality=93)
     assert not issues, issues
     page.close()
 

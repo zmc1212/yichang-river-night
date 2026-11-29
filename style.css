@@ -55,8 +55,8 @@ h1 {
 .location-dot { margin-top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 12px #f4c17d; }
 .location strong { font-family: "STSong", "Songti SC", SimSun, serif; font-size: 21px; letter-spacing: .055em; }
 .location p { margin: 4px 0 0; font-size: 12px; color: #d2d6d7; }
-#stage:is([data-mode="north"],[data-mode="south"]) .location { top: 74px; bottom: auto; }
-#stage[data-mode="north"] .location { left: 4vw; right: auto; }
+#stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"]) .location { top: 74px; bottom: auto; }
+#stage:is([data-mode="north"],[data-mode="moji"]) .location { left: 4vw; right: auto; }
 .dock {
   position: absolute; bottom: max(22px,env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
   width: min(950px, 92vw); display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 20px;
@@ -125,7 +125,7 @@ h1 {
   #stage[data-station="3"] .modes { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 1px; }
   #stage[data-station="3"] .modes button { padding-inline: 4px; font-size: 11px; }
   .location { bottom: 154px; right: 3vw; padding: 5px 10px; }
-  #stage:is([data-mode="north"],[data-mode="south"]) .location { top: 61px; }
+  #stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"]) .location { top: 61px; }
   .location strong { font-size: 17px; }
   .location p { display: none; }
   .movement, .toast { bottom: 159px; }

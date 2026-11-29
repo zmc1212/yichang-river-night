@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { group, instances, randomFrom, texture } from './geometry.js';
+import { addMojiPoints, mojiFieldAt, mojiLightingGLSL, mojiSlopeLights } from './moji-lighting.js';
 
 const UP=new THREE.Vector3(0,1,0);
 const TURN=Math.PI*(3-Math.sqrt(5));
@@ -14,7 +15,7 @@ function branches(start,end,radius) {
 }
 
 export function buildVegetation(parent, mat, maps, land) {
-  const {left,max,south,hill,park,road,pathY,bankHeight}=land;
+  const {left,max,south,hill,park,road,pathY,bankHeight,mojiLighting}=land;
   const parkway=group(parent,'滨江林带与细枝叶冠');
   const random=randomFrom(78192);
   const bark=mat('滨江乔木树皮','#6c5e4f',{surface:'wood',normalMap:maps.woodNormal,
@@ -27,16 +28,32 @@ export function buildVegetation(parent, mat, maps, land) {
   const clock={value:0};
   leaves.onBeforeCompile=shader=>{
     shader.uniforms.leafClock=clock;
-    shader.vertexShader=shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float leafClock;')
+    Object.assign(shader.uniforms,mojiLighting);
+    shader.vertexShader=shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float leafClock;\nvarying vec3 mojiLeaf;')
       .replace('#include <begin_vertex>', `
         #include <begin_vertex>
+        vec4 leaf=vec4(transformed,1.0);
         #ifdef USE_INSTANCING
           vec2 rootXZ=instanceMatrix[3].xz;
           float phase=dot(rootXZ,vec2(.13,.37));
           float gust=sin(leafClock*.98+phase)+.38*sin(leafClock*2.8+phase*1.73);
           transformed.x+=gust*.037*(position.y+.48);
           transformed.z+=gust*.062*(position.y+.52);
+          leaf=instanceMatrix*vec4(transformed,1.0);
         #endif
+        mojiLeaf=(modelMatrix*leaf).xyz;
+      `);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec3 mojiLeaf;
+        ${mojiLightingGLSL}
+      `)
+      .replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        float lit=mojiLight(mojiLeaf);
+        float leafTone=dot(diffuseColor.rgb,vec3(.24,.64,.12));
+        float branch=fract(sin(dot(floor(mojiLeaf.xz/5.0),vec2(1.72,.43)))*813.25);
+        totalEmissiveRadiance+=mojiColor(mojiLeaf,branch)*lit*(.20+.48*leafTone)*(.64+.43*branch);
       `);
   };
   const stems=[], limbs=[], cards=[], shadows=[];
@@ -138,7 +155,8 @@ export function buildVegetation(parent, mat, maps, land) {
       new THREE.Color(tints[i%4]).multiplyScalar(.61+random()*.41));
   }
 
-  const woodland=[];
+  const woodland=[], hillLights=[];
+  const fixture=randomFrom(650221);
   const woodlandTints=['#75896d','#899672','#64765d','#a09b73','#7c8863'].map(color=>new THREE.Color(color));
   for(let row=0;row<50;row++)for(let col=0;col<165;col++){
     const x=1000+col*10.8+random()*9.5;
@@ -147,15 +165,21 @@ export function buildVegetation(parent, mat, maps, land) {
     const gaps=.58+.36*Math.sin(x*.019+z*.022)*Math.cos(z*.036);
     if(random()>gaps) continue;
     const width=6.4+random()*5.1, height=width*(.65+random()*.23);
-    const tip=hill(x,z)+height*.46;
+    const rootY=hill(x,z);
+    const tip=rootY+height*.46;
     const shade=woodlandTints[Math.floor(random()*woodlandTints.length)].clone().multiplyScalar(.7+random()*.42);
     const angle=random()*Math.PI;
     woodland.push({pos:[x,tip,z],scale:[width,height,1],rotation:[-.12,angle,.11],color:shade});
     woodland.push({pos:[x+.86,tip+.28,z-.83],scale:[width*.87,height*.98,1],rotation:[.18,angle+Math.PI/2,-.17],color:shade});
     woodland.push({pos:[x-.33,tip+height*.24,z+.44],scale:[width*.81,height*.79,1],
       rotation:[-.93,angle-.61,.36],color:shade});
+    const field=mojiFieldAt(x,z);
+    if(rootY>17&&field>.19&&fixture()<field*.83&&hill(x,z+8)>hill(x,z-8)-.6) {
+      hillLights.push([x+(fixture()-.5)*width*.6,rootY+height*(.49+fixture()*.36),z-width*.40,fixture()]);
+    }
   }
   instances(parkway,new THREE.PlaneGeometry(1,1),leaves,woodland);
+  addMojiPoints(parkway,hillLights.concat(mojiSlopeLights(south,hill)),mojiLighting);
 
   const stemGeo=new THREE.CylinderGeometry(.48,1,1,9,1);
   const limbGeo=new THREE.CylinderGeometry(.44,1,1,6,1);

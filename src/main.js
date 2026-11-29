@@ -7,23 +7,24 @@ import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
-import { aerialView, bankView, boatView, filmShots, filmView, navigate, northBankView, pierView, routeState, southBankView, station, stops, tourView } from './tour.js';
+import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pierView, routeState, southBankView, station, stops, tourView } from './tour.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
 const query=new URLSearchParams(location.search);
 const recording=query.has('film');
 const crossRiverViews={
-  north:{view:northBankView, title:'江北主城', note:'九码头、万达广场与宜昌国际广场。'},
-  south:{view:southBankView, title:'点军南岸', note:'从江北高处看夷陵长江大桥、江面倒影和国华锦都。'},
+  north:{view:northBankView, stop:3, title:'江北主城', note:'九码头、万达广场与宜昌国际广场。'},
+  south:{view:southBankView, stop:3, title:'点军南岸', note:'从江北高处看夷陵长江大桥、江面倒影和国华锦都。'},
+  moji:{view:mojiView, stop:2, title:'磨基山', note:'隔江看山脊点光、山顶塔灯与临江观景台。'},
 };
 const requestedView=query.get('view');
-const openShore=!recording&&Object.prototype.hasOwnProperty.call(crossRiverViews,requestedView);
+const openShore=!recording&&Object.prototype.hasOwnProperty.call(crossRiverViews,requestedView)?crossRiverViews[requestedView]:null;
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const clamp=THREE.MathUtils.clamp;
 const state={
-  progress:openShore?stops[3].mark:0, mode:openShore?requestedView:'route', playing:false, time:0, dusk:0,
+  progress:openShore?stops[openShore.stop].mark:0, mode:openShore?requestedView:'route', playing:false, time:0, dusk:0,
   yaw:0, pitch:0, walkX:-47, boatX:11,
 };
 
@@ -130,7 +131,10 @@ async function setup() {
       else button.removeAttribute('aria-current');
     });
     modeButtons.forEach(button=>{
-      if(button.dataset.mode==='pier'||crossRiverViews[button.dataset.mode]) button.hidden=i!==3;
+      const mode=button.dataset.mode;
+      const view=crossRiverViews[mode];
+      if(view) button.hidden=i!==view.stop;
+      else if(mode==='pier') button.hidden=i!==3;
       button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
     });
     document.body.classList.toggle('film-hide-title',state.mode!=='route'||state.progress>.15);

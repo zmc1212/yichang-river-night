@@ -249,13 +249,13 @@ function waterfront(parent, mat) {
 }
 
 export function buildCity(root, mat, maps) {
-  const {ground,setTerrainDusk}=buildTerrain(root,{left,max,north,south,pathY});
+  const {ground,setTerrainDusk,mojiLighting}=buildTerrain(root,{left,max,north,south,pathY});
   waterfront(root, mat);
   buildPromenade(root,mat,maps,{left,max,north,park,pathY,bankHeight});
   const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight});
-  const breeze=buildVegetation(root,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight});
-  const setDusk=dusk=>{
-    setTerrainDusk(dusk);
+  const breeze=buildVegetation(root,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
+  const setDusk=(dusk,time)=>{
+    setTerrainDusk(dusk,time);
     setSkylineDusk(dusk);
   };
   return {breeze,setDusk};

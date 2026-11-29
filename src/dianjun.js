@@ -3,6 +3,7 @@ import { hillsideHousing, mappedHousing, otherHospital, outpatient, streets, war
 import { facadeMesh, walls } from './facade-geometry.js';
 import { roomUV } from './facade-materials.js';
 import { batchStatic, beam, box, cylinder, footprintTop, grid, group, instances, mesh, randomFrom, texture, tube } from './geometry.js';
+import { mojiLookout, mojiSummit } from './moji-lighting.js';
 import data from './map.json';
 
 const profiles = {
@@ -227,14 +228,15 @@ function housingFrontages(parent,mat,ground) {
   instances(parent,new THREE.IcosahedronGeometry(1,1),tree,crowns);
 }
 
-function mojiMast(parent,mat,ground,red) {
-  const [x,z]=[2112,735];
+function mojiMast(parent,mat,ground,red,light) {
+  const [x,z]=mojiSummit;
   const base=ground(x,z);
   const steel=mat('磨基山转播塔钢材','#beb7a8',{metalness:.25,roughness:.68});
   const collar=mat('磨基山转播塔红白标记','#924f47',{roughness:.80});
   for(const dx of [-1,1]) for(const dz of [-1,1]){
     const a=[x+2.8*dx,base,z+2.8*dz], b=[x+.54*dx,base+29,z+.54*dz];
     beam(parent,steel,a,b,.17);
+    if(dz<0) beam(parent,light,[a[0],a[1]+.40,a[2]-.15],[b[0],b[1],b[2]-.15],.105);
     for(let y=3;y<28;y+=4.3){
       const low=2.8-(y-3)*.078, high=low-.33;
       beam(parent,steel,[x+low*dx,base+y,z-low*dz],[x+high*dx,base+y+4.2,z+high*dz],.078);
@@ -246,12 +248,13 @@ function mojiMast(parent,mat,ground,red) {
     box(parent,collar,x,base+y,z,size,.51,size);
   }
   cylinder(parent,steel,x,base+33.1,z,.09,.34,8.2,9);
+  cylinder(parent,light,x,base+35.35,z,.13,.17,3.5,9);
   box(parent,red,x,base+37.28,z,.44,.35,.44);
 }
 
 function parkLandmarks(parent,mat,mats,ground,railLight) {
   // OpenStreetMap node 9769156087 locates the 21 m cantilever seen from the river.
-  const [x,z]=[2358,536];
+  const [x,z]=mojiLookout;
   const y=ground(x,z)+1.22;
   const arc=Array.from({length:33},(_,i)=>{
     const theta=Math.PI*(.19+i/32*1.57);
@@ -266,10 +269,35 @@ function parkLandmarks(parent,mat,mats,ground,railLight) {
   }
   const rail=arc.map(([a,b])=>[a,y+1.12,b]);
   tube(parent,mats.silver,rail,.055);
-  tube(parent,railLight,arc.map(([a,b])=>[a,y-.12,b]),.060);
+  tube(parent,railLight,arc.map(([a,b])=>[x+(a-x)*1.042,y-.12,z+(b-z)*1.042]),.095);
   for(const [a,b] of arc) box(parent,mats.silver,a,y+.52,b,.071,1.13,.071);
   for(const side of [-1,1]){
     beam(parent,mats.concrete,[x+side*5.7,y-.6,z-2],[x+side*3,ground(x+side*3,z+12),z+12],.72,1.18);
+  }
+
+  const [peakX,peakZ]=mojiSummit;
+  const summitDeck=[[-24,-2],[-23,-10],[-17,-14],[-5,-14],[1,-9],[1,-2],[-8,1],[-18,1]]
+    .map(([dx,dz])=>[peakX+dx,peakZ+dz]);
+  const summitY=Math.max(...summitDeck.map(([px,pz])=>ground(px,pz)))+.64;
+  footprintTop(parent,summitDeck,summitY,floor);
+  for(const face of walls(facingOut(summitDeck),-1)) {
+    const {length,point,riverFacing}=face;
+    beam(parent,mats.concrete,point(0,summitY-.33,0),point(length,summitY-.33,0),.70,.36);
+    beam(parent,mats.silver,point(0,summitY+1.04,0),point(length,summitY+1.04,0),.076);
+    if(riverFacing) {
+      beam(parent,railLight,point(.08,summitY-.12,.46),point(length-.08,summitY-.12,.46),.34,.14);
+      beam(parent,railLight,point(.12,summitY+1.04,.06),point(length-.12,summitY+1.04,.06),.092);
+    }
+    const posts=Math.max(1,Math.ceil(length/1.75));
+    for(let i=0;i<posts;i++) {
+      const [a,b,c]=point(i*length/posts,summitY+.51,0);
+      box(parent,mats.silver,a,b,c,.065,1.03,.065);
+    }
+  }
+  for(const i of [0,2,4,6]) {
+    const [a,b]=summitDeck[i];
+    const foot=ground(a,b);
+    if(summitY-foot>.7) beam(parent,mats.concrete,[a,foot,b],[a,summitY-.15,b],.48);
   }
 
   const frame=group(parent,'磨基山公园大相框');
@@ -301,6 +329,8 @@ export function buildDianjun(parent,mat,mats,ground) {
   const ridgeMats={...mats,limestone,sandstone};
   const roadLamp=mat('江南大道暖白路灯','#dec4a1',{emissive:'#ffe0b7',emissiveIntensity:2.00});
   const red=mat('磨基山转播塔信号灯','#bd4346',{emissive:'#ff393b',emissiveIntensity:2.15});
+  const mastLight=mat('磨基山转播塔白光','#d0ded8',{emissive:'#ddf2ec',emissiveIntensity:1.68});
+  const parkLight=mat('磨基山观景台暖檐灯','#d5af76',{emissive:'#ffca88',emissiveIntensity:2.22});
   const map=texture(96,96,(ctx,w,h)=>{
     const spread=ctx.createRadialGradient(w*.5,h*.50,0,w*.5,h*.50,w*.50);
     spread.addColorStop(0,'rgba(245,182,116,.68)');
@@ -335,8 +365,8 @@ export function buildDianjun(parent,mat,mats,ground) {
   housingFrontages(solid,mat,ground);
   instances(town,new THREE.CylinderGeometry(.68,1,1,7),mats.metal,poles);
   instances(town,new THREE.BoxGeometry(),roadLamp,lamps);
-  mojiMast(solid,mat,ground,red);
-  parkLandmarks(solid,mat,mats,ground,coolRoof);
+  mojiMast(solid,mat,ground,red,mastLight);
+  parkLandmarks(solid,mat,mats,ground,parkLight);
   meshDraft.flush();
   batchStatic(solid);
 
@@ -347,6 +377,8 @@ export function buildDianjun(parent,mat,mats,ground) {
     sandstone.emissiveIntensity=.21*(1-.91*dusk);
     roadLamp.emissiveIntensity=2.00*(1-.91*dusk);
     red.emissiveIntensity=2.15*(1-.57*dusk);
+    mastLight.emissiveIntensity=1.68*(1-.84*dusk);
+    parkLight.emissiveIntensity=2.22*(1-.89*dusk);
     pool.opacity=.42*(1-.93*dusk);
   };
 }

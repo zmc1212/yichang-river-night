@@ -6,7 +6,7 @@ import data from './map.json';
 export const stops = [
   {title:'镇江阁', sub:'从江面看古阁，切到航拍看建行大厦和沿江楼群。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
-  {title:'长江夜航', sub:'上船，顺着水纹看向点军一侧的磨基山。', mark:.51, boatX:1628, channel:.37},
+  {title:'长江夜航', sub:'选「磨基山」，隔江看山脊灯光和临江观景台。', mark:.51, boatX:1628, channel:.37},
   {title:'夷陵长江大桥', sub:'选「北岸」看九码头与万达，选「南岸」隔江看点军。', mark:.78, boatX:2638, channel:.50},
 ];
 
@@ -109,6 +109,17 @@ export function northBankView(aspect) {
     // The river view has no close geometry, so a farther near plane preserves facade depth precision.
     near:18,
     fogDensity:.000255,
+  };
+}
+
+export function mojiView(aspect) {
+  const wide=clamp((aspect-.46)/1.12,0,1);
+  return {
+    eye:vector([2420,49,-41],[2440,34,-114],wide),
+    target:vector([2088,69,766],[2040,64,764],wide),
+    horizontalFov:lerp(41,56,wide),
+    near:8,
+    fogDensity:.000205,
   };
 }
 
