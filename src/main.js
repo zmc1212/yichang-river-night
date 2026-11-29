@@ -22,6 +22,7 @@ const crossRiverViews={
 const requestedView=query.get('view');
 const openShore=!recording&&Object.prototype.hasOwnProperty.call(crossRiverViews,requestedView)?crossRiverViews[requestedView]:null;
 const openWalk=!recording&&requestedView==='walk';
+const openWalkStop=openWalk?walkStops.find(stop=>stop.key===query.get('stop')):null;
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const mojiColorButtons=[...document.querySelectorAll('[data-moji-color]')];
@@ -29,7 +30,7 @@ const clamp=THREE.MathUtils.clamp;
 const state={
   progress:openWalk?stops[3].mark:openShore?stops[openShore.stop].mark:0,
   mode:openWalk?'walktour':openShore?requestedView:'route', playing:false, time:0, dusk:0,
-  yaw:0, pitch:0, walkX:-47, walkDistance:0, boatX:11,
+  yaw:0, pitch:0, walkX:-47, walkDistance:openWalkStop?.distance??0, boatX:11,
 };
 
 async function setup() {
@@ -120,7 +121,7 @@ async function setup() {
 
   function getView() {
     const route=routeState(state.progress,state.time);
-    if(state.mode==='walktour') return {...route,...waterfrontWalkView(state.walkDistance)};
+    if(state.mode==='walktour') return {...route,...waterfrontWalkView(state.walkDistance,camera.aspect)};
     if(state.mode==='walk') return {...route,...bankView(state.walkX)};
     if(state.mode==='aerial') return {...route,...aerialView(state.progress,camera.aspect)};
     if(state.mode==='pier') return {...route,...pierView()};

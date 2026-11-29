@@ -77,7 +77,7 @@ export function bankView(x, angle=0) {
   return aim([x,pathY+1.71,z],[x+Math.cos(heading)*37,pathY+3.3,z+Math.sin(heading)*37],62);
 }
 
-export function waterfrontWalkView(distance) {
+export function waterfrontWalkView(distance,aspect) {
   const x=walkX(distance), z=walkZ(x);
   const eye=[x,walkGround(x,z)+1.68,z];
   const nextX=x-27, nextZ=walkZ(nextX);
@@ -87,7 +87,8 @@ export function waterfrontWalkView(distance) {
   const reach=neighbor?Math.min(82,Math.abs(neighbor.distance-stop.distance)*.5):82;
   const scenic=1-THREE.MathUtils.smoothstep(Math.abs(distance-stop.distance),8,reach);
   const walkingDirection=new THREE.Vector3(nextX-x,walkGround(nextX,nextZ)+2.48-eye[1],nextZ-z).normalize();
-  const scenicDirection=new THREE.Vector3(stop.look[0]-x,stop.look[1]-eye[1],stop.look[2]-z).normalize();
+  const [lookX,lookY,lookZ]=(aspect<.84?stop.narrowLook:null)??stop.look;
+  const scenicDirection=new THREE.Vector3(lookX-x,lookY-eye[1],lookZ-z).normalize();
   const target=walkingDirection.lerp(scenicDirection,scenic).multiplyScalar(40).add(new THREE.Vector3(...eye));
   return {...aim(eye,target.toArray(),56+4*scenic),near:.13,fogDensity:.00038};
 }

@@ -103,7 +103,7 @@ def check_waterfront_walk(page, name):
     assert abs(under["camera"][1] - past["camera"][1]) < .12, (under, past)
     stops.get_by_text("胜利四路").click()
     hotel = shore_frame(page, "walktour")
-    assert hotel["camera"][0] == 2324 and hotel["direction"][1] > .16, hotel
+    assert abs(hotel["camera"][0] - 2282) < .02 and hotel["direction"][1] > .21, hotel
     assert stage.locator('[aria-current="location"]').inner_text() == "胜利四路"
     page.screenshot(path=QA / f"{name}-walk-hotel.jpg", type="jpeg", quality=93)
     stops.last.click()
@@ -318,6 +318,10 @@ def check_desktop(browser, address, name, play_film):
     page.screenshot(path=QA / f"{name}-moji.jpg", type="jpeg", quality=94)
     page.goto(address + "?view=walk", wait_until="load")
     check_waterfront_walk(page,name)
+    if name == "http":
+        page.goto(address + "?view=walk&stop=hotel", wait_until="load")
+        assert abs(shore_frame(page, "walktour")["camera"][0] - 2282) < .02
+        assert page.locator("#place").inner_text() == "宜昌国际大酒店"
     assert not issues, issues
     page.close()
     return name

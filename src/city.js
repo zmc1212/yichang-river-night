@@ -187,7 +187,7 @@ function waterfront(parent, mat) {
       const size=1.27+Math.cos(x*.09)*.21;
       glow.scale.set(size,size,1);
       shore.add(glow);
-    }else if(x<1045||x>1111){
+    }else if(x<1034||x>1137){
       poles.push({pos:[x,pathY+2.22,z],scale:[.095,4.40,.095]});
       lamps.push({pos:[x,pathY+4.45,z-.16],scale:[.19,.12,.58]});
     }
@@ -209,7 +209,7 @@ function waterfront(parent, mat) {
     beam(shore,rim,[x,pathY-.121,lane],[x+6,pathY-.121,laneNext],.065,.076);
     const edge=park(x)+4.88;
     markers.push({pos:[x,pathY-.06,edge],scale:[1.1,.075,.063]});
-    if((x<-45||x>61)&&(x<1045||x>1111))glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
+    if((x<-45||x>61)&&(x<1034||x>1137))glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
   }
   for(let x=3331;x<4240;x+=28.7) {
     const z=road(x)+(x<3555?-13.1:12.9), y=pathY+7.1;

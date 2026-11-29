@@ -1,8 +1,7 @@
-import * as THREE from 'three';
 import { facadeMesh, outwardOutline, walls } from './facade-geometry.js';
 import { roomUV } from './facade-materials.js';
-import { batchStatic, box, cylinder, footprintTop, group, randomFrom } from './geometry.js';
-import { facadeSign } from './wujia-waterfront.js';
+import { batchStatic, box, footprintTop, group, randomFrom } from './geometry.js';
+import { buildInternationalHotel } from './international-hotel.js';
 import map from './map.json';
 
 const hotelPodium=1077196996, hotelTower=1077196997;
@@ -120,105 +119,6 @@ function streetFacade(solid,draw,shared,mats,outline,base,style,floors,id) {
   }
 }
 
-function internationalHotel(solid,draw,shared,mats,podium,tower,base) {
-  const podiumTop=base+17.6;
-  const podiumFaces=walls(outwardOutline(podium));
-  const entrance=podiumFaces.filter(face=>face.riverFacing).sort((a,b)=>b.length-a.length)[0];
-  for(const face of podiumFaces) {
-    const length=face.length;
-    draw.panel(face,mats.hotelStone,0,base-.20,length,base-.02);
-    draw.panel(face,mats.hotelStone,0,base+5.78,length,podiumTop);
-    draw.band(face,shared.sandstone,0,podiumTop-.27,length,podiumTop+.25,-.047,.29);
-    draw.band(face,shared.sandstone,0,base+6.05,length,base+6.38,-.05,.18);
-    const bays=Math.max(1,Math.round(length/5.7));
-    const random=randomFrom(Math.round(length*430));
-    for(let i=0;i<bays;i++) {
-      const w=length/bays, x=w*i;
-      retail(draw,face,shared,mats,mats.hotelStone,x,w,base,base+5.8,random,false);
-      if(i%3!==1) draw.panel(face,shared.unlit,x+.67,base+8.56,x+w-.67,base+10.78,.016,roomUV(2));
-    }
-  }
-  if(entrance) {
-    const center=entrance.length*.55, width=Math.min(entrance.length*.88,24.8);
-    draw.band(entrance,mats.jade[1],center-width*.5,base+9.36,center+width*.5,podiumTop-.31,0,.13);
-    for(let i=-4;i<=4;i++) {
-      const x=center+i*width/9;
-      draw.panel(entrance,shared.windowAluminum,x-.024,base+9.36,x+.024,podiumTop-.35,.15);
-    }
-    draw.band(entrance,mats.crownSilver,center-width*.54,base+5.05,center+width*.54,base+5.53,-.01,2.6);
-    draw.panel(entrance,mats.hotelGlow,center-width*.46,base+5.08,center+width*.46,base+5.15,2.605);
-    facadeSign(draw,entrance,'国际大酒店',center,base+13.45,width*.82,2.0,'#edce92',.175);
-    facadeSign(draw,entrance,'INTERNATIONAL HOTEL',center,base+11.95,width*.89,.78,'#d7d8bb',.176);
-  }
-  footprintTop(solid,podium,podiumTop,shared.roof);
-
-  const center=planCenter(tower), unit=3.08, begin=base+16.6, shaftTop=begin+22*unit;
-  for(const [edge,face] of walls(outwardOutline(tower)).entries()) {
-    const length=face.length, sections=Math.max(2,Math.round(length/2.24));
-    const bay=length/sections;
-    const random=randomFrom(9021+edge*799);
-    draw.panel(face,mats.jade[0],0,begin,length,shaftTop,-.013);
-    for(let floor=0;floor<22;floor++) {
-      const lower=begin+floor*unit;
-      for(let pane=0;pane<sections;pane++) {
-        const x=pane*bay;
-        const on=random()<.11+.12*Math.pow(Math.sin(floor*.35+edge),2);
-        draw.panel(face,mats.jade[(pane+floor+edge)%3],x+.049,lower+.33,x+bay-.049,lower+unit-.26,.014);
-        if(on) draw.panel(face,mats.hotelWindows,x+.10,lower+.61,x+bay-.10,lower+unit-.32,.025,
-          roomUV(9+Math.floor(random()*7)));
-      }
-      draw.panel(face,shared.silver,0,lower+unit-.247,length,lower+unit-.210,.041);
-    }
-    for(let i=0;i<=sections;i++) {
-      const x=i*bay, pair=i===0||i===sections||((i===2||i===sections-2)&&length>16);
-      draw.band(face,pair?mats.crownSilver:shared.windowAluminum,Math.max(0,x-(pair?.35:.041)),begin,
-        Math.min(length,x+(pair?.35:.041)),shaftTop+.06,-.03,pair?.50:.055,shared.recess);
-    }
-  }
-
-  let crownY=shaftTop;
-  for(const [index,scale] of [1,.86,.73].entries()) {
-    const tier=tower.map(([x,z])=>[THREE.MathUtils.lerp(center[0],x,scale),THREE.MathUtils.lerp(center[1],z,scale)]);
-    const roof=crownY+(index===0?2:1)*unit;
-    for(const face of walls(outwardOutline(tier))) {
-      draw.panel(face,mats.crownSilver,0,crownY-.025,face.length,roof);
-      const panes=Math.max(1,Math.round(face.length/4.25));
-      const bay=face.length/panes;
-      for(let i=0;i<panes;i++) {
-        const x=i*bay, glass=mats.jade[(i+index)%3];
-        draw.panel(face,glass,x+.61,crownY+.85,x+bay-.51,crownY+2.58,.023);
-        if(index===0) draw.panel(face,glass,x+.68,crownY+unit+.73,x+bay-.60,roof-.69,.023);
-      }
-    }
-    footprintTop(solid,tier,roof,shared.roof);
-    crownY=roof;
-  }
-  const cx=center[0]+2.45, cz=center[1]+3.35, crownWidth=12.9;
-  cylinder(solid,mats.crownSilver,cx,crownY+.56,cz,crownWidth*.90,crownWidth*.84,1.20,48);
-  cylinder(solid,mats.crownSilver,cx,crownY+1.48,cz,crownWidth,crownWidth*.98,.72,48);
-  cylinder(solid,mats.jade[1],cx,crownY+3.31,cz,crownWidth*.975,crownWidth*.975,2.93,56);
-  cylinder(solid,mats.crownSilver,cx,crownY+5.15,cz,crownWidth*.96,crownWidth,.79,48);
-  cylinder(solid,mats.crownSilver,cx,crownY+6.29,cz,crownWidth*.91,crownWidth*.96,1.54,48);
-  cylinder(solid,shared.roof,cx,crownY+7.65,cz,3.1,3.86,1.26,24);
-  const ring=Array.from({length:56},(_,i)=>{
-    const angle=i*Math.PI/28;
-    return [cx+Math.cos(angle)*crownWidth,cz+Math.sin(angle)*crownWidth];
-  });
-  for(const [index,face] of walls(outwardOutline(ring)).entries()) {
-    draw.panel(face,shared.windowAluminum,0,crownY+1.87,.028,crownY+4.75,.016);
-    if(index%7===2||index%7===3) draw.panel(face,mats.hotelWindows,.11,crownY+2.01,face.length-.15,
-      crownY+4.64,.012,roomUV(14));
-  }
-  const sign='宜昌国际大酒店';
-  for(const [i,character] of [...sign].entries()) {
-    const angle=Math.PI*.5-(i-3)*.206;
-    const face=walls([angle-.095,angle+.095].map(a=>[
-      cx+Math.cos(a)*crownWidth*.952,cz+Math.sin(a)*crownWidth*.952,
-    ]))[0];
-    facadeSign(draw,face,character,face.length*.5,crownY+5.70,face.length*.87,1.18,'#d77b76',.067);
-  }
-}
-
 export function buildWalkBuildings(parent,mat,shared,ground) {
   const solid=group(parent,'滨江步行沿线首排建筑');
   const draw=facadeMesh(solid);
@@ -229,18 +129,10 @@ export function buildWalkBuildings(parent,mat,shared,ground) {
     oldStone:stone('二马路老房灰石窗台','#aca18a'),
     housing:palette('滨江首排住宅外墙',['#bab3a0','#b0a394','#a9afb0','#a18d80']),
     masonry:palette('沿江中低层外墙',['#aba091','#c3b69e','#8f9290','#9e8877']),
-    hotelStone:stone('国酒裙房粉米石材','#ad9d8e'),
-    crownSilver:stone('国酒白色石材及圆顶','#bbb9ad'),
-    jade:['#3d675e','#467d6e','#557a73'].map((color,i)=>mat(`国酒墨绿玻璃 ${i+1}`,color,{
-      metalness:.35,roughness:.31+i*.035,envMapIntensity:1.12,emissive:'#477967',emissiveIntensity:.18,
-    })),
-    hotelWindows:shared.rooms.clone(),
     shopWindows:shared.rooms.clone(),
     shopFronts:palette('底商雨檐',['#504843','#3f4a50','#705949','#49524a']),
     shopLight:mat('临街店铺灯槽','#bfb098',{emissive:'#e3ba86',emissiveIntensity:.70}),
-    hotelGlow:mat('国酒入口暖白檐灯','#edd4ad',{emissive:'#e7b471',emissiveIntensity:1.34}),
   };
-  mats.hotelWindows.color.set('#95b19f');
   mats.shopWindows.color.set('#9d978c');
   for(const [outline, , ,id] of map.buildings) {
     const profile=frontRow.get(id);
@@ -249,16 +141,13 @@ export function buildWalkBuildings(parent,mat,shared,ground) {
     streetFacade(solid,draw,shared,mats,outline,Math.max(9.24,ground(x,z)+.035),...profile,id);
   }
   const podium=map.buildings.find(([, , ,id])=>id===hotelPodium)[0];
-  const tower=map.buildings.find(([, , ,id])=>id===hotelTower)[0];
   const [x,z]=planCenter(podium);
-  internationalHotel(solid,draw,shared,mats,podium,tower,Math.max(9.24,ground(x,z)+.035));
+  const setHotelDusk=buildInternationalHotel(parent,mat,shared,podium,Math.max(9.24,ground(x,z)+.035));
   batchStatic(solid);
   draw.flush();
   return dusk=>{
-    for(const glass of mats.jade) glass.emissiveIntensity=.18*(1-.60*dusk);
-    mats.hotelWindows.emissiveIntensity=.68*(1-.85*dusk);
+    setHotelDusk(dusk);
     mats.shopWindows.emissiveIntensity=.52*(1-.82*dusk);
     mats.shopLight.emissiveIntensity=.70*(1-.93*dusk);
-    mats.hotelGlow.emissiveIntensity=1.34*(1-.92*dusk);
   };
 }
