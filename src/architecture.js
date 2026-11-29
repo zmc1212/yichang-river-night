@@ -58,10 +58,10 @@ function backgroundWalls(parent, poly, base, floors, style, seed, material) {
   mesh(parent,geometry,material);
 }
 
-export function buildSkyline(parent,mat,maps,{north,pathY}) {
+export function buildSkyline(parent,mat,maps,{north,pathY,ground}) {
   const blocks=group(parent,'滨江后街与远岸楼群');
   const materials=styles.map(style=>new THREE.MeshStandardMaterial({
-    map:maps.facade,emissiveMap:maps.windows,emissive:'#f5e3cc',emissiveIntensity:1.02,
+    map:maps.facade,emissiveMap:maps.windows,emissive:'#f5e3cc',emissiveIntensity:1.28,
     color:style.color,roughness:.75,side:THREE.DoubleSide,
   }));
   const roofMat=mat('沿江背景屋面','#51565a',{roughness:.88});
@@ -75,7 +75,7 @@ export function buildSkyline(parent,mat,maps,{north,pathY}) {
     const visibleHeight=nearPavilion?Math.min(height,31):height;
     const style=visibleHeight<25 && type!==2 ? 3 : typeByMap[type];
     const floors=Math.max(1,Math.round(visibleHeight/styles[style].course));
-    const base=pathY+Math.max(0,inland-210)*.013;
+    const base=Math.max(pathY+Math.max(0,inland-210)*.013,ground(x,z)+.03);
     backgroundWalls(blocks,outline,base,floors,style,Math.floor(x+z+type),materials[style]);
     footprintTop(blocks,outline,base+floors*styles[style].course+.022,roofMat);
   }

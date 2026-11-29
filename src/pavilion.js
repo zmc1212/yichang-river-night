@@ -10,7 +10,7 @@ export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style
   });
   const trim = set.mat(`檐口 ${style}`, pavilion ? '#a3854f' : '#534a3f', {
     surface: 'wood', roughness: .76, metalness: pavilion ? .19 : 0,
-    emissive: pavilion ? '#c4712f' : '#000000', emissiveIntensity: pavilion ? .48 : 0,
+    emissive: pavilion ? '#d08b47' : '#000000', emissiveIntensity: pavilion ? .72 : 0,
   });
   const edge = set.mat(`滴水瓦 ${style}`, pavilion ? '#a68151' : '#66574a', { surface: 'tile', roughness:.78 });
   const rafters = set.mat(`椽木 ${style}`, pavilion ? '#96593b' : '#5a4638', {
@@ -18,7 +18,7 @@ export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style
   });
   const ridge = set.mat('正脊浅色琉璃', '#d1ad78', { surface: 'tile', emissive:'#d99750',emissiveIntensity:.34 });
   const panel = set.mat('山花粉墙与木板', '#d8bc93', { surface: 'wood',roughness:.88,side:THREE.DoubleSide });
-  const strip = set.mat('檐口下沿照明', '#d8a168', { emissive:'#ffc26d', emissiveIntensity:1.68 });
+  const strip = set.mat('檐口下沿照明', '#e3b372', { emissive:'#ffbf73', emissiveIntensity:3.0 });
   const halfWidth = width / 2, halfDepth = depth / 2;
   const hip = gabled ? .55 : 1;
   const shoulder = 1 - hip * .39;
@@ -38,7 +38,7 @@ export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style
     tube(parent, trim, eave, width * .0066);
     if (pavilion) {
       const line = eave.map(([px, py, pz]) => [px + (x-px)*.013, py-.134, pz+(z-pz)*.023]);
-      tube(parent, strip, line, width * .0021);
+      tube(parent, strip, line, width * .00285);
     }
     if (!ribs) continue;
     const count = Math.round((face < 2 ? width : depth) / (pavilion ? .275 : .38));
@@ -171,7 +171,7 @@ function steps(parent, material, x, top, front, w, run, count) {
 }
 
 function lantern(set, parent, x, y, z, radius) {
-  const silk = set.mat('朱红灯笼', '#bd4b29', { emissive: '#c74323', emissiveIntensity: .59, roughness: .74 });
+  const silk = set.mat('朱红灯笼', '#bd4b29', { emissive: '#d04a22', emissiveIntensity: .87, roughness: .74 });
   const ribs = set.mat('灯笼篾条', '#a45130', { roughness:.72 });
   const gold = set.mat('灯笼铜箍', '#c08d48', { metalness: .32 });
   orb(parent, silk, x, y, z, radius, radius * 1.07, radius);
@@ -204,7 +204,7 @@ function parchment(index) {
     }
   });
   return new THREE.MeshStandardMaterial({name:'格扇透纸与室内光',map:glow,emissiveMap:glow,
-    color:'#d3b691',emissive:'#ffd7a4',emissiveIntensity:[1.08,.73,1.26,.35][index],roughness:.96});
+    color:'#d3b691',emissive:'#ffd7a4',emissiveIntensity:[1.32,.86,1.53,.39][index],roughness:.96});
 }
 
 function plinthRelief(set, parent, run, depth, frontStairs) {

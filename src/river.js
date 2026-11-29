@@ -12,19 +12,13 @@ float noise2(vec2 p) {
   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),
     mix(hash(i+vec2(0,1)),hash(i+1.0),u.x),u.y);
 }
-float fbm(vec2 p) {
-  mat2 r = mat2(.80,.60,-.60,.80);
-  float v = 0.0, w = .53;
-  for (int i = 0; i < 4; i++) { v += noise2(p) * w; p = r*p*2.13 + 7.3; w *= .48; }
-  return v;
-}
 `;
 
-export function addSky(scene) {
+export function addSky(scene, photograph) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: { dusk: { value: .0 } },
+    uniforms: { dusk: { value: 0 }, photograph: { value: photograph } },
     vertexShader: `
       varying vec3 skyPoint;
       void main() {
@@ -36,23 +30,25 @@ export function addSky(scene) {
     fragmentShader: `
       varying vec3 skyPoint;
       uniform float dusk;
-      ${noise}
+      uniform sampler2D photograph;
       void main() {
         vec3 d = normalize(skyPoint - cameraPosition);
         float elevation = max(d.y, 0.0);
         float west = pow(max(0.0, dot(normalize(vec2(d.x, d.z) + vec2(.0001)), vec2(-.97,.243))), 3.2);
-        vec3 upper = mix(vec3(.012,.018,.039), vec3(.033,.055,.104), dusk);
-        vec3 horizon = mix(vec3(.044,.052,.078), vec3(.099,.121,.180), dusk);
+        vec3 upper = mix(vec3(.014,.020,.046), vec3(.032,.058,.114), dusk);
+        vec3 horizon = mix(vec3(.052,.065,.096), vec3(.113,.138,.202), dusk);
         vec3 sunset = mix(vec3(.049,.022,.010), vec3(.31,.111,.044), dusk);
         vec3 color = mix(horizon, upper, 1.0 - exp(-elevation * 4.5));
         color += sunset * west * exp(-elevation * 7.8);
         float cityGlow = smoothstep(.02,.88,d.x*.31-d.z*.61+.38) * exp(-elevation*7.5);
-        color += vec3(.029,.019,.021) * cityGlow;
-        vec2 uv = d.xz / (max(.018, d.y) + .19);
-        vec2 cloud = uv * vec2(2.8,6.8) + vec2(3.7,1.9);
-        float vapor = fbm(cloud + 1.65 * vec2(fbm(cloud*.44),fbm(cloud*.41+13.6)));
-        float layer = smoothstep(.41,.70,vapor) * smoothstep(-.025,.14,d.y) * (1.0 - smoothstep(.45,1.0,d.y));
-        color = mix(color, color * .54 + vec3(.007,.006,.012) + sunset * .30 * west, layer * .65);
+        color += vec3(.042,.024,.016) * cityGlow;
+        vec2 azimuth = vec2(fract(atan(d.z,d.x)*.159155+.13),asin(clamp(d.y,-1.,1.))*.318310+.5);
+        vec3 captured = texture2D(photograph,azimuth).rgb;
+        float luma = dot(captured,vec3(.2126,.7152,.0722));
+        vec3 clouds = captured/(.95+luma);
+        vec3 tint = mix(vec3(.63,.76,1.06),vec3(.88,.91,1.00),dusk);
+        vec3 photo = clouds*tint*mix(.081,.183,dusk);
+        color = mix(color,photo,.74);
         gl_FragColor = vec4(color, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -161,7 +157,7 @@ export function addRiver(scene, renderer) {
 
         vec2 slope=surfaceSlope(current,fine,footprint);
         slope+=vec2(sign(across),-.37)*((hullWave-innerWave)*.37+bowWash*.38);
-        float amplitude=(.022+view.y*.045)*distortion;
+        float amplitude=(.019+view.y*.041)*distortion;
         vec3 normal=normalize(vec3(slope.x*amplitude,1.,slope.y*amplitude));
         vec3 ray=reflect(-view,normal);
         vec4 roughProjection=reflectedTransform*vec4(ray,0.);
@@ -169,8 +165,8 @@ export function addRiver(scene, renderer) {
         vec2 uv=roughProjection.xy/max(.0001,roughProjection.w);
         vec2 boundaryUV=min(flatUV,1.-flatUV);
         uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
-        float mip=.8+min(2.9,footprint*.47)+.45*broad;
-        vec2 kernel=texel*vec2(1.8+broad*2.5,4.8+broad*7.7)*(.88+.55*view.y);
+        float mip=.66+min(2.7,footprint*.45)+.75*broad;
+        vec2 kernel=texel*vec2(1.54+broad*2.2,5.6+broad*8.4)*(.91+.58*view.y);
         vec3 sharp=mirrorColor(uv,mip);
         vec3 spread=mirrorColor(uv+vec2(0.,kernel.y*1.72),mip+1.22)*.24;
         spread+=mirrorColor(uv-vec2(0.,kernel.y*1.72),mip+1.22)*.24;
@@ -181,7 +177,7 @@ export function addRiver(scene, renderer) {
         float fresnel=.027+.973*pow(1.-clamp(dot(view,normal),0.,1.),4.52);
         float ripple=clamp(.78+.32*broad+flecks*fine*.15,.65,1.15);
         vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
-        vec3 color=darkWater + light*(.37+.61*fresnel)*ripple*vec3(1.025,.98,.95);
+        vec3 color=darkWater + light*(.45+.60*fresnel)*ripple*vec3(1.043,.99,.966);
         color+=vec3(.065,.084,.093)*(foam*.53+wash*.44+bowWash*fine*.41);
         float fog=1.-exp(-distanceToEye*.00020);
         color=mix(color,mix(vec3(.027,.033,.048),vec3(.072,.089,.121),dusk),fog*.71);

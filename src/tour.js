@@ -4,7 +4,7 @@ import { north, park, pathY } from './city.js';
 
 export const stops = [
   {title:'镇江阁', sub:'从江面看四层飞檐和沿江灯火。', mark:0, boatX:-62, channel:.026},
-  {title:'滨江步道', sub:'顺着石栏往前走，听江水拍岸。', mark:.24, boatX:96, channel:.155},
+  {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
   {title:'长江夜航', sub:'上船，顺着水纹看向点军一侧的磨基山。', mark:.51, boatX:1628, channel:.37},
   {title:'夷陵长江大桥', sub:'三座倒 Y 形桥塔，把城市两岸连在一起。', mark:.78, boatX:2638, channel:.50},
 ];
@@ -24,37 +24,39 @@ export function station(progress) {
   return Math.max(0,stops.findLastIndex(stop=>progress>=stop.mark-1e-6));
 }
 
-const tracks=[
-  [aim([-54,22.8,169],[-13,21.5,4],43),aim([-37,23.8,164],[-5,22,4],43)],
-  [aim([42,11.08,park(42)-1],[-4,19,-1],59),aim([36,11.1,park(36)-1],[-4,19,-1],58)],
-  [aim([1470,28,302],[1651,23,397],53),aim([1541,32,316],[1821,22,432],53)],
-  [aim([2110,81,195],[2745,42,44],51),aim([2250,68,166],[2758,44,51],53)],
+const track=[
+  {mark:0, view:aim([-55,17.2,171],[-14,25.3,5],43), boat:-62, channel:.026},
+  {mark:.105, view:aim([-24,16.6,148],[-2,24.4,5],45), boat:-29, channel:.038},
+  {mark:.176, view:aim([44,15.2,park(44)+23],[-2,19.5,4],56), boat:38, channel:.097},
+  {mark:.24, view:aim([127,11.6,park(127)+1.4],[68,15.7,park(68)-2],57), boat:96, channel:.155},
+  {mark:.32, view:aim([157,13.2,park(157)+5],[92,16.1,park(92)-2],61), boat:208, channel:.181},
+  {mark:.403, view:aim([531,47,274],[821,31,508],57), boat:702, channel:.274},
+  {mark:.51, view:aim([1442,24,321],[1749,22,576],56), boat:1628, channel:.37},
+  {mark:.618, view:aim([1695,34,351],[2035,26,566],55), boat:1864, channel:.43},
+  {mark:.70, view:aim([1855,57,290],[2340,40,72],53), boat:2185, channel:.47},
+  {mark:.78, view:aim([2110,81,195],[2745,42,44],51), boat:2638, channel:.50},
+  {mark:.843, view:aim([2485,37,249],[2770,35,117],55), boat:2702, channel:.56},
+  {mark:.924, view:aim([2824,12,258],[2858,25,105],62), boat:2788, channel:.58},
+  {mark:1, view:aim([3132,129,423],[2709,42,46],53), boat:2890, channel:.57},
 ];
 
+function routeInterval(progress) {
+  const index=Math.min(track.length-2,track.findLastIndex(key=>key.mark<=progress));
+  const a=track[Math.max(0,index)], b=track[Math.max(0,index)+1];
+  return {a,b,u:clamp((progress-a.mark)/(b.mark-a.mark),0,1)};
+}
+
 export function tourView(progress) {
-  const index=station(progress);
-  const stop=stops[index], end=stops[index+1]?.mark??1;
-  const amount=smooth(clamp((progress-stop.mark)/(end-stop.mark),0,1));
-  if (index===3 && progress>=.86) {
-    const start=progress<.945?.86:.945;
-    const end=progress<.945?.945:1;
-    const shot=progress<.945?filmShots.crossing:filmShots.closing;
-    return {...blend(shot.a,shot.b,smooth((progress-start)/(end-start))),index};
-  }
-  const [start,finish]=tracks[index];
-  return {...blend(start,finish,amount), index};
+  const {a,b,u}=routeInterval(progress);
+  return {...blend(a.view,b.view,smooth(u)),index:station(progress)};
 }
 
 export function routeState(progress, time) {
-  const s=stops[station(progress)];
-  const start=s.mark;
-  const next=stops[stops.indexOf(s)+1]?.mark??1;
-  const u=clamp((progress-start)/(next-start),0,1);
-  const shot=progress>=.945?filmShots.closing:progress>=.86?filmShots.crossing:null;
+  const {a,b,u}=routeInterval(progress);
   return {
     time,
-    boatX:shot?shot.boatX+24*u:s.boatX+u*[54,87,202,120][stops.indexOf(s)]+.62*(time%100),
-    channel:shot?.channel??s.channel,
+    boatX:lerp(a.boat,b.boat,u)+31*(1-Math.exp(-time*.026)),
+    channel:lerp(a.channel,b.channel,u),
   };
 }
 
@@ -80,11 +82,11 @@ export function aerialView(progress) {
 }
 
 export const filmShots = {
-  opening: {progress:.043, a:tracks[0][0], b:tracks[0][1], boatX:-62, channel:.026},
+  opening: {progress:.043, a:aim([-54,22.8,169],[-13,21.5,4],43), b:aim([-37,23.8,164],[-5,22,4],43), boatX:-62, channel:.026},
   pavilion: {progress:.11, a:aim([40,22,83],[-6,24,7],49), b:aim([31,20,69],[-5,24,5],48), boatX:71, channel:.10},
   shore: {progress:.29, a:aim([46,11.04,park(46)-3.1],[-5,17,-1],62), b:aim([35,11.40,park(35)-2.6],[-4,18,-1],62), boatX:117, channel:.13},
   wake: {progress:.59,a:aim([1428,23,302],[1543,14,396],51),b:aim([1473,25,307],[1563,13,392],52),boatX:1530,channel:.388, speed:5},
-  bridge: {progress:.81,a:tracks[3][0],b:tracks[3][1],boatX:2567,channel:.54, speed:5.4},
+  bridge: {progress:.81,a:aim([2110,81,195],[2745,42,44],51),b:aim([2250,68,166],[2758,44,51],53),boatX:2567,channel:.54, speed:5.4},
   crossing: {progress:.88,a:aim([2714,12,278],[2754,30,111],66),b:aim([2845,13,254],[2932,27,15],64),boatX:2765,channel:.58, speed:4.4},
   closing: {progress:.972,a:aim([2220,159,423],[2690,32,-20],52),b:aim([2242,181,457],[2696,27,-21],54),boatX:2852,channel:.54, speed:4.1},
 };

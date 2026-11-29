@@ -3,6 +3,7 @@
 import functools
 import http.server
 import json
+import math
 import os
 import struct
 import sys
@@ -81,6 +82,14 @@ def check_desktop(browser, address, name, play_film):
     page.wait_for_function("document.querySelector('#sound').getAttribute('aria-pressed')==='true'")
     page.locator("#sound").click()
     page.wait_for_function("document.querySelector('#sound').getAttribute('aria-pressed')==='false'")
+
+    def camera_at(progress):
+        page.locator("#progress").evaluate("(el,p)=>{el.value=p;el.dispatchEvent(new Event('input',{bubbles:true}));}", progress)
+        return page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(riverNight.frame().camera))))")
+
+    for mark in (240, 510, 780):
+        assert math.dist(camera_at(mark-1),camera_at(mark+1)) < 2.0
+    assert camera_at(906)[1] < 18
 
     page.locator('[data-stop="0"]').click()
     page.locator("#play").click()

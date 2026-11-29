@@ -119,10 +119,10 @@ export function facadeMaterials(mat) {
     silver:mat('幕墙铝板包边','#6e7b7f',{roughness:.41,metalness:.33}),
     graphite:mat('幕墙深色背漆玻璃','#293840',{roughness:.36,metalness:.34}),
     rooftop:mat('屋顶通风百叶','#484f54',{roughness:.63,metalness:.20}),
-    cyan:light('幕墙冷青灯','#67b8d1',2.15),
-    cool:light('幕墙蓝色弱灯','#458cb1',1.29),
+    cyan:light('幕墙冷青灯','#67b8d1',2.36),
+    cool:light('幕墙蓝色弱灯','#458cb1',1.46),
     glassWash:light('幕墙泛光','#335f82',.66),
-    amber:light('暖白檐下光源','#e6b481',1.31),
+    amber:light('暖白檐下光源','#e6b481',1.59),
     stoneGlow:light('立面石材灯光','#a88759',.61),
   };
 }

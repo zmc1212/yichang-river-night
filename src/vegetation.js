@@ -138,6 +138,25 @@ export function buildVegetation(parent, mat, maps, land) {
       new THREE.Color(tints[i%4]).multiplyScalar(.61+random()*.41));
   }
 
+  const woodland=[];
+  const woodlandTints=['#75896d','#899672','#64765d','#a09b73','#7c8863'].map(color=>new THREE.Color(color));
+  for(let row=0;row<50;row++)for(let col=0;col<165;col++){
+    const x=1000+col*10.8+random()*9.5;
+    const setback=34+row*11.2+random()*9;
+    const z=south(x)+setback;
+    const gaps=.58+.36*Math.sin(x*.019+z*.022)*Math.cos(z*.036);
+    if(random()>gaps) continue;
+    const width=6.4+random()*5.1, height=width*(.65+random()*.23);
+    const tip=hill(x,z)+height*.46;
+    const shade=woodlandTints[Math.floor(random()*woodlandTints.length)].clone().multiplyScalar(.7+random()*.42);
+    const angle=random()*Math.PI;
+    woodland.push({pos:[x,tip,z],scale:[width,height,1],rotation:[-.12,angle,.11],color:shade});
+    woodland.push({pos:[x+.86,tip+.28,z-.83],scale:[width*.87,height*.98,1],rotation:[.18,angle+Math.PI/2,-.17],color:shade});
+    woodland.push({pos:[x-.33,tip+height*.24,z+.44],scale:[width*.81,height*.79,1],
+      rotation:[-.93,angle-.61,.36],color:shade});
+  }
+  instances(parkway,new THREE.PlaneGeometry(1,1),leaves,woodland);
+
   const stemGeo=new THREE.CylinderGeometry(.48,1,1,9,1);
   const limbGeo=new THREE.CylinderGeometry(.44,1,1,6,1);
   for(const stand of [instances(parkway,stemGeo,bark,stems),instances(parkway,limbGeo,bark,limbs),

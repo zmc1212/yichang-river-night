@@ -7,5 +7,6 @@
 - 场景以镇江阁为坐标原点，沿江方向为 X，水位为 Y=0。`src/map.json` 保留岸线和楼体轮廓，来源见 [场景资料](README.md)；`scripts/bake-map.py` 可从相邻宜昌词云站的数据重新生成。
 - 首排楼座、凹入阳台和幕墙在 `src/riverfront-towers.js`，窗内材质在 `src/facade-materials.js`。背景楼体沿用 `src/architecture.js` 的材质图集。更新该图集时运行 `python scripts/bake-facades.py scripts/material-source/riverfront-facade-v2.png`，再运行 `npm run build`。树冠在 `src/vegetation.js`，河面镜像、波纹和尾流在 `src/river.js`。
 - 核对高楼时可停在镇江阁江面机位看弧顶和楼座错落，再从步道或楼阁侧面看栏板、窗洞与裙房进深。切换黄昏检查玻璃的亮度变化。成片可用 7.9 秒、13 秒和 23.25 秒对照立面、步道树冠与桥灯倒影。
+- 磨基山和远山使用 `src/terrain.json`，在项目目录执行 `python scripts/bake-terrain.py` 可重新采样公开高程。护坡贴图用 `python scripts/bake-revetment.py` 从项目原图重建。此后运行 `npm run build`。先核对「滨江步道」中的台阶和休憩亭，再切「长江夜航」核对坡形。从路线 84% 拖到 93% 检查桥下连续通过。
 - 查看 0–5.75 秒的首次登场确认游船船艏、层间灯线和倒影都入画；5.75–10.292 秒检查镇江阁短边山花、檐下斗拱和台基雕板；26.667–31.333 秒观察桥底混凝土和节段缝是否随相机移动。
 - 更新本集时按[系列创作规则](../video-series/AGENTS.md)维护总览卡片和[成片索引](../video-series/manifest.md)。

@@ -44,6 +44,10 @@ function materials(maps) {
   const cache = new Map(), textures = new Map();
   const scanned={
     ashlar:{map:maps.stone,normalMap:maps.stoneNormal,normalScale:new THREE.Vector2(.57,.57)},
+    riverStone:{map:maps.revetment,normalMap:maps.revetmentNormal,roughnessMap:maps.revetmentRoughness,
+      normalScale:new THREE.Vector2(.79,.79)},
+    asphalt:{map:maps.asphalt,normalMap:maps.asphaltNormal,roughnessMap:maps.asphaltRoughness,
+      normalScale:new THREE.Vector2(.39,.39)},
     pavers:{map:maps.pavers,normalMap:maps.paversNormal,roughnessMap:maps.paversRoughness,
       normalScale:new THREE.Vector2(.47,.47)},
     concrete:{map:maps.concrete,normalMap:maps.concreteNormal,roughnessMap:maps.concreteRoughness,
@@ -264,10 +268,10 @@ export function makeWorld(scene, maps) {
     node.receiveShadow=true;
   });
   const wash = [
-    {position:[21,11.6,29],target:[1.8,23,4.5],color:'#ffb67c',intensity:365},
-    {position:[-24,14.6,25],target:[-4,25,6.3],color:'#ffab70',intensity:405},
-    {position:[1.9,13,-11],target:[1,25.5,-1],color:'#ffc28d',intensity:270},
-    {position:[27,24,2],target:[4,24.5,5],color:'#ffd3a7',intensity:220},
+    {position:[21,11.6,29],target:[1.8,23,4.5],color:'#ffd194',intensity:690},
+    {position:[-24,14.6,25],target:[-4,25,6.3],color:'#ffb879',intensity:725},
+    {position:[1.9,13,-11],target:[1,25.5,-1],color:'#ffc797',intensity:436},
+    {position:[27,24,2],target:[4,24.5,5],color:'#ffdbb0',intensity:325},
   ];
   for (const {position,target,color,intensity} of wash) {
     const light=new THREE.SpotLight(color,intensity,50,.65,.83,2);
@@ -306,8 +310,8 @@ export function makeWorld(scene, maps) {
     animateStreet(time);
     animatePeople(time);
     breeze.value=time;
-    ambient.intensity=1.03+dusk*.65;
-    moon.intensity=1.13+dusk*.68;
+    ambient.intensity=1.13+dusk*.59;
+    moon.intensity=1.05+dusk*.76;
   }
   return {update, boat, info};
 }

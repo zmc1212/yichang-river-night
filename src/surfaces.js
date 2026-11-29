@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import facadeUrl from '../assets/materials/facade.webp';
 import windowsUrl from '../assets/materials/windows.webp';
 import sprigUrl from '../assets/materials/sprig-c.png';
@@ -18,6 +19,13 @@ import paversNormalUrl from '../assets/materials/pavers-n.jpg';
 import paversRoughnessUrl from '../assets/materials/pavers-r.jpg';
 import stoneUrl from '../assets/materials/cut-stone-c.jpg';
 import stoneNormalUrl from '../assets/materials/cut-stone-n.jpg';
+import revetmentUrl from '../assets/materials/revetment-c.webp';
+import revetmentNormalUrl from '../assets/materials/revetment-n.webp';
+import revetmentRoughnessUrl from '../assets/materials/revetment-r.webp';
+import asphaltUrl from '../assets/materials/asphalt-c.jpg';
+import asphaltNormalUrl from '../assets/materials/asphalt-n.jpg';
+import asphaltRoughnessUrl from '../assets/materials/asphalt-r.jpg';
+import skyUrl from '../assets/materials/sky.hdr';
 
 export async function loadSurfaces() {
   const loader = new THREE.TextureLoader();
@@ -41,14 +49,25 @@ export async function loadSurfaces() {
     paversRoughness: [paversRoughnessUrl, false, true],
     stone: [stoneUrl, true, true],
     stoneNormal: [stoneNormalUrl, false, true],
+    revetment: [revetmentUrl, true, true],
+    revetmentNormal: [revetmentNormalUrl, false, true],
+    revetmentRoughness: [revetmentRoughnessUrl, false, true],
+    asphalt: [asphaltUrl, true, true],
+    asphaltNormal: [asphaltNormalUrl, false, true],
+    asphaltRoughness: [asphaltRoughnessUrl, false, true],
   };
-  const maps = await Promise.all(Object.entries(sources).map(async ([name, [uri, color, wraps]]) => {
+  const textures = Object.entries(sources).map(async ([name, [uri, color, wraps]]) => {
     const map = await loader.loadAsync(uri);
     map.name = name;
     if (color) map.colorSpace = THREE.SRGBColorSpace;
     if (wraps) map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.anisotropy = 8;
     return [name, map];
-  }));
+  });
+  const sky = new RGBELoader().loadAsync(skyUrl).then(map=>{
+    map.wrapS=THREE.RepeatWrapping;
+    return ['sky',map];
+  });
+  const maps=await Promise.all([...textures,sky]);
   return Object.fromEntries(maps);
 }

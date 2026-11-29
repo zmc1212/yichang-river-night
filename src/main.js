@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
@@ -21,7 +22,7 @@ const state={
 
 async function setup() {
   const scene=new THREE.Scene();
-  scene.fog=new THREE.FogExp2('#3b4b64',.00036);
+  scene.fog=new THREE.FogExp2('#48556c',.00048);
   const camera=new THREE.PerspectiveCamera(45,1,.18,12000);
   const renderer=new THREE.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -30,19 +31,21 @@ async function setup() {
   target.samples=4;
   const composer=new EffectComposer(renderer,target);
   const beauty=new RenderPass(scene,camera);
-  const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.28,.51,.98);
+  const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.64,.67,.71);
   composer.addPass(beauty);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  const sky=addSky(scene);
+  const maps=await loadSurfaces();
+  const sky=addSky(scene,maps.sky);
   const pmrem=new THREE.PMREMGenerator(renderer);
   scene.environment=pmrem.fromScene(scene,.032,.1,18000).texture;
-  scene.environmentIntensity=.54;
+  scene.environmentIntensity=.64;
   pmrem.dispose();
   const river=addRiver(scene,renderer);
-  const maps=await loadSurfaces();
   const world=makeWorld(scene,maps);
+  addRiverHaze(scene);
   const direction=new THREE.Vector3(), forward=new THREE.Vector3(), euler=new THREE.Euler(0,0,0,'YXZ');
+  const nightHaze=new THREE.Color('#313b50'), duskHaze=new THREE.Color('#606d82');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch=matchMedia('(pointer:coarse)');
   const held=new Set();
@@ -71,7 +74,10 @@ async function setup() {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const dusk=view.dusk??state.dusk;
-    scene.fog.color.set('#34435d').lerp(new THREE.Color('#62657c'),dusk);
+    scene.fog.color.copy(nightHaze).lerp(duskHaze,dusk);
+    renderer.toneMappingExposure=1.20-dusk*.10;
+    bloom.strength=.65-dusk*.27;
+    bloom.threshold=.70+dusk*.20;
     sky.value=dusk;
     river.driver.clock.value=view.time;
     river.driver.dusk.value=dusk;

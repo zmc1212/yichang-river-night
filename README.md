@@ -13,7 +13,7 @@
 | [三峡游客中心 · 宜昌长江夜游](https://www.sxykzxgw.cn/) | 核对镇江阁、夷陵大桥、磨基山沿夜游线路的地理关系。 |
 | [© OpenStreetMap 贡献者 · ODbL](https://www.openstreetmap.org/copyright) | 长江面关系 3151691、夷陵长江大桥的道路中心线和附近建筑轮廓。数据由相邻宜昌词云站的 OSM 缓存重新投影，投影产物为 [map.json](src/map.json)。 |
 
-镇江阁和主桥按已公布的形制制作。岸线、建筑高度、磨基山坡形、游船和照明使用了适合取景的估算与简化。站点的约 64 秒导览压缩了实际航程。运行办法见 [AGENTS.md](AGENTS.md)，配音和镜头见 [EP78 分镜](../video-series/ep78-宜昌长江夜航-分镜脚本.md)。
+镇江阁和主桥按已公布的形制制作。建筑高度、游船、局部岸线和照明采用取景估算。站点的约 64 秒导览压缩了实际航程。运行办法见 [AGENTS.md](AGENTS.md)，配音和镜头见 [EP78 分镜](../video-series/ep78-宜昌长江夜航-分镜脚本.md)。
 
 Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景使用可复现的几何、材质和程序环境声。
 
@@ -33,3 +33,10 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 
 - 用 OpenStreetMap 现有楼座和两组夜景实拍校对建行大厦及相邻街区的位置。建行的弧形楼冠、竖向幕墙灯与侧面横灯各自建模。邻近住宅用凹入式阳台和退台，石材写字楼用竖框和较宽的窗间墙。 [人民网江面视角](https://hb.people.com.cn/n2/2026/1018/c194063-41725141.html) · [中新社镇江阁航拍](https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm)
 - 首排楼体的玻璃反光、铝合金窗框和水泥外墙分别计算。住宅亮灯到户，办公灯集中在部分楼层的连续窗格，窗内的帘子和灯色按建筑用途变化。邻楼的楼高、屋顶设备、房间与亮灯格局为取景估算。
+
+## 江岸与天光精修预览
+
+- 2026-11-29 在 Chrome 进入重庆参考站实测首个游览机位，对照了岸灯、主建筑与后方城市的亮度关系，以及灯光在水面上的连续反射。宜昌网页的游览从江面接到步道和江心，再从夷陵长江大桥下穿过。 [参考站](https://lab.ytdeepsea.com/games/chongqing/)
+- 磨基山与两岸坡形采自 Mapzen Terrain Tiles（2026-11-29）。地形按本场景的江面高程、OpenStreetMap 岸线和现有桥面坐标调整。步道的休憩亭、花境、台阶与灯位按滨江公园的公开资料做取景设计。 [Terrarium 高程数据](https://registry.opendata.aws/terrain-tiles/) · [数据署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) · [磨基山森林公园](https://ylj.yichang.gov.cn/content-43955-959914-1.html) · [滨江绿道](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html)
+- 云层采用 Poly Haven 的 Industrial Sunset (Pure Sky) 广角实拍，作者 Sergej Majboroda，Jarod Guest 制作纯天空版本，许可 CC0。沥青复用《宜昌十景》的 CC0 贴图。 [天空原片](https://polyhaven.com/a/industrial_sunset_puresky) · [ambientCG 许可](https://docs.ambientcg.com/license/)
+- 护坡材质通过宿主原生生图生成。官方 Images API 请求返回 `expired_secret_key`。 [生图提示词](scripts/material-source/river-revetment-v5.txt) · [材质原图](scripts/material-source/river-revetment-v5.png)（SHA-256 `521267b7f306daedafc25972a83a54811faf9a53f0d16d078fb0b7dfbb830343`）
