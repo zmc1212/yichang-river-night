@@ -225,7 +225,7 @@ export function makeWorld(scene, maps) {
   const pavilion=group(scene,'镇江阁');
   pavilion.position.set(-3,pathY,7);
   pavilion.rotation.y=Math.PI-.48;
-  buildPavilion(pavilion,mat);
+  const lightPavilion=buildPavilion(pavilion,mat);
   batchStatic(pavilion);
   pavilion.traverse(node=>{
     if(!node.isMesh||node.material.transparent)return;
@@ -238,12 +238,13 @@ export function makeWorld(scene, maps) {
     {position:[1.9,13,-11],target:[1,25.5,-1],color:'#ffc797',intensity:436},
     {position:[27,24,2],target:[4,24.5,5],color:'#ffdbb0',intensity:325},
   ];
-  for (const {position,target,color,intensity} of wash) {
+  const pavilionSpots=wash.map(({position,target,color,intensity})=>{
     const light=new THREE.SpotLight(color,intensity,50,.65,.83,2);
     light.position.set(...position);
     light.target.position.set(...target);
     scene.add(light,light.target);
-  }
+    return light;
+  });
 
   const {bridge,info}=bridgeModel(scene,mat);
   const bridgeCars=group(bridge,'过桥车流');
@@ -278,7 +279,7 @@ export function makeWorld(scene, maps) {
     box(beacon,mat('航标灯','#c23e2e',{emissive:'#ff6038',emissiveIntensity:3.0}),x,.92,z,.13,.21,.13);
   }
 
-  function update({time, boatX, channel, dusk, mojiColors}, river) {
+  function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime}, river) {
     const pose=boatPose(boatX,time,channel);
     boat.position.set(pose.x,pose.y,pose.z);
     boat.rotation.set(.016*Math.sin(time*.74),-pose.angle,.008*Math.sin(time*1.14));
@@ -286,6 +287,10 @@ export function makeWorld(scene, maps) {
     animateBridge(time);
     animateStreet(time);
     animatePeople(time);
+    lightPavilion(dusk,pavilionShow,pavilionTime);
+    pavilionSpots.forEach((light,i)=>{
+      light.intensity=wash[i].intensity*(1-.86*dusk)*(pavilionShow?.73:1);
+    });
     setDusk(dusk,time,mojiColors);
     info.setDusk(dusk);
     breeze.value=time;

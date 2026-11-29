@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { TAU, beam, box, cylinder, grid, group, lettering, mesh, orb, randomFrom, texture, tube } from './geometry.js';
+import { createPavilionLighting } from './pavilion-lighting.js';
+import { buildPavilionTerrace } from './pavilion-terrace.js';
 
 // Photograph-informed eaves, stone plinth, lattice and ceremonial gate from 宜昌十景.
 export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style = 'pavilion', ribs = true, gabled = false }) {
@@ -17,8 +19,16 @@ export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style
     surface: 'wood', emissive:'#8d3e21', emissiveIntensity:.29,
   });
   const ridge = set.mat('正脊浅色琉璃', '#d1ad78', { surface: 'tile', emissive:'#d99750',emissiveIntensity:.34 });
-  const panel = set.mat('山花粉墙与木板', '#d8bc93', { surface: 'wood',roughness:.88,side:THREE.DoubleSide });
+  const panel = set.mat('山花石灰粉墙', '#eddac1', { surface: 'concrete',roughness:.91,side:THREE.DoubleSide });
   const strip = set.mat('檐口下沿照明', '#e3b372', { emissive:'#ffbf73', emissiveIntensity:3.0 });
+  const soffit=set.mat('檐下望板深朱漆','#6e3b29',{surface:'wood',roughness:.81,side:THREE.DoubleSide});
+  set.finish(tile,.73,.21);
+  set.finish(trim,.46,.08);
+  set.finish(edge,.39,.12);
+  set.finish(rafters,.19,.16);
+  set.finish(ridge,.70,.14);
+  set.finish(panel,.64,1.86);
+  set.finish(strip,.14,0);
   const halfWidth = width / 2, halfDepth = depth / 2;
   const hip = gabled ? .55 : 1;
   const shoulder = 1 - hip * .39;
@@ -34,6 +44,10 @@ export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style
     grid(parent, tile, 46, 22, (u, v) => point(face, u, v*end), {
       texture: (_, u, v) => [u * (face < 2 ? width : depth) / 3.4, v*end * (face < 2 ? depth : width) / 4.15],
     });
+    grid(parent,soffit,32,6,(u,v)=>{
+      const [px,py,pz]=point(face,u,v*Math.min(end,.39));
+      return [px,py-.11-v*.12,pz];
+    },{texture:(_,u,v)=>[u*width*.48,v*1.8]});
     const eave = Array.from({ length: 17 }, (_, i) => point(face, i / 16, 0));
     tube(parent, trim, eave, width * .0066);
     if (pavilion) {
@@ -72,8 +86,8 @@ export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style
     gable.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,.5,1,1,0],2));
     gable.computeVertexNormals();
     mesh(parent,gable,panel);
-    beam(parent,trim,a,b,.133);
-    beam(parent,trim,b,c,.133);
+    beam(parent,ridge,a,b,.195);
+    beam(parent,ridge,b,c,.195);
     beam(parent,rafters,a,c,.141);
     for(let i=-2;i<=2;i++){
       const zz=z+i*(c[2]-a[2])*.123;
@@ -90,10 +104,11 @@ export function roof(set, parent, { x = 0, y, z, width, depth, rise, lift, style
       for (const face of [0, 1]) {
         const [px, py, pz] = point(face, s > 0 ? 1 : 0, 0);
         const inward = face ? 1 : -1;
-        tube(parent, trim, [[px - s * .54, py - .43, pz], [px, py + .04, pz],
-          [px + s * .31, py + .46, pz + inward * .13], [px + s * .43, py + .92, pz + inward * .25]], width * .009);
-        tube(parent, trim, [[px - s * .76, py - .28, pz + inward * .73], [px - s * .13, py + .39, pz + inward * .53],
-          [px + s * .12, py + .86, pz + inward * .44]], width * .006);
+        const tip=[px+s*.21,py+.48,pz-inward*.16];
+        tube(parent, trim, [[px-s*.57,py-.29,pz+inward*.36],[px-s*.14,py-.046,pz+inward*.09],
+          [px+s*.11,py+.20,pz-inward*.08],tip],width*.0066);
+        const finial=cylinder(parent,ridge,tip[0]+s*.035,tip[1]+.115,tip[2]-inward*.028,0,width*.007,.26,7);
+        finial.rotation.z=-s*.31;
       }
     }
   }
@@ -241,11 +256,39 @@ function plinthRelief(set, parent, run, depth, frontStairs) {
   }
 }
 
+function gallery(facade,set,z,width,depth,floor) {
+  const lacquer=set.mat('回廊朱漆栏芯','#89422b',{surface:'wood',roughness:.72});
+  const sill=set.mat('回廊扶手与地栿','#b77648',{surface:'wood',roughness:.60});
+  set.finish(lacquer,.34,.82);
+  set.finish(sill,.32,.56);
+  const perimeter=[[-width/2-.50,z-depth/2-.52],[width/2+.50,z-depth/2-.52],
+    [width/2+.50,z+depth/2+.52],[-width/2-.50,z+depth/2+.52]];
+  box(facade,lacquer,0,floor+.045,z,width+1.13,.21,depth+1.15);
+  for(let side=0;side<4;side++){
+    const [ax,az]=perimeter[side], [bx,bz]=perimeter[(side+1)%4];
+    const bays=side%2===0?8:6;
+    const at=(t,h)=>[ax+(bx-ax)*t,floor+h,az+(bz-az)*t];
+    for(const h of [.27,.54,.87]) beam(facade,sill,at(0,h),at(1,h),h===.87?.095:.059);
+    for(let j=0;j<bays;j++){
+      const lo=j/bays, hi=(j+1)/bays;
+      beam(facade,lacquer,at(lo,.11),at(lo,.95),.108);
+      for(const f of [.24,.5,.76]) beam(facade,lacquer,at(lo+(hi-lo)*f,.27),at(lo+(hi-lo)*f,.53),.056);
+      beam(facade,sill,at(lo+.24/bays,.54),at(lo+.40/bays,.75),.047);
+      beam(facade,sill,at(lo+.40/bays,.75),at(lo+.70/bays,.75),.047);
+      beam(facade,sill,at(lo+.70/bays,.75),at(lo+.70/bays,.54),.047);
+    }
+  }
+}
+
 export function buildPavilion(root, mat) {
-  const set = { mat };
+  const lighting=createPavilionLighting(root);
+  const set = { mat,finish:lighting.finish };
+  buildPavilionTerrace(root,set);
   const base = group(root, '青石须弥座与汉白玉栏');
   const stone = mat('须弥座青石', '#a6a094', { surface: 'ashlar', repeat:[4,1],roughness:.88 });
   const rim = mat('青石浮雕', '#b8ad9b', { surface: 'concrete', meters: 1.43, normal: .64 });
+  set.finish(stone,.16,.19);
+  set.finish(rim,.22,.13);
   box(base, stone, 0, 1.42, -6.7, 28.4, 2.84, 20.8);
   box(base, rim, 0, 2.46, -6.7, 29.6, .38, 21.7);
   box(base, stone, 0, 3.01, -6.7, 30.5, .38, 22.1);
@@ -292,9 +335,17 @@ export function buildPavilion(root, mat) {
   const teal = mat('青绿色额枋', '#365959', { surface: 'wood', normal: .44 });
   const warm=Array.from({length:4},(_,i)=>parchment(i));
   const thresholds = mat('格扇门槛与浮雕', '#674539', { surface: 'wood', meters: 2.5, normal: .53 });
+  set.finish(red,.34,1.03);
+  set.finish(dragon,.44,.77);
+  set.finish(oak,.14,1.20);
+  set.finish(plaster,.48,2.42);
+  set.finish(teal,.20,.81);
+  set.finish(thresholds,.21,.83);
+  warm.forEach(material=>set.finish(material,.085,.39));
   for (const [i, level] of [[3.2, 19.1, 13.2, 5.3], [8.8, 16.7, 11.7, 4.65], [13.65, 13.4, 9.5, 3.95], [17.75, 10.9, 7.6, 3.8]].entries()) {
     const [floor, width, depth, height] = level, z = -6.7, eave = floor + height;
     const facade = group(hall, `第 ${i + 1} 层门窗及斗拱`);
+    if(i===1||i===2) gallery(facade,set,z,width,depth,floor);
     box(facade, oak, 0, floor + height * .48, z, width * .73, height * .96, depth * .74);
     for (const face of [-1, 1]) {
       const front = z + face * depth / 2;
@@ -354,6 +405,17 @@ export function buildPavilion(root, mat) {
         for (const r of [.31,.48,.65,.76]) box(facade, thresholds, front + sign * .17, floor + height * r, center, .11, .09, pitch * .85);
       }
       box(facade, teal, x, eave - .53, z, .37, .41, depth+.4);
+      if(i===0) {
+        // Pale corner returns and narrow red recessed panels flank the dark doors.
+        for(const end of [-1,1]){
+          const corner=z+end*(depth/2-.62);
+          box(facade,plaster,x-sign*.09,floor+height*.44,corner,.49,height*.88,1.20);
+          box(facade,plaster,x-sign*.42,floor+height*.44,z+end*(depth/2-.13),1.08,height*.88,.37);
+          box(facade,oak,x+sign*.165,floor+height*.49,corner,.039,height*.46,.44);
+          box(facade,red,x+sign*.192,floor+height*.49,corner,.034,height*.40,.31);
+          box(facade,oak,x-sign*.39,floor+height*.49,z+end*(depth/2+.071),.38,height*.46,.035);
+        }
+      }
     }
     const tiles = group(hall, `第 ${i + 1} 层歇山瓦顶`);
     roof(set,tiles,{y:eave,z,width:width+(i?3.9:5.2),depth:depth+4.8,
@@ -378,6 +440,7 @@ export function buildPavilion(root, mat) {
   });
   for (const x of [-6.73, -3.13, -1.64, 0, 1.64, 3.13, 6.73]) brackets(set, portal, x, 5.87, 16.47, 1, .96);
   roof(set, portal, { y: 6.26, z: 16.16, width: 18.24, depth: 4.75, rise: 1.30, lift: .69, gabled:true });
+  return lighting.update;
 }
 
 function rail(set, parent, x0, z0, x1, z1, y, height, style, count) {

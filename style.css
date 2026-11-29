@@ -55,8 +55,8 @@ h1 {
 .location-dot { margin-top: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 12px #f4c17d; }
 .location strong { font-family: "STSong", "Songti SC", SimSun, serif; font-size: 21px; letter-spacing: .055em; }
 .location p { margin: 4px 0 0; font-size: 12px; color: #d2d6d7; }
-#stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 74px; bottom: auto; }
-#stage:is([data-mode="north"],[data-mode="moji"],[data-mode="walktour"]) .location { left: 4vw; right: auto; }
+#stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="south"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 74px; bottom: auto; }
+#stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="moji"],[data-mode="walktour"]) .location { left: 4vw; right: auto; }
 #stage[data-mode="walktour"] .location p { max-width: min(70vw,365px); }
 .moji-colors { display: flex; align-items: center; gap: 5px; margin-top: 10px; }
 .moji-colors > span { margin-right: 3px; color: var(--muted); font-size: 11px; }
@@ -137,7 +137,7 @@ h1 {
   #stage[data-station="3"] .modes { min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 1px; }
   #stage[data-station="3"] .modes button { padding-inline: 4px; font-size: 11px; }
   .location { bottom: 154px; right: 3vw; padding: 5px 10px; }
-  #stage:is([data-mode="north"],[data-mode="south"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 61px; }
+  #stage:is([data-mode="pavilion"],[data-mode="north"],[data-mode="south"],[data-mode="moji"],[data-mode="walktour"]) .location { top: 61px; }
   .location strong { font-size: 17px; }
   .location p { display: none; }
   .moji-colors { margin-top: 7px; }

@@ -137,10 +137,43 @@ def check_waterfront_walk(page, name):
     end = shore_frame(page, "walktour")
     assert end["camera"][0] == 48 and 3800 < end["walkDistance"] < 3850, end
     page.screenshot(path=QA / f"{name}-walk-pavilion.jpg", type="jpeg", quality=93)
+    page.locator("#lights").click()
+    assert page.locator("#lights").inner_text() == "黄昏"
+    detail.click()
+    check_pavilion_plaza(page)
+    assert page.locator("#lights").inner_text() == "夜景"
+    page.screenshot(path=QA / f"{name}-pavilion-plaza.jpg", type="jpeg", quality=93)
+    page.keyboard.press("Escape")
+    back = shore_frame(page, "walktour")
+    assert back["walkDetail"] is None and back["walkDistance"] == end["walkDistance"]
     stage.get_by_role("button", name="返回夜游").click()
     check_north_view(page)
     page.locator("#open-north-walk").click()
     assert shore_frame(page, "walktour")["walkDistance"] == 0
+
+
+def check_pavilion_view(page):
+    frame = shore_frame(page, "pavilion")
+    assert page.get_by_role("button", name="阁灯", exact=True).get_attribute("aria-pressed") == "true"
+    assert page.locator("#place").inner_text() == "镇江阁 · 楼体光影"
+    x, _, z = frame["camera"]
+    assert bank_z("north", x) < z < bank_z("south", x)
+    viewport = page.viewport_size
+    roof = screen_point(frame, viewport, (-6, 35.5, 13))
+    base = screen_point(frame, viewport, (-6, 9.32, 13))
+    reflected = screen_point(frame, viewport, (-6, -13, 13))
+    dock = page.locator("#night-dock").bounding_box()
+    assert .16 < roof[1] < base[1] - .16 and .4 < roof[0] < .79, (roof, base)
+    assert base[1] + .13 < reflected[1] < dock["y"] / viewport["height"], reflected
+
+
+def check_pavilion_plaza(page):
+    frame = shore_frame(page, "walktour")
+    assert frame["walkDetail"] == "show" and page.locator("#place").inner_text() == "镇江阁前广场"
+    assert page.locator("#walk-stops [aria-current=location]").inner_text() == "镇江阁"
+    roof = screen_point(frame, page.viewport_size, (-6, 35.5, 13))
+    base = screen_point(frame, page.viewport_size, (-6, 9.32, 13))
+    assert .12 < roof[1] < base[1] - .27 and base[1] < .82, (roof, base)
 
 
 def check_north_view(page):
@@ -261,6 +294,17 @@ def check_desktop(browser, address, name, play_film):
         "auxiliaryPiers": [-430, -391.5, 391.5, 430], "boxDepth": 3, "boxBottomWidth": 5,
     }
     page.screenshot(path=QA / f"{name}-home.jpg", type="jpeg", quality=93)
+    pavilion = page.get_by_role("button", name="阁灯", exact=True)
+    page.locator("#lights").click()
+    pavilion.click()
+    check_pavilion_view(page)
+    assert page.locator("#lights").inner_text() == "夜景"
+    page.screenshot(path=QA / f"{name}-pavilion-light.jpg", type="jpeg", quality=93)
+    page.locator("#lights").click()
+    assert page.locator("#lights").inner_text() == "黄昏"
+    page.locator("#lights").click()
+    pavilion.click()
+    shore_frame(page, "route")
     skyline = page.locator('button[data-mode="aerial"]')
     skyline.click()
     page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().direction[1] > -.26")
@@ -358,6 +402,10 @@ def check_mobile(browser, address):
     page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
     issues = ready(page, address)
     assert page.locator("#play").is_visible()
+    page.goto(address + "?view=pavilion", wait_until="load")
+    check_pavilion_view(page)
+    page.get_by_role("button", name="阁灯", exact=True).tap()
+    shore_frame(page, "route")
     page.locator('button[data-mode="aerial"]').tap()
     page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().direction[1] > -.26")
     page.screenshot(path=QA / "mobile-skyline.jpg", type="jpeg", quality=91)
@@ -415,6 +463,12 @@ def check_mobile(browser, address):
     page.screenshot(path=QA / "mobile-walk-hotel-entry.jpg", type="jpeg", quality=93)
     page.get_by_role("button", name="回到江边").tap()
     assert abs(shore_frame(page,"walktour")["camera"][0]-2282) < .02
+    page.goto(address + "?view=walk&stop=pavilion&detail=show", wait_until="load")
+    check_pavilion_plaza(page)
+    page.screenshot(path=QA / "mobile-pavilion-plaza.jpg", type="jpeg", quality=93)
+    page.get_by_role("button", name="回到江边").tap()
+    back = shore_frame(page,"walktour")
+    assert back["camera"][0] == 48 and back["walkDetail"] is None
     assert not issues, issues
     page.close()
 

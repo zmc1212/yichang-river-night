@@ -5,7 +5,7 @@ import { walkStation, walkStops, walkX, walkZ } from './walk-layout.js';
 import data from './map.json';
 
 export const stops = [
-  {title:'镇江阁', sub:'从江面看古阁，切到航拍看建行大厦和沿江楼群。', mark:0, boatX:-62, channel:.026},
+  {title:'镇江阁', sub:'从江面看四层金檐，点「阁灯」近看楼体光影。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
   {title:'长江夜航', sub:'选「磨基山」，隔江看山脊灯光和临江观景台。', mark:.51, boatX:1628, channel:.37},
   {title:'夷陵长江大桥', sub:'选「北岸」看九码头与万达，选「南岸」隔江看点军。', mark:.78, boatX:2638, channel:.50},
@@ -27,7 +27,7 @@ export function station(progress) {
 }
 
 const track=[
-  {mark:0, view:aim([-55,17.2,171],[-14,25.3,5],43), boat:-62, channel:.026},
+  {mark:0, view:aim([-76,17.6,158],[-24,22.4,8],38), boat:-62, channel:.026},
   {mark:.105, view:aim([-24,16.6,148],[-2,24.4,5],45), boat:-29, channel:.038},
   {mark:.176, view:aim([44,15.2,park(44)+23],[-2,19.5,4],56), boat:38, channel:.097},
   {mark:.24, view:aim([127,11.6,park(127)+1.4],[68,15.7,park(68)-2],57), boat:96, channel:.155},
@@ -48,9 +48,13 @@ function routeInterval(progress) {
   return {a,b,u:clamp((progress-a.mark)/(b.mark-a.mark),0,1)};
 }
 
-export function tourView(progress) {
+export function tourView(progress,aspect=16/9) {
   const {a,b,u}=routeInterval(progress);
-  return {...blend(a.view,b.view,smooth(u)),index:station(progress)};
+  const view=blend(a.view,b.view,smooth(u));
+  // At the quay a portrait crop otherwise loses the bow and one edge of the pavilion.
+  const portrait=(1-THREE.MathUtils.smoothstep(aspect,.48,.96))*(1-THREE.MathUtils.smoothstep(progress,.04,.176));
+  const framed=portrait>0?blend(view,aim([-77,24.5,246],[-32.5,22.5,30],56),portrait):view;
+  return {...framed,index:station(progress)};
 }
 
 export function routeState(progress, time) {
@@ -100,6 +104,15 @@ function bridgePoint(along,y,across) {
 
 export function pierView() {
   return aim(bridgePoint(41,12,-53),bridgePoint(0,14.6,0),55);
+}
+
+export function pavilionView(aspect) {
+  const wide=clamp((aspect-.50)/.94,0,1);
+  return {
+    eye:vector([35,10.1,231],[116,11,278],wide),
+    target:vector([-8.5,17.1,20],[-36,13,28],wide),
+    horizontalFov:lerp(14.8,28.9,wide),near:3,fogDensity:.00034,
+  };
 }
 
 export function southBankView(aspect) {

@@ -7,20 +7,21 @@ import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
-import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pierView, routeState, southBankView, station, stops, tourView, waterfrontWalkView } from './tour.js';
+import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pavilionView, pierView, routeState, southBankView, station, stops, tourView, waterfrontWalkView } from './tour.js';
 import { walkLength, walkStation, walkStops } from './walk-layout.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
 const query=new URLSearchParams(location.search);
 const recording=query.has('film');
-const crossRiverViews={
+const stationViews={
+  pavilion:{view:pavilionView,stop:0,title:'镇江阁 · 楼体光影',note:'从江面看金檐和山水光纹，切到黄昏可看屋瓦本色。'},
   north:{view:northBankView, stop:3, title:'江北主城', note:'九码头、万达广场与宜昌国际广场。'},
   south:{view:southBankView, stop:3, title:'点军南岸', note:'从江北高处看夷陵长江大桥、江面倒影和国华锦都。'},
   moji:{view:mojiView, stop:2, title:'磨基山', note:'隔江看山脊点光、山顶塔灯与临江观景台。'},
 };
 const requestedView=query.get('view');
-const openShore=!recording&&Object.prototype.hasOwnProperty.call(crossRiverViews,requestedView)?crossRiverViews[requestedView]:null;
+const openStation=!recording&&Object.prototype.hasOwnProperty.call(stationViews,requestedView)?stationViews[requestedView]:null;
 const openWalk=!recording&&requestedView==='walk';
 const openWalkStop=openWalk?walkStops.find(stop=>stop.key===query.get('stop')):null;
 const requestedDetail=openWalkStop?.detail;
@@ -30,8 +31,8 @@ const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const mojiColorButtons=[...document.querySelectorAll('[data-moji-color]')];
 const clamp=THREE.MathUtils.clamp;
 const state={
-  progress:openWalk?stops[3].mark:openShore?stops[openShore.stop].mark:0,
-  mode:openWalk?'walktour':openShore?requestedView:'route', playing:false, time:0, dusk:0,
+  progress:openWalk?stops[3].mark:openStation?stops[openStation.stop].mark:0,
+  mode:openWalk?'walktour':openStation?requestedView:'route', playing:false, time:0, dusk:0,
   yaw:0, pitch:0, walkX:-47, walkDistance:openWalkStop?.distance??0, walkDetail:openWalkDetail, boatX:11,
 };
 
@@ -117,7 +118,9 @@ async function setup() {
     river.driver.dusk.value=dusk;
     river.driver.distortion.value=distortion;
     river.driver.wake.value=wake;
-    world.update({...view,dusk,mojiColors:state.mode==='moji'?mojiColor:null},river);
+    const pavilionShow=state.mode==='pavilion'||(state.mode==='walktour'&&state.walkDetail?.key==='show');
+    world.update({...view,dusk,mojiColors:state.mode==='moji'?mojiColor:null,pavilionShow,
+      pavilionTime:reduced?0:view.time},river);
     river.reflect(camera);
     composer.render();
   }
@@ -126,17 +129,20 @@ async function setup() {
     const route=routeState(state.progress,state.time);
     if(state.mode==='walktour') {
       const detail=state.walkDetail;
-      if(detail) return {...route,eye:detail.eye,target:detail.look,horizontalFov:detail.width,
-        near:.13,fogDensity:.00038};
+      if(detail) {
+        const wide=THREE.MathUtils.smoothstep(camera.aspect,.48,1.70);
+        return {...route,eye:detail.eye,target:detail.look,
+          horizontalFov:THREE.MathUtils.lerp(detail.narrowWidth??detail.width,detail.width,wide),near:.13,fogDensity:.00038};
+      }
       return {...route,...waterfrontWalkView(state.walkDistance,camera.aspect)};
     }
     if(state.mode==='walk') return {...route,...bankView(state.walkX)};
     if(state.mode==='aerial') return {...route,...aerialView(state.progress,camera.aspect)};
     if(state.mode==='pier') return {...route,...pierView()};
-    const shore=crossRiverViews[state.mode];
+    const shore=stationViews[state.mode];
     if(shore) return {...route,...shore.view(camera.aspect)};
     if(state.mode==='boat') return {...route,...boatView(state.boatX,state.time,route.channel),boatX:state.boatX};
-    return {...route,...tourView(state.progress)};
+    return {...route,...tourView(state.progress,camera.aspect)};
   }
 
   function refreshWalk() {
@@ -186,7 +192,7 @@ async function setup() {
   function refresh() {
     const i=station(state.progress);
     const stop=stops[i];
-    const shore=crossRiverViews[state.mode];
+    const shore=stationViews[state.mode];
     const walking=state.mode==='walktour';
     if(walking) refreshWalk();
     else {
@@ -213,7 +219,7 @@ async function setup() {
     });
     modeButtons.forEach(button=>{
       const mode=button.dataset.mode;
-      const view=crossRiverViews[mode];
+      const view=stationViews[mode];
       if(view) button.hidden=i!==view.stop;
       else if(mode==='pier') button.hidden=i!==3;
       button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
@@ -235,6 +241,7 @@ async function setup() {
     } else {
       const i=station(state.progress);
       state.mode=mode;
+      if(mode==='pavilion') setDusk(0);
       if(mode==='walk') {
         state.walkX=[41,34,1501,2548][i];
         state.yaw=i===0||i===1?Math.PI+.26:i===3?-.81:0;
@@ -342,6 +349,7 @@ async function setup() {
   walkProgress.addEventListener('input',()=>setWalkDistance(Number(walkProgress.value),true));
   walkDetail.addEventListener('click',()=>{
     state.walkDetail=state.walkDetail?null:walkStation(state.walkDistance).detail;
+    if(state.walkDetail?.key==='show') setDusk(0);
     state.yaw=state.pitch=0;
     refreshWalk();
   });

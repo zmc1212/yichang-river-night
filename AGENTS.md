@@ -17,4 +17,5 @@
 - `stop=peace` 看草坡与临江步道，`stop=bridge` 看桥墩和四级岸坡，`stop=wharf` 看港站和接浮趸的引桥。沿 `stop=ermalu` 往双亭走，转向沿江大道核对底商、石牌坊前的斑马线与广场。用 `stop=quyuan` 查看石柱、塑像和木桨灯。护岸横截面在 `src/city.js`，对应细节在 `src/peace-park.js`、`src/wujia-waterfront.js`、`src/old-city.js` 和 `src/quyuan-square.js`。
 - `stop=yima` 和 `stop=college` 用于核对一马路入口和宜红茶室。`stop=ermalu&detail=street`、`stop=pavilions&detail=orange`、`stop=hotel&detail=entry` 可直接进入近看机位。点「回到江边」、按 Esc 或前进可回到原步行路线。老城构筑物和节点园路在 `src/old-city-park.js`，近看机位随站点定义在 `src/walk-layout.js`。江北主城的街灯与沿街路面在 `src/wujia-street.js`，近岸分段反射在 `src/river.js`。
 - 查看 0–5.75 秒的首次登场确认游船船艏、层间灯线和倒影都入画；5.75–10.292 秒检查镇江阁短边山花、檐下斗拱和台基雕板；26.667–31.333 秒观察桥底混凝土和节段缝是否随相机移动。
+- 镇江阁的「阁灯」可用 `index.html?view=pavilion` 直达。核对四层檐口、临江挑台到水面的倒影，再切黄昏查看粉墙、木栏和檐下望板。步行终点的近看入口为 `index.html?view=walk&stop=pavilion&detail=show`，用「回到江边」或 Esc 返回同一里程。阁体在 `src/pavilion.js`，观景台与广场在 `src/pavilion-terrace.js`，楼体投影和地面受光在 `src/pavilion-lighting.js`。运行 `python scripts/verify.py` 检查两个机位的桌面与手机取景。[照片与取景说明](README.md#镇江阁与临江观景台)
 - 更新本集时按[系列创作规则](../video-series/AGENTS.md)维护总览卡片和[成片索引](../video-series/manifest.md)。

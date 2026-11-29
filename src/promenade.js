@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { batchStatic, beam, box, cylinder, group, instances, lettering, randomFrom, texture } from './geometry.js';
+import { batchStatic, beam, box, cylinder, grid, group, instances, lettering, randomFrom, texture } from './geometry.js';
 
 export const riverStairs = [-132,68,2454,2653];
 const flowerBeds = [[-70,-8,7.5,3.0],[83,-9.5,8.0,3.0],[109,-10.9,10.4,3.5],[147,-9.6,7.1,2.8]];
@@ -119,6 +119,38 @@ function riverstones(parent,mat,{left,max,north}) {
   }),rocks);
 }
 
+function bankInscription(parent,{park,north,bankHeight}) {
+  const words=[...'请勿在航道内游泳'];
+  const cell=128;
+  const map=texture(cell*words.length,cell,(ctx,width,height)=>{
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.font='bold 100px "Microsoft YaHei","PingFang SC",sans-serif';
+    words.forEach((word,i)=>{
+      ctx.fillStyle='#d8d1bb';
+      ctx.fillRect(i*cell+4,3,cell-8,cell-6);
+      ctx.fillStyle='#a34b43';
+      ctx.fillText(word,(i+.5)*cell,height*.53,cell*.84);
+    });
+    const random=randomFrom(260515);
+    ctx.globalCompositeOperation='destination-out';
+    for(let i=0;i<7200;i++){
+      ctx.fillStyle=`rgba(0,0,0,${.11+random()*.49})`;
+      ctx.fillRect(random()*width,random()*height,.5+random()*2,1+random()*3);
+    }
+  });
+  const paint=new THREE.MeshStandardMaterial({map,color:'#c6bfae',transparent:true,depthWrite:false,
+    roughness:.96,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  words.forEach((_,i)=>{
+    const center=-101+i*6.65;
+    grid(parent,paint,4,3,(u,v)=>{
+      const x=center+(u-.5)*4.77;
+      const z=THREE.MathUtils.lerp(park(x)+5,north(x)-12.4,.46)+(u-.5)*-1.9+(v-.5)*-5.7;
+      return [x,bankHeight(x,z)+.055,z];
+    },{texture:(_,u,v)=>[(i+u)/words.length,v]});
+  });
+}
+
 export function buildPromenade(parent,mat,maps,context) {
   const layer=group(parent,'滨江步道与下江台阶');
   const {park,pathY}=context;
@@ -135,6 +167,7 @@ export function buildPromenade(parent,mat,maps,context) {
   for(const x of [-32,38,91,126,155,2432,2580]) bench(layer,mats,x,pathY-.12,park(x)+1.15);
   planting(layer,mat,maps,mats,context);
   riverstones(layer,mat,context);
+  bankInscription(layer,context);
   batchStatic(layer);
   layer.traverse(node=>{
     if(!node.isMesh) return;

@@ -60,7 +60,9 @@ export const walkStops=[
       eye:[1038,10.99,113.9],look:[orangeSite[0],13.65,orangeSite[1]],width:46}},
   {key:'college',x:548,title:'学院街宜红茶室',short:'学院街',note:'宜红茶室的镜面玻璃映着树色，屋檐像展开的羽翼。',look:[teaSite[0],12.17,teaSite[1]],fov:49},
   {key:'quyuan',x:88,title:'屈原广场',short:'屈原广场',note:'石柱上的屈原手持《离骚》，广场边是木桨灯和石栏。',look:[72.7,13.43,39],fov:48},
-  {x:walkEnd,title:'镇江阁',short:'镇江阁',note:'到达西陵一路江边，回望走过的滨江绿道。',look:[-4,22,5]},
+  {key:'pavilion',x:walkEnd,title:'镇江阁',short:'镇江阁',note:'到达西陵一路江边，可进广场近看镇江阁。',look:[-4,22,5],
+    detail:{key:'show',button:'进广场看阁灯',title:'镇江阁前广场',note:'从牌楼旁看朱柱、回廊和格扇上的流动山水。',
+      eye:[-25,11.12,-34],look:[-4,20.2,10],width:77,narrowWidth:39}},
 ].map(stop=>({...stop,distance:walkingDistance(stop.x)}));
 
 export function walkStation(distance) {
