@@ -20,6 +20,9 @@ const roomStyles=[
   {ceiling:'#aaa295', wall:'#64584b', light:'#f5e2cd', curtain:'#929084'},
   {ceiling:'#665548', wall:'#433934', light:'#b39a80', curtain:'#746657'},
   {ceiling:'#686d66', wall:'#3d4847', light:'#bcd4cd', curtain:'#777e77'},
+  {ceiling:'#82958e', wall:'#435957', light:'#cfdfd7'},
+  {ceiling:'#918d7f', wall:'#4b4d48', light:'#dfdec9'},
+  {ceiling:'#8a7258', wall:'#5c4b3b', light:'#ecc69b'},
 ];
 
 function drawWindowAtlas(ctx) {
@@ -101,10 +104,11 @@ export function officeWindows(count, levels, random, usage, hotelFloor=Infinity)
     for(let start=0;start<count;) {
       const end=Math.min(count,start+2+Math.floor(random()*4));
       if(random()<chance) {
-        const tone=random(), tile=tone<.24?1:tone<.79?2:3;
+        const tone=random(), tile=tone<.19?1:tone<.63?2:3;
+        const room=random()<.46?tile:tile+12;
         for(let column=start;column<end;column++) {
           const shade=random();
-          row[column]=shade<.74?tile:shade<.93?tile+3:dark;
+          row[column]=shade<.68?room:shade<.92?tile+3:dark;
         }
       } else if(random()<usage*.35) {
         row[end-1]=7;
@@ -115,7 +119,7 @@ export function officeWindows(count, levels, random, usage, hotelFloor=Infinity)
   });
 }
 
-export function wujiaGlazing(glow, skyPhoto) {
+export function wujiaGlazing(glow, skyPhoto, horizon) {
   const windows=texture(tileSize*atlasWidth,tileSize*atlasHeight,drawWindowAtlas);
   const dusk={value:0};
 
@@ -129,6 +133,8 @@ export function wujiaGlazing(glow, skyPhoto) {
       shader.uniforms.facadeTint={value:new Color(reflection)};
       shader.uniforms.facadeNightReflection={value:nightReflection};
       shader.uniforms.facadeSky={value:skyPhoto};
+      shader.uniforms.facadeHorizon={value:horizon.texture};
+      shader.uniforms.facadeProbeEdges={value:Float32Array.from(horizon.edges)};
       shader.vertexShader=shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 facadePosition;')
         .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -141,24 +147,41 @@ export function wujiaGlazing(glow, skyPhoto) {
           uniform vec3 facadeTint;
           uniform float facadeNightReflection;
           uniform sampler2D facadeSky;
+          uniform sampler2D facadeHorizon;
+          uniform float facadeProbeEdges[${horizon.edges.length}];
           ${skyRadianceGLSL}
+          float skyVisibility(vec3 ray) {
+            float probe=0.0;
+            for(int i=0;i<${horizon.edges.length};i++) probe+=step(facadeProbeEdges[i],facadePosition.x);
+            float level=clamp(facadePosition.y/${horizon.heightStep.toFixed(1)},0.0,${(horizon.heightLevels-1).toFixed(1)});
+            float row=(probe*${horizon.heightLevels.toFixed(1)}+level+.5)/${horizon.rows.toFixed(1)};
+            float direction=atan(ray.z,ray.x)*.15915494+.5;
+            float silhouette=mix(${horizon.minSlope.toFixed(2)},${horizon.maxSlope.toFixed(2)},
+              texture2D(facadeHorizon,vec2(direction,row)).r);
+            float raySlope=ray.y/max(.001,length(ray.xz));
+            return smoothstep(-.034,.046,raySlope-silhouette);
+          }
         `)
         .replace('#include <emissivemap_fragment>', `
           vec3 eye=normalize(cameraPosition-facadePosition);
           vec3 glassNormal=inverseTransformDirection(normal,viewMatrix);
-          vec3 mirrorRay=reflect(-eye,glassNormal);
           float headOn=clamp(dot(eye,glassNormal),0.0,1.0);
           float fresnel=.045+.955*pow(1.0-headOn,5.0);
-          // Shift the room seen behind each pane without sampling its neighbors.
           vec3 along=normalize(cross(glassNormal,vec3(0.0,1.0,0.0)));
-          vec2 offset=vec2(dot(eye,along),eye.y)*(.079/max(.42,headOn));
           vec2 tile=vEmissiveMapUv*vec2(${atlasWidth.toFixed(1)},${atlasHeight.toFixed(1)});
           vec2 tileIndex=floor(tile);
-          vec2 roomUv=(tileIndex+clamp(fract(tile)-offset,.036,.964))
+          vec2 paneUv=fract(tile);
+          // Small changes in panel curvature break up the reflected skyline at the glazing seams.
+          vec3 curvedNormal=normalize(glassNormal+along*((paneUv.x-.5)*.017)+vec3(0.0,(paneUv.y-.5)*.009,0.0));
+          vec3 mirrorRay=reflect(-eye,curvedNormal);
+          // Shift the room seen behind each pane without sampling its neighbors.
+          vec2 offset=vec2(dot(eye,along)*.135,eye.y*.091)/max(.39,headOn);
+          vec2 roomUv=(tileIndex+clamp(paneUv-offset,.036,.964))
             /vec2(${atlasWidth.toFixed(1)},${atlasHeight.toFixed(1)});
           float occupied=tileIndex.x==0.0&&tileIndex.y==${(atlasHeight-1).toFixed(1)}?0.0:1.0;
+          float transmission=(.59+.41*headOn)*(1.0-.51*fresnel);
           totalEmissiveRadiance*=textureGrad(emissiveMap,roomUv,dFdx(vEmissiveMapUv),dFdy(vEmissiveMapUv)).rgb
-            *occupied*(.52+.48*headOn);
+            *occupied*transmission;
         `)
         .replace('#include <opaque_fragment>', `
           // The same sky and cloud photograph light the visible sky and the glass.
@@ -168,15 +191,15 @@ export function wujiaGlazing(glow, skyPhoto) {
           float skyExposure=clamp(skyLuminance/mix(.050,.109,facadeDusk),.45,1.72);
           vec3 skyTint=clamp(skySample/max(.012,skyLuminance),vec3(.59),vec3(1.44));
           float airglow=1.0-smoothstep(-.015,.35,mirrorRay.y);
-          float skyline=smoothstep(-.17,.09,mirrorRay.y);
-          float skyStrength=(.23+.45*airglow)*mix(.32,1.0,skyline)*(.57+.51*skyExposure);
+          float openSky=skyVisibility(mirrorRay);
+          float skyStrength=(.23+.43*airglow)*mix(.45,1.0,openSky)*(.57+.51*skyExposure);
           float reflectionStrength=mix(facadeNightReflection,1.45+.31*facadeNightReflection,facadeDusk);
           vec3 reflectedSky=facadeTint*mix(vec3(1.0),skyTint,.40)*skyStrength
-            *(.245+fresnel*.48)*reflectionStrength;
+            *(.220+fresnel*.48)*reflectionStrength;
           float cityHorizon=smoothstep(-.19,-.07,mirrorRay.y)*(1.0-smoothstep(-.07,.065,mirrorRay.y));
           float streetBounce=1.0-smoothstep(19.0,96.0,facadePosition.y);
           vec3 reflectedCity=(vec3(.012,.009,.006)+streetBounce*vec3(.013,.007,.003))
-            *cityHorizon*(.71+fresnel);
+            *cityHorizon*(.79+fresnel-.31*openSky);
           outgoingLight+=reflectedSky+reflectedCity;
           #include <opaque_fragment>
         `);
@@ -185,15 +208,15 @@ export function wujiaGlazing(glow, skyPhoto) {
   }
 
   return {
-    wanda:pane('万达银灰自洁玻璃','#2b3d47','#8eabb8',.29,2.15,2.03),
-    wandaSide:pane('万达烟灰侧向玻璃','#23323b','#788e9e',.34,1.88,1.74),
-    wandaSpandrel:pane('万达背漆层间玻璃','#202d34','#5c7485',.46,.75,1.46),
-    wandaSash:pane('万达开启扇玻璃','#36444a','#96a9a8',.28,1.13,1.52),
+    wanda:pane('万达银灰自洁玻璃','#263843','#839eae',.30,2.21,1.66),
+    wandaSide:pane('万达烟灰侧向玻璃','#1f2d35','#708998',.34,1.91,1.37),
+    wandaSpandrel:pane('万达背漆层间玻璃','#202d34','#5c7485',.46,.75,1.20),
+    wandaSash:pane('万达开启扇玻璃','#304049','#8c9e9f',.28,1.13,1.57),
     hotel:pane('皇冠假日客房玻璃','#263034','#727d84',.33,1.59,1.16),
-    ifc:pane('国际广场低辐射蓝灰玻璃','#1a2e3e','#81a5c8',.22,1.65,1.43),
-    ifcCurve:pane('国际广场圆角蓝灰玻璃','#1b3042','#97b4d2',.25,1.65,1.87),
-    ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#52789f',.24,1.48,1.12),
-    ifcSpandrel:pane('国际广场深蓝层间玻璃','#152632','#577a9c',.36,.80,1.20),
+    ifc:pane('国际广场低辐射蓝灰玻璃','#192b38','#789cb8',.24,1.68,1.24),
+    ifcCurve:pane('国际广场圆角蓝灰玻璃','#1b3042','#97b4d2',.25,1.65,1.78),
+    ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#597b97',.25,1.48,1.00),
+    ifcSpandrel:pane('国际广场深蓝层间玻璃','#152632','#577a9c',.36,.80,1.08),
     ifcBalcony:pane('国际广场住宅阳台后窗','#263640','#68869e',.31,1.46,1.10),
     setDusk(value) { dusk.value=value; },
   };

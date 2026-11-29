@@ -3,7 +3,7 @@ import { facadeMesh, outwardOutline, walls } from './facade-geometry.js';
 import { roomUV } from './facade-materials.js';
 import { batchStatic, footprintTop, group, randomFrom } from './geometry.js';
 import { wujiaGlazing } from './wujia-glazing.js';
-import { buildWujiaTowers } from './wujia-towers.js';
+import { buildWujiaHorizon, buildWujiaTowers } from './wujia-towers.js';
 import { buildNineWharf, facadeSign } from './wujia-waterfront.js';
 import data from './map.json';
 
@@ -80,7 +80,8 @@ function marketPodium(solid,draw,shared,mats,id,grade,height,ifc=false) {
 }
 
 export function buildWujia(parent,mat,shared,context) {
-  const {pathY,skyPhoto}=context;
+  const {pathY,skyPhoto,ground}=context;
+  const grade=pathY-.02;
   const city=group(parent,'伍家岗沿江 · 九码头和万达广场');
   const buildings=group(city,'临江玻璃幕墙与商场');
   const draw=facadeMesh(buildings);
@@ -92,11 +93,12 @@ export function buildWujia(parent,mat,shared,context) {
   };
   const glass=(name,tint,emissive,intensity=.16)=>glow(name,tint,emissive,intensity,
     {roughness:.34,metalness:.29,envMapIntensity:.8});
-  const glazing=wujiaGlazing(glow,skyPhoto);
+  const glazing=wujiaGlazing(glow,skyPhoto,buildWujiaHorizon(ground,grade));
   const materials={
     officeGlass:glass('万达深灰幕墙','#304751','#668795',.12),
     officeReturn:glass('万达幕墙阴面','#23333c','#507186',.08),
-    officeFrame:glow('万达灰银竖框','#8b989d','#b2c0c4',.17,{metalness:.43,roughness:.42}),
+    officeFrame:glow('万达临江灰银竖框','#929da0','#bac4c6',.23,{metalness:.43,roughness:.42}),
+    officeSideFrame:glow('万达侧向灰银竖框','#798589','#96a0a5',.15,{metalness:.43,roughness:.42}),
     officeEdge:glow('万达银灰收边','#828f95','#aab7bd',.20,{metalness:.39,roughness:.47}),
     officeSpandrel:glow('万达深灰层间背板','#343d41','#657b85',.045,{metalness:.24,roughness:.55}),
     wandaEdgeLight:glow('万达临江立面暖白灯带','#92836b','#fce5bc',1.42),
@@ -137,7 +139,6 @@ export function buildWujia(parent,mat,shared,context) {
     equipment:mat('北岸屋面空调机组','#42494d',{metalness:.36,roughness:.70}),
   };
 
-  const grade=pathY-.02;
   marketPodium(buildings,draw,shared,materials,517890989,grade,19.3);
   marketPodium(buildings,draw,shared,materials,1002203063,grade,9.9);
   marketPodium(buildings,draw,shared,materials,1013100017,grade,15.3,true);

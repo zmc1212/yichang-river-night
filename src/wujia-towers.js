@@ -2,6 +2,7 @@ import { outwardOutline, walls } from './facade-geometry.js';
 import { roomUV } from './facade-materials.js';
 import { beam, box, footprintTop, randomFrom } from './geometry.js';
 import { glazingUV, officeWindows, roomWindows } from './wujia-glazing.js';
+import { wujiaHorizon } from './wujia-horizon.js';
 import { facadeSign } from './wujia-waterfront.js';
 import data from './map.json';
 
@@ -11,6 +12,9 @@ const wandaOffices=[
   {id:1002203066,height:116,floors:24},
   {id:1002203067,height:120,floors:25},
 ];
+const crownePlaza={id:1002203064,height:109,floors:21,hotel:true};
+const ifcTower={id:1013100018,height:230};
+const ifcApartments=[1021459141,1021459142].map(id=>({id,height:170.85,floors:47,twins:true}));
 const wharfHousing=[
   {id:1101402441,height:96,floors:29},
   {id:1101402442,height:99,floors:30},
@@ -23,6 +27,14 @@ const eastHousing=[
   {id:1143943523,height:70,floors:21},
   {id:1143943524,height:65,floors:20},
 ];
+
+export function buildWujiaHorizon(ground,grade) {
+  const glazed=[...wandaOffices,crownePlaza,ifcTower,...ifcApartments];
+  const plan=({id,height})=>({id,outline:footprints[id],top:grade+height});
+  const towers=glazed.map(plan);
+  const neighbors=[...towers,...wharfHousing.map(plan),...eastHousing.map(plan)];
+  return wujiaHorizon(ground,towers,neighbors);
+}
 
 function inset(plan, amount) {
   const [x,z]=plan.reduce(([x,z],[a,b])=>[x+a/plan.length,z+b/plan.length],[0,0]);
@@ -93,8 +105,8 @@ function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false},grade)
   for(const [index,face] of walls(plan).entries()) {
     const count=Math.max(1,Math.round(face.length/(hotel&&face.riverFacing?4.18:hotel?2.07:1.95)));
     const span=face.length/count;
-    const rib=hotel&&face.riverFacing?.58:hotel?.22:.146;
-    const frame=hotel?mats.hotelRib:mats.officeFrame;
+    const rib=hotel&&face.riverFacing?.58:hotel?.22:.174;
+    const frame=hotel?mats.hotelRib:face.riverFacing?mats.officeFrame:mats.officeSideFrame;
     const pane=hotel?glazing.hotel:face.riverFacing?glazing.wanda:glazing.wandaSide;
     const rng=randomFrom(id+index*401);
     const rooms=hotel?Array.from({length:floors},()=>roomWindows(count,rng,.22))
@@ -155,8 +167,8 @@ function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false},grade)
 }
 
 function ifcOffice(solid,draw,mats,glazing,grade) {
-  const plan=outwardOutline(footprints[1013100018]);
-  const top=grade+230, deck=top-10.2, base=grade+13.8;
+  const plan=outwardOutline(footprints[ifcTower.id]);
+  const top=grade+ifcTower.height, deck=top-10.2, base=grade+13.8;
   const floors=42, course=(deck-base)/floors;
   const ventFloors=[3,12,21,30];
   const lightZones=[0,...ventFloors.flatMap(floor=>[floor,floor+1]),floors];
@@ -308,10 +320,10 @@ function apartments(solid,draw,mats,glazing,{id,height,floors,twins=false,pale=f
 
 export function buildWujiaTowers(solid,draw,mats,glazing,grade) {
   for(const entry of wandaOffices) wandaSlab(solid,draw,mats,glazing,entry,grade);
-  wandaSlab(solid,draw,mats,glazing,{id:1002203064,height:109,floors:21,hotel:true},grade);
+  wandaSlab(solid,draw,mats,glazing,crownePlaza,grade);
   ifcOffice(solid,draw,mats,glazing,grade);
   ifcTerraces(solid,draw,mats,grade);
-  for(const id of [1021459141,1021459142]) apartments(solid,draw,mats,glazing,{id,height:170.85,floors:47,twins:true},grade);
+  for(const entry of ifcApartments) apartments(solid,draw,mats,glazing,entry,grade);
   for(const entry of wharfHousing) apartments(solid,draw,mats,glazing,entry,grade);
   for(const entry of eastHousing) apartments(solid,draw,mats,glazing,{...entry,pale:true},grade);
 }
