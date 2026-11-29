@@ -30,7 +30,8 @@ const state={
 async function setup() {
   const scene=new THREE.Scene();
   scene.fog=new THREE.FogExp2('#48556c',.00048);
-  const camera=new THREE.PerspectiveCamera(45,1,.18,12000);
+  const defaultNear=.18;
+  const camera=new THREE.PerspectiveCamera(45,1,defaultNear,12000);
   const renderer=new THREE.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false});
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.16;
@@ -80,6 +81,7 @@ async function setup() {
     camera.fov=view.horizontalFov
       ? THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(view.horizontalFov)*.5)/camera.aspect))
       : view.fov+(camera.aspect<.84?8:0);
+    camera.near=view.near??defaultNear;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const dusk=view.dusk??state.dusk;

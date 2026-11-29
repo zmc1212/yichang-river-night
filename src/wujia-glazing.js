@@ -7,9 +7,9 @@ const atlasHeight=4;
 const dark=0;
 const roomStyles=[
   null,
-  {ceiling:'#c0c9be', wall:'#555e5d', light:'#f4fff3'},
-  {ceiling:'#babbab', wall:'#585852', light:'#fffbe3'},
-  {ceiling:'#bab09a', wall:'#61584a', light:'#ffe6bd'},
+  {ceiling:'#c0c9be', wall:'#6e7a77', light:'#f4fff3'},
+  {ceiling:'#babbab', wall:'#71716a', light:'#fffbe3'},
+  {ceiling:'#bab09a', wall:'#7a6a58', light:'#ffe6bd'},
   {ceiling:'#879599', wall:'#3b494b', light:'#bccbcd', blind:'#67787d'},
   {ceiling:'#89928b', wall:'#414c4c', light:'#bfcac0', blind:'#6f7675'},
   {ceiling:'#918570', wall:'#4d483f', light:'#c7b699', blind:'#8b806e'},
@@ -31,7 +31,8 @@ function drawWindowAtlas(ctx) {
     ctx.translate((index%atlasWidth)*tileSize,Math.floor(index/atlasWidth)*tileSize);
     const roomLight=ctx.createLinearGradient(0,8,7,118);
     roomLight.addColorStop(0,room.ceiling);
-    roomLight.addColorStop(.43,room.wall);
+    if(!room.curtain) roomLight.addColorStop(.14,room.ceiling);
+    roomLight.addColorStop(room.curtain?.43:.53,room.wall);
     roomLight.addColorStop(1,'#10161b');
     ctx.fillStyle=roomLight;
     ctx.fillRect(0,0,128,128);
@@ -117,7 +118,7 @@ export function wujiaGlazing(glow) {
   const windows=texture(tileSize*atlasWidth,tileSize*atlasHeight,drawWindowAtlas);
   const dusk={value:0};
 
-  function pane(name, color, reflection, roughness, strength) {
+  function pane(name, color, reflection, roughness, strength, nightReflection=1) {
     const material=glow(name,color,'#ffffff',strength,{
       emissiveMap:windows,metalness:.12,roughness,envMapIntensity:.46,
     });
@@ -125,6 +126,7 @@ export function wujiaGlazing(glow) {
     material.onBeforeCompile=shader=>{
       shader.uniforms.facadeDusk=dusk;
       shader.uniforms.facadeTint={value:new Color(reflection)};
+      shader.uniforms.facadeNightReflection={value:nightReflection};
       shader.vertexShader=shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 facadePosition;')
         .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -135,6 +137,7 @@ export function wujiaGlazing(glow) {
           varying vec3 facadePosition;
           uniform float facadeDusk;
           uniform vec3 facadeTint;
+          uniform float facadeNightReflection;
         `)
         .replace('#include <emissivemap_fragment>', `
           vec3 eye=normalize(cameraPosition-facadePosition);
@@ -160,9 +163,12 @@ export function wujiaGlazing(glow) {
           float cloud=.5+.5*sin(mirrorRay.x*4.4+mirrorRay.y*19.0
             +sin(mirrorRay.z*5.6+facadePosition.x*.016+facadePosition.y*.029));
           float skyStrength=(.29+.39*sky+.14*cloud)*mix(.29,1.0,skyline);
-          vec3 reflectedSky=facadeTint*skyStrength*(.20+fresnel*.48)*mix(1.0,1.76,facadeDusk);
+          float reflectionStrength=mix(facadeNightReflection,1.45+.31*facadeNightReflection,facadeDusk);
+          vec3 reflectedSky=facadeTint*skyStrength*(.20+fresnel*.48)*reflectionStrength;
           float cityHorizon=smoothstep(-.19,-.07,mirrorRay.y)*(1.0-smoothstep(-.07,.065,mirrorRay.y));
-          vec3 reflectedCity=vec3(.012,.009,.006)*cityHorizon*(.71+fresnel);
+          float streetBounce=1.0-smoothstep(19.0,96.0,facadePosition.y);
+          vec3 reflectedCity=(vec3(.012,.009,.006)+streetBounce*vec3(.013,.007,.003))
+            *cityHorizon*(.71+fresnel);
           outgoingLight+=reflectedSky+reflectedCity;
           #include <opaque_fragment>
         `);
@@ -171,15 +177,16 @@ export function wujiaGlazing(glow) {
   }
 
   return {
-    wanda:pane('万达银灰自洁玻璃','#28383f','#77929c',.29,1.34),
-    wandaSide:pane('万达烟灰侧向玻璃','#1e2a30','#657e86',.34,1.25),
-    wandaSpandrel:pane('万达背漆层间玻璃','#1d292d','#4a6975',.46,.75),
-    wandaSash:pane('万达开启扇玻璃','#36444a','#96a9a8',.28,1.13),
-    hotel:pane('皇冠假日客房玻璃','#263034','#727d84',.33,1.52),
-    ifc:pane('国际广场低辐射蓝灰玻璃','#172b3b','#7a9fc2',.22,1.47),
-    ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#52789f',.24,1.37),
-    ifcSpandrel:pane('国际广场深蓝层间玻璃','#152632','#577a9c',.36,.80),
-    ifcBalcony:pane('国际广场住宅阳台后窗','#263640','#68869e',.31,1.32),
+    wanda:pane('万达银灰自洁玻璃','#2b3d47','#8eabb8',.29,2.15,2.03),
+    wandaSide:pane('万达烟灰侧向玻璃','#23323b','#788e9e',.34,1.88,1.74),
+    wandaSpandrel:pane('万达背漆层间玻璃','#202d34','#5c7485',.46,.75,1.46),
+    wandaSash:pane('万达开启扇玻璃','#36444a','#96a9a8',.28,1.13,1.52),
+    hotel:pane('皇冠假日客房玻璃','#263034','#727d84',.33,1.59,1.16),
+    ifc:pane('国际广场低辐射蓝灰玻璃','#1a2e3e','#81a5c8',.22,1.65,1.43),
+    ifcCurve:pane('国际广场圆角蓝灰玻璃','#1b3042','#97b4d2',.25,1.65,1.87),
+    ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#52789f',.24,1.48,1.12),
+    ifcSpandrel:pane('国际广场深蓝层间玻璃','#152632','#577a9c',.36,.80,1.20),
+    ifcBalcony:pane('国际广场住宅阳台后窗','#263640','#68869e',.31,1.46,1.10),
     setDusk(value) { dusk.value=value; },
   };
 }

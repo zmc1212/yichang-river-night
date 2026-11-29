@@ -106,6 +106,8 @@ export function northBankView(aspect) {
     eye:vector([4820,101,-175],[4520,105,98],wide),
     target:[3835,lerp(99,76,wide),lerp(-700,-687,wide)],
     horizontalFov:THREE.MathUtils.radToDeg(2*Math.atan(halfWidth*Math.max(1,aspect/(16/9)))),
+    // The river view has no close geometry, so a farther near plane preserves facade depth precision.
+    near:18,
     fogDensity:.000255,
   };
 }

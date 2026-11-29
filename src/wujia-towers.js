@@ -98,14 +98,14 @@ function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false},grade)
     const pane=hotel?glazing.hotel:face.riverFacing?glazing.wanda:glazing.wandaSide;
     const rng=randomFrom(id+index*401);
     const rooms=hotel?Array.from({length:floors},()=>roomWindows(count,rng,.22))
-      :officeWindows(count,floors,rng,face.riverFacing?.138:.092);
+      :officeWindows(count,floors,rng,face.riverFacing?.179:.119);
     const glassDepth=hotel?-.235:-.142;
     draw.panel(face,mats.crownShadow,0,base,face.length,top,-.36);
     grille(draw,face,frame,0,crown,face.length,top,hotel?.65:1.02,.41);
     if(!hotel&&face.riverFacing) {
-      draw.panel(face,mats.wandaEdgeLight,.13,top-.47,face.length-.13,top-.31,.44);
+      draw.panel(face,mats.wandaEdgeLight,.13,top-.52,face.length-.13,top-.31,.44);
       for(const x of [.16,face.length-.36]) {
-        draw.panel(face,mats.wandaEdgeLight,x,base+.6,x+.15,top-.40,.26);
+        draw.panel(face,mats.wandaEdgeLight,x,base+.6,x+.17,top-.40,.26);
       }
     }
 
@@ -166,13 +166,14 @@ function ifcOffice(solid,draw,mats,glazing,grade) {
     const count=Math.max(1,Math.round(length/1.65));
     const span=length/count;
     const rng=randomFrom(71129+index*417);
-    const pane=face.riverFacing||smoothCorner?glazing.ifc:glazing.ifcSide;
+    const pane=smoothCorner?glazing.ifcCurve:face.riverFacing?glazing.ifc:glazing.ifcSide;
     const rooms=officeWindows(count,floors,rng,face.riverFacing?.108:.069,31);
     draw.panel(face,mats.ifcShadow,0,grade,length,deck,-.10);
 
     for(let i=0;i<floors;i++) {
       const y=base+i*course;
       const mechanical=ventFloors.includes(i)&&!smoothCorner&&count>4;
+      const serviceLit=mechanical&&face.riverFacing&&(i===12||i===21);
       if(mechanical) {
         const left=2*span+.02,right=(count-1)*span-.02;
         draw.panel(face,mats.vent,left,y+.43,right,y+course-.82,.116);
@@ -184,7 +185,9 @@ function ifcOffice(solid,draw,mats,glazing,grade) {
       for(let j=0;j<count;j++) {
         const a=j*span+.022,b=(j+1)*span-.021;
         if(mechanical&&j>1&&j<count-1) continue;
-        draw.panel(face,pane,a,y+.57,b,y+course-.035,.06,glazingUV(smoothCorner?0:rooms[i][j]));
+        let room=smoothCorner?0:rooms[i][j];
+        if(serviceLit&&j<2) room=j===0?6:3;
+        draw.panel(face,pane,a,y+.57,b,y+course-.035,.06,glazingUV(room));
         draw.panel(face,glazing.ifcSpandrel,a,y+.031,b,y+.533,.06,glazingUV());
       }
     }
@@ -193,7 +196,7 @@ function ifcOffice(solid,draw,mats,glazing,grade) {
         const x=b*span;
         for(let k=0;k<lightZones.length;k+=2) {
           const bottom=base+lightZones[k]*course+.16, top=base+lightZones[k+1]*course-.15;
-          draw.panel(face,mats.ifcLine,x-.047,bottom,x+.047,top,.105);
+          draw.panel(face,mats.ifcLine,x-.055,bottom,x+.055,top,.105);
         }
       }
     }
