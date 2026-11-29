@@ -1,0 +1,185 @@
+import { Color } from 'three';
+import { randomFrom, texture } from './geometry.js';
+
+const tileSize=128;
+const atlasWidth=4;
+const atlasHeight=4;
+const dark=0;
+const roomStyles=[
+  null,
+  {ceiling:'#c0c9be', wall:'#555e5d', light:'#f4fff3'},
+  {ceiling:'#babbab', wall:'#585852', light:'#fffbe3'},
+  {ceiling:'#bab09a', wall:'#61584a', light:'#ffe6bd'},
+  {ceiling:'#879599', wall:'#3b494b', light:'#bccbcd', blind:'#67787d'},
+  {ceiling:'#89928b', wall:'#414c4c', light:'#bfcac0', blind:'#6f7675'},
+  {ceiling:'#918570', wall:'#4d483f', light:'#c7b699', blind:'#8b806e'},
+  {ceiling:'#494e52', wall:'#333a3e', light:'#a4aaa5'},
+  {ceiling:'#8e7358', wall:'#5e4836', light:'#ffd2a1', curtain:'#a68664'},
+  {ceiling:'#a08466', wall:'#695c47', light:'#ffe5b8', curtain:'#b49f7a'},
+  {ceiling:'#aaa295', wall:'#64584b', light:'#f5e2cd', curtain:'#929084'},
+  {ceiling:'#665548', wall:'#433934', light:'#b39a80', curtain:'#746657'},
+  {ceiling:'#686d66', wall:'#3d4847', light:'#bcd4cd', curtain:'#777e77'},
+];
+
+function drawWindowAtlas(ctx) {
+  ctx.fillStyle='#000';
+  ctx.fillRect(0,0,tileSize*atlasWidth,tileSize*atlasHeight);
+  for(const [index,room] of roomStyles.entries()) {
+    if(!room) continue;
+    const rand=randomFrom(2387+index*137);
+    ctx.save();
+    ctx.translate((index%atlasWidth)*tileSize,Math.floor(index/atlasWidth)*tileSize);
+    const roomLight=ctx.createLinearGradient(0,8,7,118);
+    roomLight.addColorStop(0,room.ceiling);
+    roomLight.addColorStop(.43,room.wall);
+    roomLight.addColorStop(1,'#10161b');
+    ctx.fillStyle=roomLight;
+    ctx.fillRect(0,0,128,128);
+    if(room.curtain) {
+      const split=38+Math.floor(rand()*40), start=index%2?0:split, end=index%2?split:128;
+      const lampX=index%2?94:34;
+      const lamp=ctx.createRadialGradient(lampX,59,1,lampX,59,39);
+      lamp.addColorStop(0,room.light);
+      lamp.addColorStop(.24,room.ceiling);
+      lamp.addColorStop(1,'transparent');
+      ctx.fillStyle=lamp;
+      ctx.fillRect(0,10,128,116);
+      for(let x=start;x<end;x+=4) {
+        ctx.globalAlpha=.66+rand()*.28;
+        ctx.fillStyle=room.curtain;
+        ctx.fillRect(x,0,Math.min(4,end-x),119);
+      }
+    } else {
+      ctx.fillStyle='rgba(15,23,27,.55)';
+      ctx.fillRect(6+Math.floor(rand()*84),36,4,79);
+      ctx.fillRect(23+Math.floor(rand()*30),89,54,30);
+      const y=15+index%3*4;
+      const fixture=ctx.createLinearGradient(0,y,0,y+14);
+      fixture.addColorStop(0,'transparent');
+      fixture.addColorStop(.36,room.light);
+      fixture.addColorStop(.58,room.light);
+      fixture.addColorStop(1,'transparent');
+      ctx.fillStyle=fixture;
+      ctx.fillRect(10,y,71+(index%4)*8,14);
+      if(room.blind) {
+        const drop=40+Math.floor(rand()*61);
+        ctx.fillStyle=room.blind;
+        ctx.fillRect(0,0,128,drop);
+        ctx.fillStyle='rgba(18,23,27,.23)';
+        for(let y=2;y<drop;y+=5) ctx.fillRect(0,y,128,1);
+      }
+    }
+    ctx.globalAlpha=1;
+    const shadow=ctx.createLinearGradient(0,0,128,0);
+    shadow.addColorStop(0,'rgba(0,0,0,.72)');
+    shadow.addColorStop(.19,'transparent');
+    shadow.addColorStop(.81,'transparent');
+    shadow.addColorStop(1,'rgba(0,0,0,.65)');
+    ctx.fillStyle=shadow;
+    ctx.fillRect(0,0,128,128);
+    ctx.restore();
+  }
+}
+
+export function glazingUV(index=dark) {
+  const left=index%atlasWidth, bottom=atlasHeight-1-Math.floor(index/atlasWidth);
+  return [(left+.075)/atlasWidth,(bottom+.075)/atlasHeight,
+    (left+.925)/atlasWidth,(bottom+.925)/atlasHeight];
+}
+
+export function roomWindows(count, random, usage) {
+  return Array.from({length:count},()=>random()<usage?8+Math.floor(random()*5):dark);
+}
+
+export function officeWindows(count, levels, random, usage, hotelFloor=Infinity) {
+  return Array.from({length:levels},(_,level)=>{
+    if(level>=hotelFloor) return roomWindows(count,random,.12);
+    const row=Array(count).fill(dark);
+    const chance=usage*(.31+1.47*Math.pow(random(),1.6));
+    for(let start=0;start<count;) {
+      const end=Math.min(count,start+2+Math.floor(random()*4));
+      if(random()<chance) {
+        const tone=random(), tile=tone<.24?1:tone<.79?2:3;
+        for(let column=start;column<end;column++) {
+          const shade=random();
+          row[column]=shade<.74?tile:shade<.93?tile+3:dark;
+        }
+      } else if(random()<usage*.35) {
+        row[end-1]=7;
+      }
+      start=end;
+    }
+    return row;
+  });
+}
+
+export function wujiaGlazing(glow) {
+  const windows=texture(tileSize*atlasWidth,tileSize*atlasHeight,drawWindowAtlas);
+  const dusk={value:0};
+
+  function pane(name, color, reflection, roughness, strength) {
+    const material=glow(name,color,'#ffffff',strength,{
+      emissiveMap:windows,metalness:.12,roughness,envMapIntensity:.46,
+    });
+    material.customProgramCacheKey=()=> 'wujia-curtain-wall';
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.facadeDusk=dusk;
+      shader.uniforms.facadeTint={value:new Color(reflection)};
+      shader.vertexShader=shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 facadePosition;')
+        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+          facadePosition=(modelMatrix * vec4(transformed,1.0)).xyz;
+        `);
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 facadePosition;
+          uniform float facadeDusk;
+          uniform vec3 facadeTint;
+        `)
+        .replace('#include <emissivemap_fragment>', `
+          vec3 eye=normalize(cameraPosition-facadePosition);
+          vec3 glassNormal=inverseTransformDirection(normal,viewMatrix);
+          vec3 mirrorRay=reflect(-eye,glassNormal);
+          float headOn=clamp(dot(eye,glassNormal),0.0,1.0);
+          float fresnel=.045+.955*pow(1.0-headOn,5.0);
+          // Shift the room seen behind each pane without sampling its neighbors.
+          vec3 along=normalize(cross(glassNormal,vec3(0.0,1.0,0.0)));
+          vec2 offset=vec2(dot(eye,along),eye.y)*(.079/max(.42,headOn));
+          vec2 tile=vEmissiveMapUv*vec2(${atlasWidth.toFixed(1)},${atlasHeight.toFixed(1)});
+          vec2 tileIndex=floor(tile);
+          vec2 roomUv=(tileIndex+clamp(fract(tile)-offset,.036,.964))
+            /vec2(${atlasWidth.toFixed(1)},${atlasHeight.toFixed(1)});
+          float occupied=tileIndex.x==0.0&&tileIndex.y==${(atlasHeight-1).toFixed(1)}?0.0:1.0;
+          totalEmissiveRadiance*=textureGrad(emissiveMap,roomUv,dFdx(vEmissiveMapUv),dFdy(vEmissiveMapUv)).rgb
+            *occupied*(.52+.48*headOn);
+        `)
+        .replace('#include <opaque_fragment>', `
+          // Reflections stay coherent across the wall and strengthen at grazing angles.
+          float sky=1.0-smoothstep(-.02,.36,mirrorRay.y);
+          float skyline=smoothstep(-.17,.09,mirrorRay.y);
+          float cloud=.5+.5*sin(mirrorRay.x*4.4+mirrorRay.y*19.0
+            +sin(mirrorRay.z*5.6+facadePosition.x*.016+facadePosition.y*.029));
+          float skyStrength=(.29+.39*sky+.14*cloud)*mix(.29,1.0,skyline);
+          vec3 reflectedSky=facadeTint*skyStrength*(.20+fresnel*.48)*mix(1.0,1.76,facadeDusk);
+          float cityHorizon=smoothstep(-.19,-.07,mirrorRay.y)*(1.0-smoothstep(-.07,.065,mirrorRay.y));
+          vec3 reflectedCity=vec3(.012,.009,.006)*cityHorizon*(.71+fresnel);
+          outgoingLight+=reflectedSky+reflectedCity;
+          #include <opaque_fragment>
+        `);
+    };
+    return material;
+  }
+
+  return {
+    wanda:pane('万达银灰自洁玻璃','#28383f','#77929c',.29,1.34),
+    wandaSide:pane('万达烟灰侧向玻璃','#1e2a30','#657e86',.34,1.25),
+    wandaSpandrel:pane('万达背漆层间玻璃','#1d292d','#4a6975',.46,.75),
+    wandaSash:pane('万达开启扇玻璃','#36444a','#96a9a8',.28,1.13),
+    hotel:pane('皇冠假日客房玻璃','#263034','#727d84',.33,1.52),
+    ifc:pane('国际广场低辐射蓝灰玻璃','#172b3b','#7a9fc2',.22,1.47),
+    ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#52789f',.24,1.37),
+    ifcSpandrel:pane('国际广场深蓝层间玻璃','#152632','#577a9c',.36,.80),
+    ifcBalcony:pane('国际广场住宅阳台后窗','#263640','#68869e',.31,1.32),
+    setDusk(value) { dusk.value=value; },
+  };
+}
