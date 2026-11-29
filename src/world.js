@@ -221,7 +221,7 @@ export function makeWorld(scene, maps) {
   moon.position.set(-120,125,110);
   scene.add(ambient,moon);
   const city=group(scene,'宜昌北岸与点军山体');
-  const breeze=buildCity(city,mat,maps);
+  const {breeze,setSkylineDusk}=buildCity(city,mat,maps);
   const pavilion=group(scene,'镇江阁');
   pavilion.position.set(-3,pathY,7);
   pavilion.rotation.y=Math.PI-.48;
@@ -275,6 +275,7 @@ export function makeWorld(scene, maps) {
     animateBridge(time);
     animateStreet(time);
     animatePeople(time);
+    setSkylineDusk(dusk);
     info.setDusk(dusk);
     breeze.value=time;
     ambient.intensity=1.13+dusk*.59;

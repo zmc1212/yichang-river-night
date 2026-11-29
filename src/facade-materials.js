@@ -4,10 +4,10 @@ import { randomFrom, texture } from './geometry.js';
 // Each tile is one pane or room. The first row is dark glass, the next two rows
 // are homes with different curtains, and the last row is office and lobby light.
 const rooms = [
-  ['#1d252b', '#171d22', '#282e32', 'blind'],
-  ['#282624', '#1a1a19', '#3b3530', 'curtain'],
-  ['#212c33', '#1b2429', '#343e43', 'clear'],
-  ['#282e30', '#272929', '#363733', 'clear'],
+  ['#46585c', '#252c2c', '#596264', 'blind'],
+  ['#454b49', '#2a3031', '#62615a', 'curtain'],
+  ['#465f68', '#29393f', '#647477', 'clear'],
+  ['#4f595b', '#2b3739', '#5b625f', 'clear'],
   ['#b48a5c', '#614b3c', '#dbaf7c', 'curtain'],
   ['#c69e71', '#83634b', '#e2c292', 'curtain'],
   ['#c3a988', '#816957', '#ded0af', 'clear'],
@@ -100,29 +100,51 @@ export function facadeMaterials(mat) {
     map:roomMap, emissiveMap:roomMap, emissive:'#fff', emissiveIntensity:.85,
     roughness:.49, metalness:.13, envMapIntensity:.21,
   });
-  const silverGlass = ['#253842','#2a4250','#2d4856','#2b3741'].map((color,i)=>
-    mat(`建行蓝灰玻璃 ${i+1}`,color,{roughness:.47,metalness:.34,envMapIntensity:.40}));
+  const unlit = mat('幕墙玻璃及暗窗', '#c5cdce', {
+    map:roomMap, roughness:.44,metalness:.19,envMapIntensity:.84,
+  });
+  const silverGlass = ['#506a7a','#557887','#486b7e','#6d8790'].map((color,i)=>
+    mat(`建行蓝灰玻璃 ${i+1}`,color,{
+      roughness:.31+i*.036,metalness:.27,envMapIntensity:1.03,emissive:'#4d88a8',emissiveIntensity:.15+i*.054,
+    }));
+  const returnGlass=mat('建行侧面蓝灰玻璃','#475968',{
+    roughness:.32,metalness:.28,envMapIntensity:1.04,emissive:'#3e6783',emissiveIntensity:.072,
+  });
+  const cyan=light('幕墙冷青灯','#99d6eb',1.91);
+  const cool=light('幕墙蓝色弱灯','#70b3d4',1.60);
+  const glassWash=light('幕墙泛光','#4c7ca6',1.14);
+  const amber=light('暖白檐下光源','#e6b481',1.09);
+  const stoneGlow=light('立面石材灯光','#dcb987',.64);
+  const warmLine=light('写字楼竖挺暖白照明','#ffcc8f',1.09);
+  const dimming=[rooms,...silverGlass,returnGlass,cyan,cool,glassWash,amber,stoneGlow,warmLine]
+    .map(surface=>[surface,surface.emissiveIntensity]);
   return {
-    rooms,silverGlass,
-    terracotta:wall('深色住宅陶板','#7e6756'),
-    plaster:wall('住宅米灰涂层','#a29682'),
-    sandstone:wall('暖灰石材竖框','#978872'),
-    brick:wall('浅棕住宅墙砖','#88766b'),
-    concrete:wall('阳台混凝土挑板','#8c8980'),
-    warmSlab:wall('米棕住宅阳台板','#8f7d68'),
+    rooms,unlit,silverGlass,returnGlass,
+    porcelain:wall('美岸长堤灰白横带','#bec2bd'),
+    blueGrey:wall('美岸长堤浅灰铝板','#909da0'),
+    terracotta:wall('住宅咖色陶板','#806c5c'),
+    rose:wall('滨江住宅旧灰红竖砖','#9d766f'),
+    plaster:wall('住宅灰白涂层','#c8c5bc'),
+    linen:wall('住宅局部暖白涂层','#c5bcae'),
+    sandstone:wall('浅色石材竖框','#caba9d'),
+    limestone:wall('米黄色石材板','#d8c7ab'),
+    champagne:wall('浅金米色住宅石材','#bfae95'),
+    brick:wall('浅棕住宅墙砖','#997e70'),
+    concrete:wall('阳台混凝土挑板','#aaa79c'),
+    warmSlab:wall('米棕住宅阳台板','#9c8e7a'),
     coping:wall('屋面女儿墙压顶','#666862'),
     recess:wall('阳台内墙及板底','#505056'),
     roof:wall('楼顶混凝土防水层','#585b60'),
     metal:mat('深灰铝窗框','#393c40',{roughness:.48,metalness:.42}),
     rail:mat('阳台铝栏杆','#515253',{roughness:.47,metalness:.38}),
-    balustrade:mat('烟灰阳台栏板','#323c3e',{roughness:.48,metalness:.16,envMapIntensity:.22}),
-    silver:mat('幕墙铝板包边','#6e7b7f',{roughness:.41,metalness:.33}),
+    balustrade:mat('烟灰阳台栏板','#46595f',{roughness:.33,metalness:.17,envMapIntensity:.66}),
+    silver:mat('幕墙铝板包边','#839091',{roughness:.36,metalness:.31}),
+    windowAluminum:mat('银灰铝合金分格','#9b9e98',{roughness:.40,metalness:.31}),
     graphite:mat('幕墙深色背漆玻璃','#293840',{roughness:.36,metalness:.34}),
     rooftop:mat('屋顶通风百叶','#484f54',{roughness:.63,metalness:.20}),
-    cyan:light('幕墙冷青灯','#67b8d1',2.36),
-    cool:light('幕墙蓝色弱灯','#458cb1',1.46),
-    glassWash:light('幕墙泛光','#335f82',.66),
-    amber:light('暖白檐下光源','#e6b481',1.59),
-    stoneGlow:light('立面石材灯光','#a88759',.61),
+    cyan,cool,glassWash,amber,stoneGlow,warmLine,
+    setDusk(dusk){
+      for(const [surface,strength] of dimming) surface.emissiveIntensity=strength*(1-.75*dusk);
+    },
   };
 }

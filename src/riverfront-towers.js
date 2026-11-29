@@ -1,49 +1,30 @@
 import * as THREE from 'three';
 import { batchStatic, box, footprintTop, group, mesh, randomFrom } from './geometry.js';
 import { facadeMaterials, roomUV } from './facade-materials.js';
+import { buildStJamesChurch } from './riverfront-church.js';
+import { towers } from './riverfront-layout.js';
+import { buildRiverfrontStreets } from './riverfront-streets.js';
 
 const fullUV = [0, 0, 1, 1];
-const bankSite = [-93, -176]; // OSM way 968026042
+const bankSite = [-93, -176.4];
 const sharedPodium = [[-7.8,-68.1],[10.9,-99.1],[66.5,-66.8],[53.4,-40.8],[38.4,-43.9],[18.9,-50.1]];
 
-// Center and rotation follow the blocks on the map. Storey counts and setbacks
-// are estimated from the river view and the oblique aerial view of Zhenjiang Pavilion.
-const towers = [
-  {site:[-178,-245], size:[22,23], yaw:-.57, floors:12, type:'brick'},
-  {site:[-128,-237], size:[36,22], yaw:-.73, floors:16, type:'stone', step:3},
-  {site:[-58,-206], size:[35,30], yaw:-.64, floors:21, type:'stone', step:3, lit:true},
-  {site:[-30,-115], size:[31,27], yaw:-.63, floors:30, type:'terrace', step:2, lit:true},
-  {site:[15,-74], size:[31,22], yaw:-.47, floors:28, type:'terrace', step:3, abovePodium:true},
-  {site:[46,-64], size:[33,23], yaw:-.42, floors:15, type:'glass', step:4, abovePodium:true, lit:true},
-  {site:[55,-124], size:[28,23], yaw:-.47, floors:27, type:'vertical', step:1},
-  {site:[81,-239], size:[31,27], yaw:-.67, floors:24, type:'brick', step:2},
-  {site:[112,-277], size:[30,27], yaw:-.68, floors:28, type:'vertical'},
-  {site:[115,-113], size:[31,23], yaw:-.25, floors:24, type:'stone', step:3, lit:true},
-  {site:[159,-156], size:[32,18], yaw:-.30, floors:33, type:'vertical', step:2},
-  {site:[175,-88], size:[28,18], yaw:.40, floors:16, type:'terrace'},
-  {site:[198,-148], size:[25,20], yaw:-.04, floors:29, type:'vertical', step:3},
-  {site:[223,-197], size:[27,23], yaw:-.24, floors:26, type:'brick'},
-  {site:[253,-106], size:[18,20], yaw:-.35, floors:11, type:'brick'},
-];
-
 const profiles = {
-  terrace: {height:3.05,bay:5.55,pier:.38,depth:.78,projection:.94,wall:'terracotta',occupied:.22,
-    outline:[[-.5,-.5],[.5,-.5],[.5,.39],[.39,.5],[.12,.5],[.12,.38],[-.10,.38],[-.10,.50],[-.5,.50]]},
-  brick: {height:3.03,bay:4.5,pier:.70,depth:.35,projection:.50,wall:'brick',occupied:.25,
-    outline:[[-.5,-.5],[.5,-.5],[.5,.44],[.31,.44],[.31,.5],[-.5,.5]]},
-  vertical: {height:3.16,bay:4.45,pier:.78,depth:.56,projection:.45,wall:'plaster',occupied:.21,
-    outline:[[-.5,-.5],[.5,-.5],[.5,.41],[.30,.41],[.30,.5],[-.22,.5],[-.22,.40],[-.5,.40]]},
-  stone: {height:3.83,bay:3.45,pier:.74,depth:.28,projection:.18,wall:'sandstone',occupied:.17,
-    outline:[[-.5,-.5],[.5,-.5],[.5,.39],[.37,.5],[-.38,.5],[-.5,.39]]},
-  glass: {height:3.73,bay:3.60,pier:.11,depth:.12,projection:.32,wall:'graphite',occupied:.15,
-    outline:[[-.5,-.5],[.5,-.5],[.5,.33],[.38,.5],[-.38,.5],[-.5,.33]]},
+  corner: {height:3.32,bay:4.12,pier:.56,depth:.64,projection:.26,wall:'blueGrey',
+    slab:'porcelain',frame:'windowAluminum',occupied:.20},
+  longbank: {height:3.14,bay:4.25,pier:.44,depth:.51,projection:.31,wall:'porcelain',
+    slab:'porcelain',frame:'windowAluminum',occupied:.25,
+    outline:[[-.50,-.49],[.48,-.49],[.50,.34],[.40,.44],[.25,.51],[-.35,.50],[-.5,.36]]},
+  curved: {height:3.44,bay:3.04,pier:.28,depth:.22,projection:.27,wall:'blueGrey',
+    slab:'porcelain',frame:'silver',occupied:.19,office:true,
+    outline:[[-.50,-.5],[.48,-.5],[.53,.24],[.49,.36],[.39,.45],[.22,.51],[-.18,.51],[-.34,.46],[-.46,.36],[-.51,.23]]},
+  deco: {height:3.08,bay:4.18,pier:.86,depth:.76,projection:.19,wall:'champagne',alternate:'sandstone',
+    slab:'warmSlab',frame:'metal',occupied:.22,
+    outline:[[-.5,-.50],[.5,-.50],[.5,.39],[.32,.39],[.32,.50],[-.25,.50],[-.25,.43],[-.50,.43]]},
+  white: {height:3.15,bay:3.66,pier:.70,depth:.48,projection:.53,wall:'plaster',alternate:'linen',
+    slab:'porcelain',frame:'windowAluminum',occupied:.23,
+    outline:[[-.48,-.50],[.47,-.50],[.50,.32],[.44,.43],[.29,.51],[-.31,.51],[-.46,.42],[-.50,.32]]},
 };
-
-export function replacesFootprint(x, z) {
-  if (Math.hypot((x-bankSite[0])/35,(z-bankSite[1])/16) < 1) return true;
-  if (Math.hypot((x-29)/22,(z+62)/16) < 1) return true;
-  return towers.some(({site:[tx,tz],size:[w,d]})=>Math.hypot((x-tx)/(.67*w),(z-tz)/(.68*d))<1);
-}
 
 function footprint([x,z], [width,depth], yaw) {
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
@@ -119,7 +100,7 @@ function podium(parent, draft, outline, base, height, mats, seed, glazed=false) 
       const room = Math.floor(random()*4);
       const occupied = random() < (face.riverFacing ? .42 : .16);
       const atlas = occupied ? 14 : room;
-      const mat = glazed || length > 18 ? mats.rooms : mats.graphite;
+      const mat = glazed || length > 18 ? (occupied?mats.rooms:mats.unlit) : mats.graphite;
       draft.panel(face,mat,start+.45,base+.5,end,base+height-1.02,-.30,roomUV(atlas));
       const aboveDoor = base+Math.min(2.95,height-1.1);
       draft.panel(face,mats.metal,start+.45,aboveDoor-.035,end,aboveDoor+.04,-.26);
@@ -137,15 +118,15 @@ function roomFor(random, occupied, office) {
   return choice<.62 ? 4+Math.floor(random()*4) : 8+Math.floor(random()*4);
 }
 
-function glazing(draft, face, mats, left, right, bottom, top, depth, panes, room) {
+function glazing(draft, face, mats, left, right, bottom, top, depth, panes, room, frame=mats.metal) {
   for(let i=0;i<panes;i++) {
     const a = THREE.MathUtils.lerp(left,right,i/panes);
     const b = THREE.MathUtils.lerp(left,right,(i+1)/panes);
-    draft.panel(face,mats.rooms,a,bottom,b-.053,top,depth,roomUV(room,i/panes,(i+1)/panes));
-    draft.panel(face,mats.metal,b-.054,bottom,b,top,depth+.018);
+    draft.panel(face,room>=4?mats.rooms:mats.unlit,a,bottom,b-.046,top,depth,roomUV(room,i/panes,(i+1)/panes));
+    draft.panel(face,frame,b-.048,bottom,b,top,depth+.018);
   }
-  draft.panel(face,mats.metal,left,bottom-.054,right,bottom+.025,depth+.021);
-  draft.panel(face,mats.metal,left,top-.035,right,top+.045,depth+.022);
+  draft.panel(face,frame,left,bottom-.054,right,bottom+.025,depth+.021);
+  draft.panel(face,frame,left,top-.035,right,top+.045,depth+.022);
 }
 
 function balcony(draft, face, mats, left, right, y, depth, projection, glazed, slab) {
@@ -164,12 +145,14 @@ function balcony(draft, face, mats, left, right, y, depth, projection, glazed, s
     p(right,y+.98,depth+.12),p(right,y+.98,projection-.07));
 }
 
-function towerWalls(draft, outline, base, floors, type, mats, seed, lit) {
+function towerWalls(draft, outline, base, floors, type, mats, seed, lit, tone) {
   const profile = profiles[type];
   const {height,bay,pier,depth,projection,occupied} = profile;
-  const wall = mats[profile.wall];
+  const wall = mats[tone && profile.alternate ? profile.alternate : profile.wall];
+  const slab = mats[profile.slab];
+  const frame = mats[profile.frame];
   const top = base + height*floors;
-  const office = type==='glass' || type==='stone';
+  const office = profile.office;
   const floorRandom = randomFrom(seed);
   const attendance = Array.from({length:floors},()=>floorRandom());
   for (const [side,face] of walls(outline).entries()) {
@@ -182,38 +165,46 @@ function towerWalls(draft, outline, base, floors, type, mats, seed, lit) {
     const count = Math.max(1,Math.round(length/(riverFacing ? bay : bay*.84)));
     const width = length/count;
     const rib = Math.min(pier,width*.24);
-    const posts = type==='glass'?mats.silver:wall;
     const returnDepth = depth+.014;
     for(let i=0;i<=count;i++) {
       const x = i*width;
       const first = Math.max(0,x-rib*.5), last = Math.min(length,x+rib*.5);
-      const warmRib = lit && riverFacing && type==='stone' && i%3!==1;
-      draft.band(face,warmRib?mats.stoneGlow:posts,first,base,last,top,-returnDepth,type==='glass'?.10:.17,mats.recess);
+      const roseBand=type==='white' && riverFacing && tone && i>0 && i<count && i%3===1;
+      const post = type==='curved' ? mats.silver : roseBand ? mats.rose : wall;
+      draft.band(face,post,first,base,last,top,-returnDepth,type==='deco'?.16:.09,mats.recess);
+      if(type==='corner' && riverFacing && i>0 && i<count){
+        draft.panel(face,frame,x-.045,base+.40,x+.045,top-.51,.112);
+      }
+      if(type==='corner' && riverFacing && (i===1 || i===count-1)) {
+        for(let f=1;f<floors-1;f+=2) {
+          const y=base+f*height+.89;
+          draft.panel(face,mats.amber,x-.055,y,x+.055,y+.145,.111);
+        }
+      }
     }
 
     for(let floor=0;floor<floors;floor++) {
       const y = base + height*floor;
       const skyLobby = office && floor>1 && floor%10===0;
-      const balconyFloor = !office && (riverFacing || (type==='terrace' && side%2===0));
+      const balconyFloor = !office && (riverFacing || (type==='longbank' && side%2===0));
       const bottom = y + (office ? .42 : .35);
       const head = y + height - (skyLobby ? .60 : .43);
       const officeOn = attendance[floor] > .76 && random()>.22;
       const busySide = Math.floor(random()*count);
       if (!balconyFloor) {
-        const faceBand = type==='glass' ? mats.graphite : wall;
-        const nose = type==='stone' ? .07 : projection*.58;
-        draft.band(face,faceBand,0,y-.12,length,bottom,-depth,nose,mats.recess);
-        draft.band(face,faceBand,0,head,length,y+height-.12,-depth,type==='glass'?.035:.055,mats.recess);
-        if (lit && riverFacing && type==='glass' && floor%5!==1) {
+        const nose = projection*.61;
+        draft.band(face,slab,0,y-.12,length,bottom,-depth,nose,mats.recess);
+        draft.band(face,wall,0,head,length,y+height-.12,-depth,.055,mats.recess);
+        if (lit && riverFacing && type==='curved' && floor%5!==1) {
           const lamp = floor%5===0?mats.cyan:mats.cool;
-          draft.panel(face,lamp,.15,y+.115,length-.17,y+.198,nose+.025);
+          draft.panel(face,lamp,.09,y+.043,length-.10,y+.118,nose+.015);
         }
       }
 
       for(let unit=0;unit<count;unit++) {
         const start = unit*width+rib*.5, end = (unit+1)*width-rib*.5;
         const variant = random();
-        const loggia = balconyFloor && (type==='terrace' || unit%3!==1) && width>2.8;
+        const loggia = balconyFloor && (type==='longbank' || unit%3!==1) && width>2.7;
         const dimFloor = (attendance[floor]-.5)*.22;
         const sameOffice = unit>=busySide && unit<busySide+Math.max(2,Math.ceil(count*.42));
         const on = office ? (officeOn && sameOffice) || random()<occupied*.23 : random()<occupied+dimFloor;
@@ -228,15 +219,17 @@ function towerWalls(draft, outline, base, floors, type, mats, seed, lit) {
           if (last<end-.28) draft.panel(face,wall,last,sill,end,beam,-depth+.04);
           if(on && variant<.57) {
             const mullion = first+(last-first)*.43;
-            glazing(draft,face,mats,first,mullion,sill+.14,beam-.20,-depth,1,roomFor(random,variant<.32,false));
-            glazing(draft,face,mats,mullion,last,sill+.14,beam-.20,-depth,2,roomFor(random,variant>=.32,false));
+            glazing(draft,face,mats,first,mullion,sill+.14,beam-.20,-depth,1,roomFor(random,variant<.32,false),frame);
+            glazing(draft,face,mats,mullion,last,sill+.14,beam-.20,-depth,2,roomFor(random,variant>=.32,false),frame);
           } else {
-            glazing(draft,face,mats,first,last,sill+.14,beam-.20,-depth,variant>.46?3:2,roomFor(random,on,false));
+            glazing(draft,face,mats,first,last,sill+.14,beam-.20,-depth,variant>.46?3:2,roomFor(random,on,false),frame);
           }
-          const slab = type==='terrace'?mats.warmSlab:mats.concrete;
+          if(type==='longbank'){
+            draft.panel(face,slab,start,y-.18,end,y+.32,projection+.028);
+          }
           balcony(draft,face,mats,first-.09,last+.105,sill,-depth,projection,variant>.24,slab);
           if (variant>.86) draft.band(face,mats.rooftop,last-.42,sill+.17,last-.04,sill+.47,-depth,-depth+.26);
-          if (lit && riverFacing && (floor%6===0 || floor===floors-1)) {
+          if (lit && riverFacing && type==='corner' && floor%5===2) {
             draft.panel(face,mats.amber,first,sill+.014,last,sill+.056,projection+.015);
           }
         } else {
@@ -248,7 +241,7 @@ function towerWalls(draft, outline, base, floors, type, mats, seed, lit) {
           draft.band(face,wall,start,bottom,start+jamb,head,-depth,.03,mats.recess);
           draft.band(face,wall,end-jamb,bottom,end,head,-depth,.03,mats.recess);
           const room = roomFor(random,on,office);
-          glazing(draft,face,mats,start+jamb,end-jamb,bottom+.05,head-.05,-depth,office?2:variant>.45?2:1,room);
+          glazing(draft,face,mats,start+jamb,end-jamb,bottom+.05,head-.05,-depth,office?2:variant>.45?2:1,room,frame);
         }
       }
     }
@@ -280,38 +273,52 @@ function roofDetails(parent, draft, outline, t, y, mats, seed, lit) {
 }
 
 function tower(parent, draft, mats, base, config, seed) {
-  const {site,size,yaw,floors,type,step=0,lit=false,abovePodium=false} = config;
+  const {site,size,yaw,floors,type,step=0,lit=false,abovePodium=false,tone=0} = config;
   const t = footprint(site,size,yaw);
-  const outline = profiles[type].outline.map(([x,z])=>t(x,z));
-  const lobby = abovePodium ? 0 : type==='stone' ? 5.1 : 3.65;
-  if(lobby) podium(parent,draft,outline,base,lobby,mats,seed,type==='glass');
-  const y = towerWalls(draft,outline,base+lobby,floors-step,type,mats,seed,lit);
+  const plan = config.outline ?? profiles[type].outline;
+  const outline = plan.map(([x,z])=>t(x,z));
+  const lobby = abovePodium ? 0 : type==='deco' ? 3.90 : 3.45;
+  if(lobby) podium(parent,draft,outline,base,lobby,mats,seed,type==='curved');
+  const y = towerWalls(draft,outline,base+lobby,floors-step,type,mats,seed,lit,tone);
   if (!step) {
     roofDetails(parent,draft,outline,t,y,mats,seed,lit);
     return;
   }
-  const upper = (u,v)=>t(u*(type==='terrace'?.76:.86)-.039,v*.82-.056);
-  const upperOutline = profiles[type].outline.map(([x,z])=>upper(x,z));
+  const upper = (u,v)=>t(u*(type==='white'?.73:.86)-.039,v*.81-.064);
+  const upperOutline = plan.map(([x,z])=>upper(x,z));
   footprintTop(parent,outline,y,mats.roof);
   for(const face of walls(outline)) {
     draft.band(face,mats.coping,0,y,face.length,y+.69,-.23,.10);
     if (lit && face.riverFacing) draft.panel(face,mats.amber,.20,y+.30,face.length-.2,y+.39,.107);
   }
-  const top = towerWalls(draft,upperOutline,y,step,type,mats,seed+113,lit);
+  const top = towerWalls(draft,upperOutline,y,step,type,mats,seed+113,lit,tone);
   roofDetails(parent,draft,upperOutline,upper,top,mats,seed,lit);
+  if(type==='deco'){
+    const [x,z]=upper(-.12,.04);
+    box(parent,tone?mats.limestone:mats.champagne,x,top+2.42,z,9.3,4.8,5.5).rotation.y=yaw;
+    for(const u of [-.36,.29]){
+      const [px,pz]=upper(u,.36);
+      box(parent,mats.sandstone,px,top+.96,pz,.62,1.92,.61).rotation.y=yaw;
+    }
+  }
 }
 
 function bankTower(parent, draft, mats, base) {
-  const t = footprint(bankSite,[64,32],.035);
-  const cols = 32, floors = 24, course = 4.64, lobby = base+6.1;
-  const crown = u => lobby + floors*course + .6 + 7.4*(2*u)**2;
+  const cols = 31, floors = 24, course = 4.63, lobby = base+6.45;
+  const upper = lobby+floors*course;
+  const crown = u => upper+1.24+7.34*(2*u)**2+.65*u;
   const front = Array.from({length:cols+1},(_,i)=>{
     const u = -.5+i/cols;
-    const v = .429+.062*(2*u)**2;
-    return {point:t(u,v), top:crown(u)};
+    const x=THREE.MathUtils.lerp(-115.8,-70.2,u+.5);
+    const z=THREE.MathUtils.lerp(-162.86,-164.73,u+.5)-7.10*(1-(2*u)**2);
+    return {point:[x,z],top:crown(u)};
   });
-  const behind = [[-.38,-.51],[.36,-.51],[.49,-.25]].map(([u,v])=>({point:t(u,v),top:crown(u)-.3}));
-  const corners = [...behind,...front.slice().reverse(),{point:t(-.49,-.21),top:crown(-.49)-.3}];
+  const behind = [
+    {point:[-105.3,-190.99],top:upper+3.04},
+    {point:[-83.42,-191.8],top:upper+3.55},
+    {point:[-58.69,-180.81],top:crown(.50)-.65},
+  ];
+  const corners = [...behind,...front.slice().reverse(),{point:[-128.1,-178.82],top:crown(-.50)-.62}];
   const outline = corners.map(({point})=>point);
   const random = randomFrom(25436);
   const officeFloors = Array.from({length:floors},()=>{
@@ -319,49 +326,132 @@ function bankTower(parent, draft, mats, base) {
     const start = 1+Math.floor(random()*(cols-6));
     return {occupied,start,end:start+2+Math.floor(random()*4)};
   });
-  podium(parent,draft,outline,base,6.1,mats,2935,true);
+  const lobbyOutline = [behind[0].point,behind[1].point,behind[2].point,...front.filter((_,i)=>i%5===0||i===cols).reverse()
+    .map(({point:[x,z]})=>[x,z+1.18]),corners.at(-1).point];
+  podium(parent,draft,lobbyOutline,base,lobby-base,mats,2935,true);
+  const [cx,cz]=bankSite;
+  box(parent,mats.limestone,cx,base+2.10,cz+9.31,20.6,.20,5.8).rotation.y=.037;
+  box(parent,mats.graphite,cx,base+4.56,cz+9.97,20.4,.56,6.7).rotation.y=.037;
+  for(const x of [-8.1,-2.7,2.7,8.1]){
+    box(parent,mats.limestone,cx+x,base+2.26,cz+12.6,.77,4.52,.80);
+  }
 
   for(const [i,face] of walls(outline).entries()) {
     const {length,riverFacing} = face;
     const frontGlass = i>=behind.length && i<behind.length+cols;
-    const sideMedia = i===1 || i===2 || i===3+cols;
+    const sideMedia = i===2 || i===3+cols;
     const bays = frontGlass?1:Math.max(1,Math.round(length/2.34));
     const width = length/bays;
     const a = corners[i].top, b = corners[(i+1)%outline.length].top;
-    const upper = lobby + floors*course;
     draft.quad(mats.graphite,face.point(0,upper,0),face.point(length,upper,0),face.point(length,b,0),face.point(0,a,0));
-    draft.quad(mats.silver,face.point(0,a-.23,.04),face.point(length,b-.23,.04),face.point(length,b+.051,.04),face.point(0,a+.051,.04));
+    draft.quad(mats.silver,face.point(0,a-.31,.04),face.point(length,b-.31,.04),face.point(length,b+.051,.04),face.point(0,a+.051,.04));
     for(let f=0;f<floors;f++) {
       const y = lobby+f*course;
-      const edge = y+.54;
-      draft.panel(face,mats.graphite,0,y,length,edge);
-      draft.panel(face,mats.graphite,0,y+course-.21,length,y+course);
+      const edge = y+.33;
+      const spandrel = frontGlass ? mats.silverGlass[0] : mats.returnGlass;
+      draft.panel(face,spandrel,0,y,length,edge);
+      draft.panel(face,spandrel,0,y+course-.128,length,y+course);
       for(let j=0;j<bays;j++) {
         const col = frontGlass ? i-behind.length : j;
         const office = officeFloors[f];
         const active = office.occupied && col>=office.start && col<office.end;
         const left = j*width+.042, right = (j+1)*width-.055;
         if(active) {
-          glazing(draft,face,mats,left,right,edge,y+course-.22,-.036,1,12+(f%4));
+          glazing(draft,face,mats,left,right,edge,y+course-.151,-.036,1,12+(f%4));
         } else {
-          const shade = riverFacing ? 1+(Math.floor((col+2*f)/4)%3===0?1:0) : (i+j)%2===0?0:3;
-          draft.panel(face,mats.silverGlass[shade],left,edge,right,y+course-.22,-.036);
-          if(!frontGlass) draft.panel(face,mats.silver,right,edge,right+.068,y+course-.22,.033);
+          const shade = random()<.75 ? (f<6?0:f<15?2:1) : (col%4===0?0:3);
+          const glass = frontGlass?mats.silverGlass[shade]:mats.returnGlass;
+          draft.panel(face,glass,left,edge,right,y+course-.151,-.036);
+          if(!frontGlass) draft.panel(face,mats.silver,right,edge,right+.068,y+course-.151,.033);
         }
       }
-      if (sideMedia && f%6!==4) {
-        draft.panel(face,f%4===0?mats.cyan:mats.cool,.08,y+.31,length-.08,y+.39,.12);
+      if (sideMedia && f%7!==5) {
+        draft.panel(face,f%5===0?mats.cyan:mats.cool,.08,y+.33,length-.08,y+.397,.12);
       }
     }
     if(frontGlass) {
       const hue = i%5===2?mats.cyan:i%3===0?mats.glassWash:mats.cool;
-      draft.band(face,mats.silver,.02,lobby,.251,a-.17,-.045,.17,mats.graphite);
-      draft.panel(face,hue,.043,lobby+1.24,.245,a-.36,.195);
+      draft.band(face,mats.silver,.026,lobby,.241,a-.27,-.045,.17,mats.graphite);
+      draft.panel(face,hue,.043,lobby+1.58,.209,a-.91,.215);
     }
   }
-  footprintTop(parent,outline,lobby+floors*course+.08,mats.roof);
-  const [x,z] = t(0,-.19);
-  box(parent,mats.rooftop,x,lobby+floors*course+.95,z,18,1.65,6.5).rotation.y = .035;
+  const roof=new THREE.BufferGeometry();
+  const plan=outline.map(([x,z])=>new THREE.Vector2(x,z));
+  const indices=THREE.ShapeUtils.triangulateShape(plan,[]).flatMap(([a,b,c])=>[a,c,b]);
+  roof.setAttribute('position',new THREE.Float32BufferAttribute(corners.flatMap(({point:[x,z],top})=>[x,top,z]),3));
+  roof.setAttribute('uv',new THREE.Float32BufferAttribute(outline.flatMap(([x,z])=>[x*.25,z*.25]),2));
+  roof.setIndex(indices);
+  roof.computeVertexNormals();
+  mesh(parent,roof,mats.roof);
+  box(parent,mats.rooftop,cx,upper+3.28,cz-9,16,1.62,5.1).rotation.y=.035;
+}
+
+function meianOffice(parent,draft,mats,base) {
+  const t=footprint([115.9,-113.3],[27.2,26.8],-.236);
+  const plan=(transform)=>[[-.45,-.50],[.5,-.50],[.50,.42],[.38,.5],[-.45,.5]].map(([x,z])=>transform(x,z));
+  const outline=plan(t);
+  const upper=(x,z)=>t(x*.84-.058,z*.87-.038);
+  const crown=plan(upper);
+  const course=3.78, lobby=base+4.68, setbackAt=lobby+17*course;
+  const roof=setbackAt+4*course;
+  podium(parent,draft,outline,base,lobby-base,mats,9310,true);
+  footprintTop(parent,outline,setbackAt,mats.roof);
+  footprintTop(parent,crown,roof,mats.roof);
+
+  const random=randomFrom(1076764322);
+  function floors(shape,start,count) {
+    for(const face of walls(shape)){
+      const {length,riverFacing}=face;
+      const bays=Math.max(1,Math.round(length/3.42));
+      const span=length/bays;
+      for(let i=0;i<=bays;i++){
+        const center=i*span;
+        const edge=i===0||i===bays;
+        const rib=edge?.49:.37;
+        const l=Math.max(0,center-rib);
+        const r=Math.min(length,center+rib);
+        const sill=start+course*count;
+        draft.band(face,riverFacing?mats.stoneGlow:mats.limestone,l,start,r,sill,-.48,.17,mats.sandstone);
+        if(riverFacing && !edge && count>4){
+          draft.panel(face,mats.warmLine,center-.052,start+.81,center+.047,sill-.24,.199);
+        }
+      }
+      for(let f=0;f<count;f++){
+        const level=start+f*course;
+        const active=random()<.27;
+        const strongBay=Math.floor(random()*bays);
+        const beam=level+course-(f===count-1?.79:.51);
+        draft.band(face,mats.sandstone,0,level-.04,length,level+.56,-.40,.049);
+        draft.band(face,mats.limestone,0,beam,length,level+course-.041,-.46,.088);
+        if(riverFacing && (f===0 || f===count-1)){
+          draft.panel(face,mats.amber,.14,level+.47,length-.14,level+.512,.061);
+        }
+        for(let i=0;i<bays;i++){
+          const bright=(active && Math.abs(i-strongBay)<2) || random()<.085;
+          const glass=bright?12+Math.floor(random()*4):Math.floor(random()*4);
+          glazing(draft,face,mats,i*span+.44,(i+1)*span-.44,level+.58,beam-.035,-.43,2,glass);
+        }
+      }
+    }
+  }
+  floors(outline,lobby,17);
+  floors(crown,setbackAt,4);
+  for(const face of walls(crown)){
+    const capHeight=3.64;
+    const bays=Math.max(1,Math.round(face.length/2.70));
+    const span=face.length/bays;
+    draft.band(face,mats.limestone,0,roof+capHeight-.52,face.length,roof+capHeight,-.32,.22);
+    for(let i=0;i<=bays;i++){
+      const x=i*span;
+      const l=Math.max(0,x-.19),r=Math.min(face.length,x+.19);
+      draft.band(face,mats.limestone,l,roof,r,roof+capHeight-.46,-.31,.17);
+    }
+    if(face.riverFacing && face.length>5){
+      draft.panel(face,mats.amber,.1,roof+capHeight-.64,face.length-.11,roof+capHeight-.556,.214);
+    }
+  }
+  const [x,z]=upper(.04,-.23);
+  box(parent,mats.graphite,x,roof+1.04,z,11.8,2.08,6.2).rotation.y=-.236;
 }
 
 export function buildRiverfrontTowers(parent, mat, base) {
@@ -369,12 +459,16 @@ export function buildRiverfrontTowers(parent, mat, base) {
   const solids = group(buildings,'裙房与屋面设备');
   const mats = facadeMaterials(mat);
   const draft = facadeMesh(buildings);
-  podium(solids,draft,sharedPodium,base,6.2,mats,7203,true);
+  buildRiverfrontStreets(solids,mat,base);
+  podium(solids,draft,sharedPodium,base,5.85,mats,7203,true);
   bankTower(solids,draft,mats,base);
+  meianOffice(solids,draft,mats,base);
+  buildStJamesChurch(solids,mat,base);
   towers.forEach((config,i)=>{
-    const floor = base+(config.abovePodium?6.2:0);
+    const floor = base+(config.abovePodium?5.85:0);
     tower(solids,draft,mats,floor,config,80+i*3151);
   });
   draft.flush();
   batchStatic(solids);
+  return mats.setDusk;
 }

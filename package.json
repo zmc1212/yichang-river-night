@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --legal-comments=none --loader:.webp=dataurl --loader:.png=dataurl --loader:.jpg=dataurl --loader:.hdr=dataurl --outfile=assets/night.js",
-    "check": "node --check src/main.js && node --check src/world.js && node --check src/river.js && node --check src/tour.js && node --check src/architecture.js && node --check src/riverfront-towers.js && node --check src/facade-materials.js && node --check src/vegetation.js && node --check src/terrain.js && node --check src/atmosphere.js && node --check src/promenade.js && node --check src/bridge-layout.js && node --check src/bridge-finishes.js && node --check src/bridge-lighting.js && node --check src/bridge-pylons.js && node --check src/bridge-structure.js"
+    "check": "node --check src/main.js && node --check src/world.js && node --check src/river.js && node --check src/tour.js && node --check src/architecture.js && node --check src/riverfront-layout.js && node --check src/riverfront-streets.js && node --check src/riverfront-church.js && node --check src/riverfront-towers.js && node --check src/facade-materials.js && node --check src/vegetation.js && node --check src/terrain.js && node --check src/atmosphere.js && node --check src/promenade.js && node --check src/bridge-layout.js && node --check src/bridge-finishes.js && node --check src/bridge-lighting.js && node --check src/bridge-pylons.js && node --check src/bridge-structure.js"
   },
   "dependencies": {
     "three": "0.170.0"

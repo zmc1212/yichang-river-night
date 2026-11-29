@@ -91,7 +91,7 @@ async function setup() {
   function getView() {
     const route=routeState(state.progress,state.time);
     if(state.mode==='walk') return {...route,...bankView(state.walkX)};
-    if(state.mode==='aerial') return {...route,...aerialView(state.progress)};
+    if(state.mode==='aerial') return {...route,...aerialView(state.progress,camera.aspect)};
     if(state.mode==='pier') return {...route,...pierView()};
     if(state.mode==='boat') return {...route,...boatView(state.boatX,state.time,route.channel),boatX:state.boatX};
     return {...route,...tourView(state.progress)};

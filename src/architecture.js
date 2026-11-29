@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { batchStatic, footprintTop, group, mesh } from './geometry.js';
-import { buildRiverfrontTowers, replacesFootprint } from './riverfront-towers.js';
+import { buildRiverfrontTowers } from './riverfront-towers.js';
+import { replacesFootprint, waterfrontHeight } from './riverfront-layout.js';
 import data from './map.json';
 
 const styles = [
@@ -65,20 +66,25 @@ export function buildSkyline(parent,mat,maps,{north,pathY,ground}) {
     color:style.color,roughness:.75,side:THREE.DoubleSide,
   }));
   const roofMat=mat('沿江背景屋面','#51565a',{roughness:.88});
-  for (const [outline,height,type] of data.buildings) {
+  for (const [outline,height,type,id] of data.buildings) {
     const [x,z]=outline.reduce(([a,b],[px,pz])=>[a+px/outline.length,b+pz/outline.length],[0,0]);
-    if (replacesFootprint(x,z)) continue;
+    if (replacesFootprint(id)) continue;
     const inland=north(x)-z;
     // The blocks around the pavilion mix mid-rises and older low buildings.
     // The taller blocks in this stretch are modeled separately from map and photography.
-    const nearPavilion=x>-255 && x<400 && inland<360;
-    const visibleHeight=nearPavilion?Math.min(height,31):height;
-    const style=visibleHeight<25 && type!==2 ? 3 : typeByMap[type];
+    const nearPavilion=x>-275 && x<615 && inland<385;
+    const districtHeight=waterfrontHeight(id);
+    const visibleHeight=districtHeight??(nearPavilion?Math.min(height,31):height);
+    const style=districtHeight || (visibleHeight<25 && type!==2) ? 3 : typeByMap[type];
     const floors=Math.max(1,Math.round(visibleHeight/styles[style].course));
     const base=Math.max(pathY+Math.max(0,inland-210)*.013,ground(x,z)+.03);
     backgroundWalls(blocks,outline,base,floors,style,Math.floor(x+z+type),materials[style]);
     footprintTop(blocks,outline,base+floors*styles[style].course+.022,roofMat);
   }
   batchStatic(blocks);
-  buildRiverfrontTowers(parent,mat,pathY);
+  const setTowerDusk=buildRiverfrontTowers(parent,mat,pathY);
+  return dusk=>{
+    setTowerDusk(dusk);
+    for (const material of materials) material.emissiveIntensity=1.28-dusk*.88;
+  };
 }

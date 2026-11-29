@@ -98,7 +98,7 @@ for element in read("buildings"):
     if tags.get("name") == "均瑶广场":
         height = 103
     importance = (area ** .3 * height ** .45) / (1 + inland / 620)
-    buildings.append((importance, [points, round(height, 1), rng.randrange(7)]))
+    buildings.append((importance, [points, round(height, 1), rng.randrange(7), int(element["id"])]))
 
 bridge = next(el for el in read("roads") if str(el["id"]) == "118117484")
 ends = [project(bridge["geometry"][i]) for i in (0, -1)]
@@ -111,5 +111,5 @@ data = {
     "buildings": [row for _, row in sorted(buildings, key=lambda item: -item[0])[:690]],
 }
 destination = ROOT / "src/map.json"
-destination.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+destination.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
 print(f"{destination.name}: {len(data['buildings'])} footprints, bridge {data['bridge']}")

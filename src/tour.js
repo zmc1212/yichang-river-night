@@ -4,7 +4,7 @@ import { north, park, pathY } from './city.js';
 import data from './map.json';
 
 export const stops = [
-  {title:'镇江阁', sub:'从江面看四层飞檐和沿江灯火。', mark:0, boatX:-62, channel:.026},
+  {title:'镇江阁', sub:'从江面看古阁，切到航拍看建行大厦和沿江楼群。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
   {title:'长江夜航', sub:'上船，顺着水纹看向点军一侧的磨基山。', mark:.51, boatX:1628, channel:.37},
   {title:'夷陵长江大桥', sub:'航拍看三座桥塔，近看中墩和检修平台。', mark:.78, boatX:2638, channel:.50},
@@ -85,7 +85,12 @@ export function pierView() {
   return aim(bridgePoint(41,12,-53),bridgePoint(0,14.6,0),55);
 }
 
-export function aerialView(progress) {
+export function aerialView(progress, aspect) {
+  if(station(progress)===0) {
+    const landscape=aim([-161,84,253],[61,45,-63],48);
+    const portrait=aim([-105,124,535],[17,54,-68],55);
+    return blend(portrait,landscape,clamp((aspect-.50)/.43,0,1));
+  }
   if(station(progress)===3 && progress<.88) {
     return aim(bridgePoint(563,125,-114),bridgePoint(285,53,2),45);
   }

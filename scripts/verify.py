@@ -53,6 +53,12 @@ def check_desktop(browser, address, name, play_film):
         "auxiliaryPiers": [-430, -391.5, 391.5, 430], "boxDepth": 3, "boxBottomWidth": 5,
     }
     page.screenshot(path=QA / f"{name}-home.jpg", type="jpeg", quality=93)
+    skyline = page.locator('button[data-mode="aerial"]')
+    skyline.click()
+    page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().direction[1] > -.26")
+    page.screenshot(path=QA / f"{name}-skyline.jpg", type="jpeg", quality=93)
+    skyline.click()
+    page.wait_for_function("riverNight.frame().mode === 'route' && riverNight.frame().camera[1] < 20")
     page.mouse.move(670, 410)
     page.mouse.down()
     page.mouse.move(770, 436, steps=5)
@@ -122,6 +128,9 @@ def check_mobile(browser, address):
     page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
     issues = ready(page, address)
     assert page.locator("#play").is_visible()
+    page.locator('button[data-mode="aerial"]').tap()
+    page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().direction[1] > -.26")
+    page.screenshot(path=QA / "mobile-skyline.jpg", type="jpeg", quality=91)
     page.locator('[data-stop="3"]').tap()
     page.wait_for_function("riverNight.frame().camera[0]>2050")
     page.screenshot(path=QA / "mobile-bridge.jpg", type="jpeg", quality=91)
