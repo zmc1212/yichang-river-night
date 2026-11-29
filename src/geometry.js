@@ -38,6 +38,13 @@ export function mesh(parent, geometry, material, x = 0, y = 0, z = 0) {
   return node;
 }
 
+export function footprintTop(parent, outline, y, material) {
+  const shape = new THREE.Shape(outline.map(([x,z])=>new THREE.Vector2(x,-z)));
+  const geometry = new THREE.ShapeGeometry(shape);
+  geometry.rotateX(-Math.PI/2);
+  return mesh(parent,geometry,material,0,y,0);
+}
+
 export function box(parent, material, x, y, z, width, height, depth) {
   const node = mesh(parent, cube, material, x, y, z);
   node.scale.set(width, height, depth);
