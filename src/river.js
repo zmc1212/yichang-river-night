@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import map from './map.json';
 
 const noise = `
 float hash(vec2 p) {
@@ -64,6 +65,7 @@ export function addSky(scene, photograph) {
 }
 
 export function addRiver(scene, renderer) {
+  const [[bridgeX,bridgeZ],bridgeYaw]=map.bridge;
   const reflection = new THREE.WebGLRenderTarget(768, 432, {
     type: THREE.HalfFloatType,
     depthBuffer: true,
@@ -82,6 +84,7 @@ export function addRiver(scene, renderer) {
     texel: { value: new THREE.Vector2() },
     boat: { value: new THREE.Vector4(-9999, 0, 1, 0) },
     wake: { value: 1 },
+    bridgeLine: { value: new THREE.Vector4(bridgeX,bridgeZ,Math.sin(bridgeYaw),Math.cos(bridgeYaw)) },
   };
   const material = new THREE.ShaderMaterial({
     uniforms: driver,
@@ -104,6 +107,7 @@ export function addRiver(scene, renderer) {
       uniform float dusk;
       uniform vec4 boat;
       uniform float wake;
+      uniform vec4 bridgeLine;
       uniform mat4 reflectedTransform;
       varying vec3 positionOnRiver;
       varying vec4 mirrorUV;
@@ -124,6 +128,18 @@ export function addRiver(scene, renderer) {
         return slope*(1.-.71*smoothstep(3.6,13.,footprint));
       }
 
+      vec2 bridgeSlope(vec2 p, float footprint) {
+        float bend = noise2(p*vec2(.13,.26));
+        float gust = noise2(p*vec2(.31,.49)+vec2(11.,39.));
+        float rippleScale = 1.-smoothstep(.31,1.84,footprint);
+        float wave = dot(p,vec2(.082,.64))+(bend-.5)*2.14;
+        float wind = dot(p,vec2(-.158,1.18))+(gust-.5)*2.62;
+        float ripples = dot(p,vec2(.34,3.26))+(gust-.5)*3.73;
+        vec2 slope = vec2(.085,.39)*cos(wave)+vec2(-.065,.24)*cos(wind);
+        slope += vec2(.054,.21)*cos(ripples)*rippleScale;
+        return slope*(1.-.66*smoothstep(3.6,13.,footprint));
+      }
+
       vec3 mirrorColor(vec2 uv, float mip) {
         return texture2DLodEXT(reflected,clamp(uv,.002,.998),mip).rgb;
       }
@@ -137,6 +153,11 @@ export function addRiver(scene, renderer) {
         float fine=1.0-smoothstep(.085,.82,footprint);
         float broad=noise2(current*vec2(.044,.104));
         float flecks=noise2(current*vec2(1.3,3.7));
+        vec2 fromBridge=p-bridgeLine.xy;
+        float alongRiver=dot(fromBridge,bridgeLine.zw);
+        float acrossRiver=dot(fromBridge,vec2(bridgeLine.w,-bridgeLine.z));
+        float bridgeReach=1.-smoothstep(370.,860.,abs(alongRiver));
+        float nearBridgeWater=bridgeReach*(1.-smoothstep(42.,238.,distanceToEye));
 
         vec2 fromBoat = p - boat.xy;
         float along=dot(fromBoat,boat.zw);
@@ -155,9 +176,14 @@ export function addRiver(scene, renderer) {
         float bowWash=exp(-pow(bowCurl/1.2,2.))*smoothstep(-15.,-8.,bowDistance)
           *(1.-smoothstep(.1,2.2,bowDistance))*wake;
 
-        vec2 slope=surfaceSlope(current,fine,footprint);
+        vec2 lightRipples=vec2(acrossRiver-clock*.078,alongRiver-clock*1.04);
+        float crossRipple=noise2(lightRipples*vec2(.14,1.82)+vec2(19.1,4.3));
+        vec2 riverSlope=bridgeSlope(lightRipples,footprint);
+        vec2 alongBridge=vec2(bridgeLine.w,-bridgeLine.z);
+        vec2 slope=mix(surfaceSlope(current,fine,footprint),
+          alongBridge*riverSlope.x+bridgeLine.zw*riverSlope.y,bridgeReach*.27+nearBridgeWater*.65);
         slope+=vec2(sign(across),-.37)*((hullWave-innerWave)*.37+bowWash*.38);
-        float amplitude=(.019+view.y*.041)*distortion;
+        float amplitude=(.019+view.y*.041)*distortion*(1.-nearBridgeWater*.11);
         vec3 normal=normalize(vec3(slope.x*amplitude,1.,slope.y*amplitude));
         vec3 ray=reflect(-view,normal);
         vec4 roughProjection=reflectedTransform*vec4(ray,0.);
@@ -165,19 +191,26 @@ export function addRiver(scene, renderer) {
         vec2 uv=roughProjection.xy/max(.0001,roughProjection.w);
         vec2 boundaryUV=min(flatUV,1.-flatUV);
         uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
-        float mip=.66+min(2.7,footprint*.45)+.75*broad;
-        vec2 kernel=texel*vec2(1.54+broad*2.2,5.6+broad*8.4)*(.91+.58*view.y);
+        float mip=.66+min(2.7,footprint*.45)+.75*broad-bridgeReach*.23+nearBridgeWater*.49;
+        float longSpread=mix(5.6+broad*8.4,3.5+broad*6.1,bridgeReach)+nearBridgeWater*4.3;
+        vec2 kernel=texel*vec2(1.54+broad*2.2,longSpread)*(.91+.58*view.y);
         vec3 sharp=mirrorColor(uv,mip);
         vec3 spread=mirrorColor(uv+vec2(0.,kernel.y*1.72),mip+1.22)*.24;
         spread+=mirrorColor(uv-vec2(0.,kernel.y*1.72),mip+1.22)*.24;
         spread+=mirrorColor(uv+kernel*vec2(.82,.58),mip+1.72)*.16;
         spread+=mirrorColor(uv+kernel*vec2(-.82,-.58),mip+1.72)*.16;
         spread+=mirrorColor(uv,mip+2.1)*.20;
-        vec3 light=mix(spread,sharp,.38+.18*fine);
+        vec3 light=mix(spread,sharp,.38+.18*fine-nearBridgeWater*.17);
         float fresnel=.027+.973*pow(1.-clamp(dot(view,normal),0.,1.),4.52);
         float ripple=clamp(.78+.32*broad+flecks*fine*.15,.65,1.15);
+        float radiance=max(light.r,max(light.g,light.b));
+        float pool=smoothstep(.16,.63,radiance)*bridgeReach;
+        float bands=smoothstep(.21,.81,mix(crossRipple,broad,smoothstep(.54,2.45,footprint)));
+        ripple*=1.+pool*(bands*.49-.21);
+        light+=spread*pool*(.14+.31*fresnel)*(1.-.58*dusk)*(1.-.30*nearBridgeWater);
         vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
-        vec3 color=darkWater + light*(.45+.60*fresnel)*ripple*vec3(1.043,.99,.966);
+        float reflectance=mix(.45+.60*fresnel,.24+.74*fresnel,nearBridgeWater);
+        vec3 color=darkWater + light*reflectance*ripple*vec3(1.043,.99,.966);
         color+=vec3(.065,.084,.093)*(foam*.53+wash*.44+bowWash*fine*.41);
         float fog=1.-exp(-distanceToEye*.00020);
         color=mix(color,mix(vec3(.027,.033,.048),vec3(.072,.089,.121),dusk),fog*.71);

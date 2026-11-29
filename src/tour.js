@@ -7,7 +7,7 @@ export const stops = [
   {title:'镇江阁', sub:'从江面看四层飞檐和沿江灯火。', mark:0, boatX:-62, channel:.026},
   {title:'滨江步道', sub:'从灯下走过花境和亲水台阶。', mark:.24, boatX:96, channel:.155},
   {title:'长江夜航', sub:'上船，顺着水纹看向点军一侧的磨基山。', mark:.51, boatX:1628, channel:.37},
-  {title:'夷陵长江大桥', sub:'中塔高，两侧塔低。航拍可看桥塔和桥面中央的索。', mark:.78, boatX:2638, channel:.50},
+  {title:'夷陵长江大桥', sub:'航拍看三座桥塔，近看中墩和检修平台。', mark:.78, boatX:2638, channel:.50},
 ];
 
 const lerp=THREE.MathUtils.lerp;
@@ -76,12 +76,18 @@ export function bankView(x, angle=0) {
   return aim([x,pathY+1.71,z],[x+Math.cos(heading)*37,pathY+3.3,z+Math.sin(heading)*37],62);
 }
 
+function bridgePoint(along,y,across) {
+  const [[x,z],yaw]=data.bridge;
+  return [x+Math.cos(yaw)*along+Math.sin(yaw)*across,y,z-Math.sin(yaw)*along+Math.cos(yaw)*across];
+}
+
+export function pierView() {
+  return aim(bridgePoint(41,12,-53),bridgePoint(0,14.6,0),55);
+}
+
 export function aerialView(progress) {
   if(station(progress)===3 && progress<.88) {
-    const [[x,z],yaw]=data.bridge;
-    const point=(along,y,across)=>[x+Math.cos(yaw)*along+Math.sin(yaw)*across,
-      y,z-Math.sin(yaw)*along+Math.cos(yaw)*across];
-    return aim(point(563,125,-114),point(285,53,2),45);
+    return aim(bridgePoint(563,125,-114),bridgePoint(285,53,2),45);
   }
   const base=tourView(progress);
   const [x,y,z]=base.eye;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { approachEnd, approachPiers, boxBottomWidth, boxDepth, deckHeightAt, deckWidth,
   mainEnd, spanLengths, supportStations, towerSpecs } from './bridge-layout.js';
 import { buildPylons } from './bridge-pylons.js';
+import { addBridgeFloodlights, addBridgeLampHalos, addFasciaLights, addLampEmission, lightBridgeRoad } from './bridge-lighting.js';
 
 const edge=deckWidth*.5;
 const wingRoot=edge-3.5;
@@ -61,8 +62,10 @@ function mainGirder(api,materials) {
   api.mesh(geometry,materials).name='主梁 · 23米桥面与5米倒梯形箱底';
 }
 
-function bridgeSupports(api,concrete,seat) {
-  const {box,cyl}=api;
+function bridgeSupports(api,concrete,seat,steel) {
+  const {box,cyl,material}=api;
+  const wetConcrete=material('#878b82',{surface:'concrete',roughness:.95});
+  const bearingRubber=material('#40474a',{roughness:.94});
   for(const sign of [-1,1])for(const station of [...supportStations,...approachPiers]){
     const x=sign*station;
     const section=crossSection(x);
@@ -71,10 +74,20 @@ function bridgeSupports(api,concrete,seat) {
     const bearing=atJoint?.52:.38;
     const pierTop=beamBottom-bearing-.72;
     const base=-2.1;
-    cyl(atJoint?1.92:1.77,atJoint?2.12:1.93,pierTop-base,x,(pierTop+base)*.5,0,concrete,18);
-    box(atJoint?5.22:4.10,.78,2*halfBottom+.64,x,pierTop+.33,0,concrete);
+    const upperRadius=atJoint?1.92:1.77, lowerRadius=atJoint?2.12:1.93;
+    const height=pierTop-base;
+    cyl(upperRadius,lowerRadius,height,x,(pierTop+base)*.5,0,concrete,28);
+    if(station<mainEnd){
+      cyl(lowerRadius-.013,lowerRadius+.025,1.38,x,.12,0,wetConcrete,28);
+      cyl(lowerRadius+.17,lowerRadius+.22,.40,x,-.12,0,wetConcrete,28);
+    }
+    box(atJoint?5.22:4.15,.19,2*halfBottom+.63,x,pierTop+.625,0,concrete);
+    box(atJoint?5.04:3.96,.64,2*halfBottom+.38,x,pierTop+.265,0,concrete);
     for(const side of [-1,1]){
-      box(1.85,bearing,1.77,x,beamBottom-bearing*.5,side*Math.min(halfBottom-.91,1.63),seat);
+      const z=side*Math.min(halfBottom-.91,1.63);
+      box(1.69,bearing,1.60,x,beamBottom-bearing*.5,z,bearingRubber);
+      box(1.93,.083,1.83,x,beamBottom-bearing+.052,z,steel);
+      box(1.91,.065,1.79,x,beamBottom-.037,z,seat);
     }
   }
 }
@@ -88,8 +101,8 @@ function deckJoint(api,x,material) {
 }
 
 function deckDetails(api,materials) {
-  const {mesh,box,beam,instance}=api;
-  const {concreteLight,asphalt,paving,steel,red,whiteMark,yellowMark,edgeLight,joints}=materials;
+  const {mesh,box,instance}=api;
+  const {concreteLight,asphalt,paving,steel,red,whiteMark,yellowMark,joints}=materials;
 
   function roadQuad(x0,x1,z0,z1,offset,material,tile=6) {
     const geometry=new THREE.BufferGeometry();
@@ -180,18 +193,14 @@ function deckDetails(api,materials) {
       roadQuad(station-.065,station+.065,-11.4,0,.075,joints);
       roadQuad(station-.065,station+.065,0,11.4,.075,joints);
     }
-    for(let x=-mainEnd+.4;x<mainEnd-15;x+=15){
-      const z=sign*(edge+.018);
-      const a=[x,deckHeightAt(x)-.37,z], b=[x+13.9,deckHeightAt(x+13.9)-.37,z];
-      beam(a,b,.085,.036,edgeLight);
-    }
   }
   for(let x=-mainEnd+4;x<mainEnd-3;x+=8) deckJoint(api,x,joints);
 }
 
-function fixtures(api,{steel,concreteLight}) {
+function bridgeStreetLamps(api,{steel,concreteLight},night) {
   const {mesh,box,cyl,plane,beam,texture,material,emitting,instance,customMaterial,font,rnd}=api;
-  const lampShafts=[], lampHeads=[], lanterns=[], lanternCaps=[];
+  const lampShafts=[], lampHeads=[], lampLenses=[], lanterns=[], lanternCaps=[], halos=[];
+  const amber=new THREE.Color('#ffd99a');
   for(let x=-1060;x<=1060;x+=39)for(const side of [-1,1]){
     const z=side*10.58,y=deckHeightAt(x,z);
     const height=8.3;
@@ -200,7 +209,10 @@ function fixtures(api,{steel,concreteLight}) {
     const arm=[new THREE.Vector3(x,y+7.15,z),new THREE.Vector3(x,y+7.8,z-side*.36),
       new THREE.Vector3(x,y+8.35,z-side*1.35),new THREE.Vector3(x,y+8.47,z-side*2.4)];
     mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arm),8,.055,5,false),steel);
-    lampHeads.push({pos:[x,y+8.45,z-side*2.50],scale:[.37,.125,.76]});
+    const lampZ=z-side*2.54;
+    lampHeads.push({pos:[x,y+8.47,lampZ],scale:[.42,.139,.83]});
+    lampLenses.push({pos:[x,y+8.391,lampZ],scale:[.35,.036,.66],color:amber});
+    if(Math.abs(x)<mainEnd+30) halos.push({pos:[x,y+8.34,lampZ],scale:[8.7,7.7,1],color:amber});
     if(Math.abs(x)<mainEnd && Math.abs(x)%78<39){
       beam([x,y+7.52,z],[x,y+7.52,z+side*.76],.049,.05,steel);
       for(let k=0;k<3;k++){
@@ -210,7 +222,11 @@ function fixtures(api,{steel,concreteLight}) {
     }
   }
   instance(new THREE.CylinderGeometry(.58,1,1,7),steel,lampShafts);
-  instance(new THREE.BoxGeometry(),emitting('#f2e0b3',1.58),lampHeads);
+  const cube=new THREE.BoxGeometry();
+  instance(cube,material('#778188',{roughness:.57,metalness:.34}),lampHeads);
+  const lens=addLampEmission(customMaterial({color:'#d5cec0',roughness:.30}),night,4.35);
+  instance(cube,lens,lampLenses).name='暖白路灯扩散板';
+  addBridgeLampHalos(api,night,halos);
   instance(new THREE.SphereGeometry(1,7,5),emitting('#b52b35',.20),lanterns);
   instance(new THREE.CylinderGeometry(1,1,1,6),material('#cba95d'),lanternCaps);
 
@@ -238,17 +254,18 @@ function fixtures(api,{steel,concreteLight}) {
 
 export function buildBridgeStructure(api) {
   const {material,emitting}=api;
+  const night={value:1};
+  const floodlights=[];
   const concrete=material('#c5c9c3',{surface:'concrete',roughness:.86});
   const concreteLight=material('#e0e1d7',{surface:'concrete',roughness:.83});
   const steel=material('#a6aeaa',{metalness:.24,roughness:.57});
   const joints=material('#899194',{surface:'concrete',roughness:.93});
   const colors={
     concreteLight,steel,joints,
-    asphalt:material('#4f5559',{surface:'asphalt',roughness:.91}),
+    asphalt:lightBridgeRoad(material('#4f5559',{surface:'asphalt',roughness:.91}),night),
     paving:material('#a39b91',{surface:'pavers',roughness:.88}),
     red:emitting('#a63742',.14), railFoot:material('#8c9393'),
     whiteMark:material('#ddd9c9'), yellowMark:material('#bbab6e'),
-    edgeLight:emitting('#da744f',.99),
   };
   mainGirder(api,[
     concrete,
@@ -257,12 +274,14 @@ export function buildBridgeStructure(api) {
     material('#b6b9b1',{surface:'concrete',roughness:.91}),
     material('#929a99',{surface:'concrete',roughness:.96}),
   ]);
-  bridgeSupports(api,concreteLight,joints);
+  bridgeSupports(api,concreteLight,joints,steel);
   deckDetails(api,colors);
-  fixtures(api,colors);
-  const pylonInfo=buildPylons(api,colors);
+  bridgeStreetLamps(api,colors,night);
+  const pylonInfo=buildPylons(api,colors,night,floodlights);
+  addBridgeFloodlights(api,floodlights,night);
+  addFasciaLights(api,night,edge);
   return {deckHeightAt,deckWidth,mainSpan:mainEnd*2,spanLengths,towerLocations:stations,
     towerRises:towerSpecs.map(tower=>tower.rise),
     auxiliaryPiers:supportStations.slice(0,2).flatMap(x=>[-x,x]).sort((a,b)=>a-b),
-    boxDepth,boxBottomWidth,...pylonInfo};
+    boxDepth,boxBottomWidth,...pylonInfo,setDusk(dusk){night.value=1-.88*dusk;}};
 }

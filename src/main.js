@@ -7,7 +7,7 @@ import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
 import { makeWorld } from './world.js';
-import { aerialView, bankView, boatView, filmShots, filmView, navigate, routeState, station, stops, tourView } from './tour.js';
+import { aerialView, bankView, boatView, filmShots, filmView, navigate, pierView, routeState, station, stops, tourView } from './tour.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
@@ -92,6 +92,7 @@ async function setup() {
     const route=routeState(state.progress,state.time);
     if(state.mode==='walk') return {...route,...bankView(state.walkX)};
     if(state.mode==='aerial') return {...route,...aerialView(state.progress)};
+    if(state.mode==='pier') return {...route,...pierView()};
     if(state.mode==='boat') return {...route,...boatView(state.boatX,state.time,route.channel),boatX:state.boatX};
     return {...route,...tourView(state.progress)};
   }
@@ -112,7 +113,10 @@ async function setup() {
       if(i===j)button.setAttribute('aria-current','location');
       else button.removeAttribute('aria-current');
     });
-    modeButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode)));
+    modeButtons.forEach(button=>{
+      if(button.dataset.mode==='pier') button.hidden=i!==3;
+      button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
+    });
     document.body.classList.toggle('film-hide-title',state.mode!=='route'||state.progress>.15);
   }
 

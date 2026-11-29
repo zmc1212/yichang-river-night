@@ -275,6 +275,7 @@ export function makeWorld(scene, maps) {
     animateBridge(time);
     animateStreet(time);
     animatePeople(time);
+    info.setDusk(dusk);
     breeze.value=time;
     ambient.intensity=1.13+dusk*.59;
     moon.intensity=1.05+dusk*.76;

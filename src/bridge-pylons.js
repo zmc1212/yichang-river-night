@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { deckHeightAt, staysForTower, towerLengthAt, towerSpecs } from './bridge-layout.js';
+import { bridgeLightColor } from './bridge-lighting.js';
+import { addTowerCoordinates, finishPierGuard, finishTower } from './bridge-finishes.js';
 
 const up = new THREE.Vector3(0,1,0);
 const shoulderY = -6.85;
 const openingHalf = 11.62;
-const edgeBevel = .083;
+const edgeBevel = .24;
 
 function roundedRect(width,depth,corner,Path=THREE.Shape) {
   const a=width*.5, b=depth*.5, r=corner;
@@ -16,20 +18,43 @@ function roundedRect(width,depth,corner,Path=THREE.Shape) {
   return path;
 }
 
-function centerPierGuard(api,material,weathered) {
-  // The rounded open collar and its darker waterline band are visible in the
-  // reopening photos. The pier continues down through the opening.
-  const ring=roundedRect(18.3,25.5,2.9);
-  ring.holes.push(roundedRect(15.7,22.6,2.0,THREE.Path));
-  const geometry=new THREE.ExtrudeGeometry(ring,{depth:4.6,bevelEnabled:false,curveSegments:6});
-  geometry.rotateX(-Math.PI/2);
-  const collar=api.mesh(geometry,material,0,-.68,0);
-  collar.name='中塔墩身外围圆角围护';
-  const skirt=new THREE.ExtrudeGeometry(roundedRect(19.6,26.2,3.4),{
-    depth:.51,bevelEnabled:false,curveSegments:6,
+function ring(api,{width,depth,corner,bottom,height,hole},material) {
+  const section=roundedRect(width,depth,corner);
+  if(hole) section.holes.push(roundedRect(...hole,THREE.Path));
+  const geometry=new THREE.ExtrudeGeometry(section,{
+    depth:height,bevelEnabled:true,bevelThickness:.082,bevelSize:.092,bevelSegments:2,curveSegments:10,
   });
-  skirt.rotateX(-Math.PI/2);
-  api.mesh(skirt,weathered,0,-.22,0).name='中塔水线深色底缘';
+  geometry.rotateX(-Math.PI/2);
+  return api.mesh(geometry,material,0,bottom,0);
+}
+
+function centerPierGuard(api,{wall,rim,oxidized,rubber,steel,red}) {
+  const opening=[15.65,22.48,2.02];
+  ring(api,{width:18.3,depth:25.5,corner:2.9,bottom:.08,height:4.04,hole:opening},wall).name='中墩围护外墙';
+  ring(api,{width:18.57,depth:25.75,corner:3,bottom:4.09,height:.21,hole:opening},rim).name='防撞围护压顶与开口';
+  ring(api,{width:21.35,depth:28.55,corner:3.87,bottom:-.61,height:.99},oxidized).name='中墩水线护圈';
+  ring(api,{width:21.48,depth:28.67,corner:3.94,bottom:.081,height:.18},rubber).name='水线护舷';
+  ring(api,{width:20.95,depth:28.16,corner:3.74,bottom:.39,height:.12},oxidized);
+  for(const side of [-1,1]){
+    for(let x=-6.0;x<=6.0;x+=1.05){
+      api.box(.18,.29,.21,x,.30,side*14.24,rubber);
+    }
+    for(let z=-8.4;z<=8.4;z+=1.05){
+      api.box(.21,.29,.18,side*10.66,.30,z,rubber);
+    }
+    for(const end of [-1,1]){
+      api.box(.34,.14,.39,side*7.6,4.44,end*11.6,steel);
+      api.cyl(.081,.105,.94,side*7.6,4.98,end*11.6,rim,14);
+      for(const level of [4.73,5.04,5.35]) api.cyl(.083,.084,.128,side*7.6,level,end*11.6,red,14);
+      api.box(.45,2.30,.077,side*7.48,2.16,end*12.76,rim);
+      for(let i=0;i<6;i++){
+        api.box(i%2===0?.27:.19,.035,.026,side*7.48+(i%2)*.04,1.23+i*.34,end*12.81,rubber);
+      }
+    }
+    for(const shift of [-1,1]){
+      api.beam([side*9.22,.54,shift*8.4],[side*9.22,3.97,shift*8.4],.048,.048,oxidized);
+    }
+  }
 }
 
 function silhouette(tower) {
@@ -66,12 +91,17 @@ function silhouette(tower) {
   return section;
 }
 
-function pylon(api,tower,concrete,blue,steel,platform) {
+function capAt(tower,y) {
+  return towerLengthAt(tower,y)*(.5+edgeBevel/tower.lengthAtHead);
+}
+
+function pylon(api,tower,concrete,blue) {
   const y=deckHeightAt(tower.x);
   const shape=silhouette(tower);
   const depth=tower.lengthAtHead;
   const geometry=new THREE.ExtrudeGeometry(shape,{
-    depth,bevelEnabled:true,bevelThickness:edgeBevel,bevelSize:.078,bevelSegments:1,steps:1,curveSegments:11,
+    depth,bevelEnabled:true,bevelThickness:edgeBevel,bevelSize:.24,bevelOffset:-.12,
+    bevelSegments:3,steps:1,curveSegments:12,
   });
   geometry.translate(0,0,-depth/2);
   geometry.rotateY(Math.PI/2);
@@ -84,6 +114,7 @@ function pylon(api,tower,concrete,blue,steel,platform) {
     uv.setXY(i,(pos.getZ(i)+pos.getX(i)*.37)/5.1,level/4.2);
   }
   geometry.computeVertexNormals();
+  addTowerCoordinates(geometry,tower,y);
   const node=api.mesh(geometry,concrete,tower.x,y,0);
   node.name=tower.x===0?'中塔 · 长直塔柱与实腹宽肩墩':'边塔 · 倒Y塔柱与实腹宽肩墩';
 
@@ -98,32 +129,80 @@ function pylon(api,tower,concrete,blue,steel,platform) {
       const lower=level<tower.opening-1.32;
       const z=lower?(outer+inner)*.5:Math.max(tower.crownHalf*.47,outer*.53);
       const width=lower?Math.min(1.09,(outer-inner)*.57):.72;
-      const cap=towerLengthAt(tower,level)*(.5+edgeBevel/depth);
-      const x=tower.x+face*(cap+.027);
-      points.push(x,y+level,side*z-width*.5,x,y+level,side*z+width*.5);
+      const x=face*(capAt(tower,level)+.027);
+      points.push(x,level,side*z-width*.5,x,level,side*z+width*.5);
       if(i){const n=2*i;indices.push(n-2,n-1,n,n-1,n+1,n);}
     }
     const paint=new THREE.BufferGeometry();
     paint.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    addTowerCoordinates(paint,tower,y);
     paint.setIndex(indices);
     paint.computeVertexNormals();
-    api.mesh(paint,blue).name='塔柱窄蓝色饰带';
+    api.mesh(paint,blue,tower.x,y,0).name='塔柱蓝色饰带';
   }
+}
 
-  // The two toe platforms sit at the broad shoulders below the roadway.
-  const platformY=y+shoulderY+.24;
-  const howFar=towerLengthAt(tower,shoulderY)*.5;
+function towerFixtures(api,tower,{steel,deck,shadow,marker},fixtures) {
+  const y=deckHeightAt(tower.x), platformY=y+shoulderY+.35;
+  const half=capAt(tower,shoulderY);
+  const color=bridgeLightColor(tower.x);
+  const {x}=tower;
   for(const side of [-1,1]){
-    const z=side*(tower.halfAtShoulder-.41);
-    api.box(howFar*2+.91,.21,2.15,tower.x,platformY,z,platform);
-    const rim=z+side*.98;
-    for(const dx of [-howFar,-howFar*.5,0,howFar*.5,howFar]){
-      api.box(.048,1.0,.048,tower.x+dx,platformY+.57,rim,steel);
+    const outer=tower.halfAtShoulder;
+    const rim=side*(outer+1.20), inner=side*(outer-3.6);
+    api.box(half*2+2.52,.24,1.82,x,platformY,side*(outer+.45),deck);
+    api.box(half*2+2.53,.21,.18,x,platformY-.19,rim,shadow);
+    for(const level of [.43,.93]){
+      api.beam([x-half-1.22,platformY+level,rim],[x+half+1.22,platformY+level,rim],.06,.062,steel);
     }
-    api.beam([tower.x-howFar,platformY+1.02,rim],[tower.x+howFar,platformY+1.02,rim],.054,.052,steel);
-    api.beam([tower.x-howFar,platformY+.63,rim],[tower.x+howFar,platformY+.63,rim],.039,.038,steel);
+    for(let at=-half-1.22;at<=half+1.26;at+=1.25){
+      api.box(.065,1.06,.065,x+at,platformY+.55,rim,steel);
+      api.box(.10,.046,1.68,x+at,platformY+.145,side*(outer+.42),steel);
+    }
+
+    for(const face of [-1,1]){
+      const end=x+face*(half+1.22), catwalk=x+face*(half+.66);
+      api.box(1.15,.21,Math.abs(rim-inner),catwalk,platformY,(rim+inner)*.5,deck);
+      for(const level of [.43,.93]){
+        api.beam([end,platformY+level,inner],[end,platformY+level,rim],.057,.057,steel);
+      }
+      for(let distance=0;distance<4.9;distance+=1.15){
+        api.box(.057,1.02,.057,end,platformY+.56,inner+side*distance,steel);
+      }
+      for(const across of [outer-1.65,outer+.63]){
+        const z=side*across;
+        api.beam([catwalk,platformY-.06,z],[x+face*(half-.10),platformY-1.53,z],.21,.23,shadow);
+        api.box(.22,.30,.38,x+face*(half-.19),platformY-1.47,z,steel);
+      }
+
+      const atLevel=level=>[x+face*(capAt(tower,level)+.23),y+level,
+        side*(outer-1.47-(level-shoulderY)*.275)];
+      for(const rail of [-.245,.245]){
+        const a=atLevel(shoulderY+.24), b=atLevel(-.53);
+        a[2]+=rail; b[2]+=rail;
+        api.beam(a,b,.051,.055,steel);
+      }
+      for(let level=shoulderY+.42;level<-.56;level+=.34){
+        const [lx,ly,lz]=atLevel(level);
+        api.beam([lx,ly,lz-.24],[lx,ly,lz+.24],.040,.042,steel);
+      }
+
+      if(face===1 || tower.x===0) {
+        const lampX=x+face*(half+.46);
+        fixtures.push({
+          position:[lampX,platformY+.48,side*(outer+.59)],base:platformY+.12,
+          direction:[-face*.18,.93,-side*.27],size:[.94,.50,.34],color,
+        },{
+          position:[lampX,platformY+.385,side*(outer-1.55)],base:platformY+.12,
+          direction:[-face*.11,-.71,-side*.64],size:[.89,.43,.31],color,
+        });
+      }
+    }
   }
-  api.cyl(.069,.10,1.72,tower.x,y+tower.rise+.34,0,steel,7);
+  const crown=y+tower.rise;
+  api.cyl(.052,.112,1.8,x,crown+.34,0,steel,12);
+  api.cyl(.13,.17,.31,x,crown+.52,.015,shadow,14);
+  api.cyl(.105,.115,.115,x,crown+.665,.015,marker,14);
 }
 
 function cylinderItem(from,to,radius) {
@@ -133,7 +212,7 @@ function cylinderItem(from,to,radius) {
     quaternion:new THREE.Quaternion().setFromUnitVectors(up,delta.normalize())};
 }
 
-function preserveDistantStays(material) {
+function lightStays(material,night) {
   const viewport=new THREE.Vector4();
   const pixelHeight={value:900};
   material.onBeforeRender=renderer=>{
@@ -142,36 +221,71 @@ function preserveDistantStays(material) {
   };
   material.onBeforeCompile=shader=>{
     shader.uniforms.stayViewportHeight=pixelHeight;
+    shader.uniforms.bridgeNight=night;
     // Keep distant stays visible near one pixel without changing the close-up diameter.
     shader.vertexShader=shader.vertexShader
-      .replace('#include <common>','#include <common>\nuniform float stayViewportHeight;')
+      .replace('#include <common>',`#include <common>
+        uniform float stayViewportHeight;
+        varying vec3 stayTint;
+        varying vec2 staySheath;
+      `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
+        stayTint = vec3(1.);
+        staySheath = vec2(position.y + .5,0.);
+        #ifdef USE_INSTANCING_COLOR
+          stayTint = instanceColor;
+        #endif
         #ifdef USE_INSTANCING
           float stayRadius = length(instanceMatrix[0].xyz);
           vec4 stayCenter = modelViewMatrix * vec4(instanceMatrix[3].xyz,1.);
           float stayPixelsPerMeter = .5*stayViewportHeight*projectionMatrix[1][1]/max(1.,-stayCenter.z);
           float stayScale = clamp(.50/(stayRadius*stayPixelsPerMeter),1.,3.0);
           transformed.xz *= stayScale;
+          staySheath.y = (position.y + .5) * length(instanceMatrix[1].xyz) * .81 + uv.x;
         #endif
+      `);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        uniform float bridgeNight;
+        varying vec3 stayTint;
+        varying vec2 staySheath;
+      `)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        diffuseColor.rgb /= max(vec3(.002),stayTint);
+        float wrap = (1.-smoothstep(.025,.13,abs(fract(staySheath.y)-.5))) * (1.-smoothstep(.12,.47,fwidth(staySheath.y)));
+        diffuseColor.rgb *= 1.-wrap*.14;
+      `)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        float alongStay = clamp(staySheath.x,0.,1.);
+        vec3 light = mix(stayTint,vec3(.91,.92,1.),.13+.23*(1.-alongStay));
+        totalEmissiveRadiance += light * (.32+.61*pow(alongStay,1.38)) * bridgeNight;
       `);
   };
 }
 
-export function buildPylons(api,{steel,concreteLight}) {
-  const {material,customMaterial,box,instance,emitting}=api;
-  const towerMaterial=material('#e5e7e4',{surface:'concrete',roughness:.84,emissive:'#9c9989',emissiveIntensity:.24});
-  const paint=customMaterial({color:'#3673a6',side:THREE.DoubleSide,roughness:.76});
-  const platform=material('#747b79',{surface:'concrete',roughness:.87});
-  const fender=material('#aeb5af',{surface:'concrete',roughness:.94});
-  const ferrule=material('#a1a9a7',{roughness:.66,metalness:.20});
-  const socket=material('#536672',{roughness:.64});
-  const cables=[], sleeves=[], collars=[], mouths=[];
+export function buildPylons(api,{steel,concreteLight},night,fixtures) {
+  const {material,customMaterial,box,instance}=api;
+  const towerMaterial=finishTower(material('#d9ddda',{
+    surface:'concrete',roughness:.86,normalScale:new THREE.Vector2(.38,.38),
+  }),night);
+  const paint=finishTower(customMaterial({color:'#386ea5',side:THREE.DoubleSide,roughness:.77}),night);
+  const darkSteel=material('#39434b',{roughness:.77,metalness:.24});
+  const fenderPlate=finishPierGuard(material('#626b69',{roughness:.92,surface:'concrete'}));
+  const wornSteel=finishPierGuard(material('#68554a',{roughness:.83,metalness:.18,surface:'concrete'}));
+  const platform=material('#777e7b',{surface:'concrete',roughness:.91});
+  const rubber=material('#323b3c',{roughness:.95});
+  const ferrule=material('#909c9f',{roughness:.63,metalness:.43});
+  const socket=material('#d5d8d6',{roughness:.77});
+  const bands=material('#414c51',{roughness:.69,metalness:.27});
+  const cables=[], sleeves=[], anchorShoes=[], collars=[], mouths=[], ferrules=[];
   const byTower=[];
 
-  centerPierGuard(api,fender,material('#76584b',{surface:'concrete',roughness:.86}));
+  centerPierGuard(api,{wall:fenderPlate,rim:concreteLight,oxidized:wornSteel,rubber,steel,
+    red:material('#a23831',{roughness:.79})});
   for(const tower of towerSpecs){
-    pylon(api,tower,towerMaterial,paint,steel,platform);
+    pylon(api,tower,towerMaterial,paint);
+    towerFixtures(api,tower,{steel,deck:platform,shadow:darkSteel,marker:api.emitting('#e95049',1.09)},fixtures);
     const stays=staysForTower(tower);
     byTower.push(stays.length);
     for(const {head,foot,direction} of stays){
@@ -181,23 +295,36 @@ export function buildPylons(api,{steel,concreteLight}) {
       const length=delta.length();
       const tangent=delta.normalize();
       const radius=.08+.03*THREE.MathUtils.clamp((length-47)/157,0,1);
-      cables.push(cylinderItem(head,foot,radius));
-      const neck=start.clone().addScaledVector(tangent,.66);
-      sleeves.push(cylinderItem(foot,start.clone().addScaledVector(tangent,3.55).toArray(),radius+.061));
-      collars.push(cylinderItem(neck.toArray(),neck.addScaledVector(tangent,.31).toArray(),radius+.113));
-      mouths.push(cylinderItem([head[0]-direction*.055,head[1],head[2]],
-        [head[0]+direction*.107,head[1],head[2]],radius+.053));
-      const base=box(1.04,.55,.52,foot[0],deckHeightAt(foot[0],foot[2])+.36,foot[2],concreteLight);
-      base.rotation.z=-direction*.14;
+      const anchorDistance=distance=>start.clone().addScaledVector(tangent,distance).toArray();
+      const color=bridgeLightColor(foot[0]);
+      cables.push({...cylinderItem(head,foot,radius),color});
+      anchorShoes.push(cylinderItem(anchorDistance(-.42),anchorDistance(1.34),radius+.205));
+      sleeves.push(cylinderItem(anchorDistance(1.04),anchorDistance(5.24),radius+.064));
+      collars.push(cylinderItem(anchorDistance(.89),anchorDistance(1.17),radius+.218));
+      for(const distance of [1.51,3.39,5.14]){
+        ferrules.push(cylinderItem(anchorDistance(distance),anchorDistance(distance+.073),radius+.078));
+      }
+      mouths.push(cylinderItem(finish.clone().addScaledVector(tangent,-.28).toArray(),
+        finish.clone().addScaledVector(tangent,-.77).toArray(),radius+.105));
+      const road=deckHeightAt(foot[0],foot[2]);
+      const base=box(.88,.20,.54,foot[0],road+.28,foot[2],concreteLight);
+      base.rotation.z=-direction*.075;
+      fixtures.push({
+        position:[foot[0]+direction*.62,road+.475,foot[2]+Math.sign(foot[2])*.38],
+        base:road+.22,direction:[-direction*.68,.66,-Math.sign(foot[2])*.11],size:[.73,.32,.24],color,
+      });
     }
   }
 
-  const cableMaterial=emitting('#a7b7bd',.28);
-  preserveDistantStays(cableMaterial);
-  const rope=instance(new THREE.CylinderGeometry(1,1,1,7),cableMaterial,cables);
+  const cableMaterial=material('#b3bdbd',{roughness:.61});
+  lightStays(cableMaterial,night);
+  const tube=new THREE.CylinderGeometry(1,1,1,11);
+  const rope=instance(tube,cableMaterial,cables);
   rope.name='中央索面 · 236根成对斜拉索';
-  instance(new THREE.CylinderGeometry(1,1,1,7),concreteLight,sleeves).name='桥面索头护套';
-  instance(new THREE.CylinderGeometry(1,1,1,9),ferrule,collars);
-  instance(new THREE.CylinderGeometry(1,1,1,7),socket,mouths);
+  instance(tube,ferrule,sleeves).name='桥面斜拉索钢护套';
+  instance(new THREE.CylinderGeometry(.76,1,1,14),socket,anchorShoes).name='白色锥形锚头';
+  instance(tube,socket,collars);
+  instance(tube,bands,ferrules);
+  instance(new THREE.CylinderGeometry(.71,1,1,12),darkSteel,mouths).name='塔面索口';
   return {cableCount:rope.count,byTower};
 }

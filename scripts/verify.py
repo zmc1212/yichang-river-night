@@ -45,6 +45,8 @@ def check_desktop(browser, address, name, play_film):
     issues = ready(page, address)
     read_frame = lambda: page.evaluate("riverNight.frame()")
     before = read_frame()
+    pier = page.locator('button[data-mode="pier"]')
+    assert pier.is_hidden()
     assert before["bridge"] == {
         "towers": [-348, 0, 348], "span": 936, "spans": [120, 348, 348, 120], "width": 23,
         "rises": [76.2, 93, 76.2], "cables": 236, "byTower": [72, 92, 72],
@@ -58,6 +60,9 @@ def check_desktop(browser, address, name, play_film):
     page.wait_for_function("(before)=>Math.abs(riverNight.frame().direction[0]-before)>.1", arg=before["direction"][0])
     page.locator('[data-stop="3"]').click()
     assert page.locator("#place").inner_text() == "夷陵长江大桥"
+    pier.click()
+    page.wait_for_function("riverNight.frame().mode === 'pier' && riverNight.frame().camera[1] < 16")
+    page.screenshot(path=QA / f"{name}-pier.jpg", type="jpeg", quality=93)
     page.locator('button[data-mode="aerial"]').click()
     page.wait_for_function("riverNight.frame().camera[1] > 120")
     page.locator("#lights").click()
@@ -120,6 +125,9 @@ def check_mobile(browser, address):
     page.locator('[data-stop="3"]').tap()
     page.wait_for_function("riverNight.frame().camera[0]>2050")
     page.screenshot(path=QA / "mobile-bridge.jpg", type="jpeg", quality=91)
+    page.locator('button[data-mode="pier"]').tap()
+    page.wait_for_function("riverNight.frame().mode === 'pier' && riverNight.frame().camera[1] < 16")
+    page.screenshot(path=QA / "mobile-pier.jpg", type="jpeg", quality=91)
     page.locator('button[data-mode="aerial"]').tap()
     page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().camera[1] > 120")
     page.screenshot(path=QA / "mobile-bridge-aerial.jpg", type="jpeg", quality=91)
