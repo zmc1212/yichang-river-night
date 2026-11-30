@@ -12,6 +12,7 @@ import requests
 from shapely import constrained_delaunay_triangles, prepare
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, nearest_points, substring, unary_union
+from shapely.strtree import STRtree
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -152,6 +153,69 @@ def relief(line, water):
     return [x0,z0,step,cols,rows,pack("h",values),pack("H",cut),pack("f",shore)]
 
 
+def aerial_context(line, water, avenue_blocks, neighborhood):
+    nearby = ROOT.parent / "yichang-word-city-3d" / "data" / "raw"
+    high_streets = '[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]'
+
+    def query(area):
+        return f'(way[building]{area};way{high_streets}{area};);out geom;'
+
+    if all((nearby / f"{name}.json").exists() for name in ("buildings", "roads")):
+        city = [entry for name in ("buildings", "roads")
+                for entry in json.loads((nearby / f"{name}.json").read_text("utf-8"))["elements"]]
+    else:
+        city = elements("inland-context", query("(30.65,111.25,30.735,111.352)"))
+    city += elements("midcity-inland", query("(30.669,111.304,30.713,111.346)"))
+
+    front = json.loads((ROOT / "src/map.json").read_text("utf-8"))
+    existing = [(id, outline) for outline, _, _, id in front["buildings"]]
+    existing.extend((id, outline) for id, _, outline, *_ in avenue_blocks)
+    for bank in ("wujia", "dianjun"):
+        existing.extend((int(id), outline) for id, outline in front[bank]["buildings"].items())
+    ids = {id for id, _ in existing}
+    footprints = [Polygon(outline).buffer(0) for _, outline in existing]
+    index = STRtree(footprints)
+    city_band = box(-680, -4750, 6880, 480).intersection(line.buffer(2800)).difference(line.buffer(150)).difference(water.buffer(12))
+    prepare(city_band)
+
+    widths = {"primary": 17, "secondary": 13, "tertiary": 10, "residential": 6, "unclassified": 6}
+    blocks, streets = [], []
+    features = {w["id"]: w for w in [*neighborhood, *city] if w["type"] == "way" and w.get("geometry")}
+    for id, feature in features.items():
+        tags = feature.get("tags", {})
+        coords = points(feature)
+        if "building" in tags and len(coords) >= 4 and id not in ids and tags["building"] != "pagoda":
+            poly = Polygon(coords).buffer(0)
+            center = poly.representative_point()
+            if poly.geom_type != "Polygon" or poly.area < 74 or not city_band.contains(center):
+                continue
+            if center.y >= line.interpolate(line.project(center)).y:
+                continue
+            if any(poly.intersection(footprints[i]).area > poly.area * .23 for i in index.query(poly)):
+                continue
+            try:
+                height = float(tags.get("height", 0)) or float(tags.get("building:levels", 0)) * 3.2
+            except ValueError:
+                height = 0
+            if height <= 0:
+                height = 5.8 + min(8.4, poly.area * .012)
+            outline = [compact(xy) for xy in list(poly.simplify(1.15).exterior.coords)[:-1]]
+            if len(outline) >= 3:
+                blocks.append([id, round(height, 1), outline])
+        elif tags.get("highway") in widths and len(coords) >= 2 and not (tags.get("bridge") or tags.get("tunnel")):
+            clipped = LineString(coords).simplify(1.6).intersection(city_band)
+            for part in getattr(clipped, "geoms", (clipped,)):
+                if part.geom_type != "LineString" or part.length < 45:
+                    continue
+                center = part.interpolate(.5, normalized=True)
+                if center.y < line.interpolate(line.project(center)).y:
+                    sampled = part.segmentize(13).coords
+                    streets.append([widths[tags["highway"]], [compact(xy) for xy in sampled]])
+    (ROOT / "src/avenue-context.json").write_text(json.dumps({"blocks":blocks,"streets":streets},
+        ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
+    print(f"Aerial context: {len(blocks)} inland footprints and {len(streets)} mapped road segments")
+
+
 def main():
     CACHE.mkdir(exist_ok=True, parents=True)
     named = elements("road-ways", 'way[highway][name~"沿江大道"]' + AREA + ';out geom;')
@@ -270,6 +334,7 @@ def main():
            "tunnel":tunnel, "junctions":sorted(junctions), "creek":[compact(p) for p in points(bailin)[-12:]],
            "blocks":block_data, "relief":relief(line,floodplain),"parkPaths":park_paths}
     (ROOT/"src/avenue.json").write_text(json.dumps(out,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
+    aerial_context(line,water,block_data,[*context,*buildings])
     print(f"{line.length:.0f} m, {len(rows)} shore sections, {len(block_data)} footprints; tunnel {tunnel}")
     for key in (973022445,9725574459,9724076072,10010275756,1058306288,9776555283):
         p=Point(marks[str(key)]); print(key,round(line.project(p)),compact(p.coords[0]),round(line.distance(p)))

@@ -56,7 +56,7 @@ def ready(page, address):
     values = [int(value) for value, _, _ in samples if value is not None]
     assert values == sorted(values) and len(set(values)) >= 10 and values[-1] == 100, samples
     assert any(label == "搭建两岸楼群和窗灯" for _, label, _ in samples)
-    assert any("40 / 40 个视角" in detail for _, _, detail in samples), samples[-10:]
+    assert any("60 / 60 个视角" in detail for _, _, detail in samples), samples[-10:]
     assert page.locator("#loading").is_hidden()
     assert page.locator("#stage").get_attribute("aria-busy") == "false"
     assert not page.locator("#stage").evaluate("stage => stage.inert")
@@ -358,7 +358,7 @@ def check_avenue(page, address, name, touch=False):
         activate(entry)
         resumed = shore_frame(page, "walktour")
         assert resumed["avenue"] and resumed["walkDistance"] == original["walkDistance"], resumed
-        assert resumed["avenueRiver"] == original["avenueRiver"] and resumed["camera"] == original["camera"], resumed
+        assert resumed["avenueSide"] == original["avenueSide"] and resumed["camera"] == original["camera"], resumed
         assert side.get_attribute("aria-pressed") == "true"
 
     if not touch:
@@ -480,6 +480,44 @@ def check_avenue(page, address, name, touch=False):
     assert direct["avenueRiver"] and direct["walkDistance"] == 9569 and "天然塔" in page.locator("#place").inner_text()
     activate(page.locator("#leave-walk"))
     check_resume(direct, river_side)
+
+    aerial_side = page.locator('[data-avenue-side="aerial"]')
+    track_shader_links(page)
+    activate(stops.get_by_text("九码头", exact=True))
+    activate(aerial_side)
+    aerial = shore_frame(page, "walktour")
+    assert aerial["walkDistance"] == 6680 and aerial["avenueSide"] == "aerial", aerial
+    x, y, z = aerial["camera"]
+    assert 115 < y < 210 and z > bank_z("north", x) + 250 and aerial["direction"][1] < -.055, aerial
+    for feature in [(3590, 118, -714), (3830, 118, -737), (3915, 236, -753), (4045, 175, -788)]:
+        left, top = screen_point(aerial, page.viewport_size, feature)
+        assert .04 < left < .96 and .06 < top < .78, (feature, left, top)
+    activate(river_side)
+    surface = shore_frame(page, "walktour")
+    assert surface["avenueRiver"] and surface["camera"][1] < 9 and surface["walkDistance"] == 6680, surface
+    activate(aerial_side)
+    assert shore_frame(page, "walktour")["camera"] == aerial["camera"]
+    activate(page.locator("#reach-link"))
+    assert shore_frame(page, "walktour")["avenueSide"] == "aerial" and float(slider.input_value()) == 6900
+    activate(stops.get_by_text("福江铭座", exact=True))
+    selected = shore_frame(page, "walktour")
+    slider.fill("7810")
+    moved = shore_frame(page, "walktour")
+    assert moved["walkDistance"] == 7810 and 8 < math.dist(moved["camera"], selected["camera"]) < 140, moved
+    activate(page.locator("#lights"))
+    assert page.locator("#lights").get_attribute("aria-pressed") == "true"
+    activate(page.locator("#reach-link"))
+    assert shore_frame(page, "walktour")["camera"] == moved["camera"] and float(slider.input_value()) == 7810
+    activate(nav.get_by_role("button", name="长江夜游"))
+    check_resume(moved, aerial_side)
+    for before, after in [(15265, 15270), (17655, 17660)]:
+        slider.fill(str(before))
+        near_inlet = shore_frame(page, "walktour")["camera"]
+        slider.fill(str(after))
+        assert math.dist(near_inlet, shore_frame(page, "walktour")["camera"]) < 24
+    assert page.evaluate("window.stationShaderLinks") == 0
+    if touch:
+        assert page.evaluate("document.documentElement.scrollWidth") == 390
     check_zhongnan(page,address,touch)
 
 

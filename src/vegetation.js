@@ -124,7 +124,9 @@ export function buildVegetation(parent, mat, maps, land) {
     const openSight=(x>2247&&x<2300)||(x>2558&&x<2619)||(x>1777&&x<1848)||
       (x>1203&&x<1274)||(x>1000&&x<1133)||(x>501&&x<559)||(x>54&&x<95);
     const side=x>walkEnd-20&&x<walkStart+20&&Math.abs(upper-path)<5.1?path-8.3:upper;
-    if((x<-30||x>29)&&!openSight&&!onFriendshipLawn(x,side)) tree(x,side,bankHeight(x,side)-.071,(close?5.2:4.3)+random()*5.7,close,index++);
+    const denseCanopy=THREE.MathUtils.smoothstep(x,3750,3840)*(1-THREE.MathUtils.smoothstep(x,4130,4240));
+    if((x<-30||x>29)&&!openSight&&!onFriendshipLawn(x,side))
+      tree(x,side,bankHeight(x,side)-.071,(close?5.2:4.3)+random()*5.7+2.7*denseCanopy,close,index++);
     const streetTree=x+3.3;
     const hotelForecourt=streetTree>2242&&streetTree<2274;
     // Leave the paved approach and stair flight in front of Wanda Gate 1 open.

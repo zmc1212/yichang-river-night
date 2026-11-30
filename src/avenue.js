@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildAvenueBlocks } from './architecture.js';
+import { addAerialRoadWash } from './atmosphere.js';
 import { across, avenueLength, avenueSection, coreEnd, coreStart, fromWater } from './avenue-layout.js';
 import { buildAvenueLandmarks } from './avenue-landmarks.js';
 import { buildAvenueBridges } from './avenue-bridges.js';
@@ -8,6 +9,7 @@ import {canalGap,craneSite} from './zhongnan-layout.js';
 import {buildZhongnan} from './zhongnan-waterfront.js';
 import { batchStatic, beam, box, fixLocalTransforms, group, instances, instancesByCell, mesh, randomFrom, texture } from './geometry.js';
 import data from './avenue.json';
+import aerialContext from './avenue-context.json';
 
 const grade=9.35;
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
@@ -61,15 +63,17 @@ function hills(parent,mat) {
   return {terrain,heightAt};
 }
 
-function avenueMaterials(mat,maps) {
+function avenueMaterials(mat,maps,aerialNight) {
   const top=(label,color,surface)=>mat(label,color,{surface,side:THREE.DoubleSide,roughness:.90});
+  const road=top('全线机动车道','#7b8085','asphalt');
+  addAerialRoadWash(road,aerialNight,{unit:1/.37,center:0,spacing:36});
   const pool=texture(64,64,(c,w,h)=>{
     const glow=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
     glow.addColorStop(0,'rgba(249,208,141,.66)');glow.addColorStop(.55,'rgba(210,157,97,.21)');glow.addColorStop(1,'rgba(210,157,97,0)');
     c.fillStyle=glow;c.fillRect(0,0,w,h);
   });
   return {
-    road:top('全线机动车道','#7b8085','asphalt'),paving:top('沿江人行道灰石','#a5a8a5','pavers'),
+    road,paving:top('沿江人行道灰石','#a5a8a5','pavers'),
     curb:top('沿江路缘与带石','#ada89a','concrete'), grass:top('江岸林地','#7c8863','grass'),
     bank:top('全线消落带块石','#e0d7b9','riverStone'),lower:top('近水卵石带','#867d67','riverStone'),
     cycle:top('绿道砖红骑行铺面','#91695d','asphalt'),white:mat('大道车道旧白漆','#c9c5b7',{roughness:.89}),
@@ -230,9 +234,38 @@ function tunnelEnds(parent,m) {
   }
 }
 
-export function buildAvenue(parent,mat,maps,addTraffic) {
+function buildInlandRoads(parent,mat,heightAt) {
+  const surface=mat('航拍后街道路','#d3c9ba',{vertexColors:true,roughness:.96,side:THREE.DoubleSide,
+    emissive:'#a77c4e',emissiveIntensity:.018});
+  const geometry=new THREE.BufferGeometry(),positions=[],colors=[],indices=[];
+  for(const [width,points] of aerialContext.streets) {
+    const main=width>=10;
+    const pavement=new THREE.Color(main?'#958066':'#625c54');
+    for(const [i,[x,z]] of points.entries()) {
+      const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
+      const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)||1;
+      const offsetX=-dz/length*width*.5,offsetZ=dx/length*width*.5;
+      const tint=pavement.clone().multiplyScalar(.81+.19*Math.sin(.092*x+.071*z));
+      const n=positions.length/3;
+      for(const side of [-1,1]) {
+        const px=x+side*offsetX,pz=z+side*offsetZ;
+        positions.push(px,heightAt(px,pz)+.10,pz);
+        colors.push(tint.r,tint.g,tint.b);
+      }
+      if(i) indices.push(n-2,n-1,n,n,n-1,n+1);
+    }
+  }
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  mesh(parent,geometry,surface);
+  return surface;
+}
+
+export function buildAvenue(parent,mat,maps,addTraffic,cityGround,aerialNight) {
   const root=group(parent,'沿江大道 · 葛洲坝至宜昌长江公路大桥');
-  const {terrain,heightAt}=hills(root,mat),m=avenueMaterials(mat,maps),chunks=[];
+  const {terrain,heightAt}=hills(root,mat),m=avenueMaterials(mat,maps,aerialNight),chunks=[];
   m.bank.emissiveMap=m.bank.map;m.bank.emissive.set('#ad9b7d');
   const updateBlocks=buildAvenueBlocks(root,mat,maps,data.blocks,heightAt,data.axes.locks.flat());
   const updateBridges=buildAvenueBridges(root,mat),updateLandmarks=buildAvenueLandmarks(root,mat);
@@ -265,16 +298,23 @@ export function buildAvenue(parent,mat,maps,addTraffic) {
   sportsCourt(root,mat,m);tunnelEnds(root,m);
   const animateBoats=buildRiverside(root,mat,m);
   const updateZhongnan=buildZhongnan(root,mat,m);
+  const context=group(root,'航拍后排街区');
+  const terrainAt=(x,z)=>Math.max(cityGround(x,z),heightAt(x,z)+.64);
+  const updateContext=buildAvenueBlocks(context,mat,maps,aerialContext.blocks,terrainAt,[],.82);
+  const backRoads=buildInlandRoads(context,mat,terrainAt);
   root.matrixAutoUpdate=false;
   fixLocalTransforms(terrain);
+  fixLocalTransforms(context);
   let lastDistance,lastDusk;
-  return {root,update(distance,dusk,time) {
+  return {root,update(distance,dusk,time,aerial) {
+    context.visible=aerial;
     if(distance!==lastDistance) {
       terrain.visible=distance<coreStart||distance>coreEnd;
       for(const {piece,a,b} of chunks) piece.visible=distance>a-3600&&distance<b+3600;
     }
     if(dusk!==lastDusk) {
       updateBlocks(dusk);updateBridges(dusk);
+      updateContext(dusk);backRoads.emissiveIntensity=.018*(1-.9*dusk);
       m.bank.emissiveIntensity=.49-.40*dusk;
       m.pool.opacity=.75*(1-.93*dusk);m.lamp.emissiveIntensity=2.75*(1-.90*dusk);
     }

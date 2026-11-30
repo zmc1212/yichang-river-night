@@ -6,7 +6,7 @@
 
 打开 [万达至镇江阁步行路线](index.html?view=walk)，可从九码头一路经过桥头和老城。点击沿途地标或拖动底部里程条切换位置，按 W/S 或屏幕箭头前进、后退。
 
-「沿江大道全线」从葛洲坝走到宜昌长江公路大桥。拖动里程条可停在两站之间，点下方地名可直接到现场。左上角能在同一里程切换「岸上步行」和「江上看岸」，从江面可看沿岸楼群、码头和灯影。在同一页面内切回全线，会接着上次的里程和岸上或江上视角。 [全线起点](index.html?view=avenue) · [江上看宜港老码头](index.html?view=avenue&stop=crane&from=river) · [古塔公园](index.html?view=avenue&stop=tower) · [磨盘溪灯塔](index.html?view=avenue&stop=lighthouse)
+「沿江大道全线」从葛洲坝走到宜昌长江公路大桥。拖动里程条可停在两站之间，点下方地名可直接到现场。左上角能在同一里程切换「岸上步行」「江上看岸」和「江上航拍」。在同一页面内切回全线，会接着上次的里程和视角。 [全线起点](index.html?view=avenue) · [九码头江上航拍](index.html?view=avenue&stop=wharf&from=aerial) · [江上看宜港老码头](index.html?view=avenue&stop=crane&from=river) · [古塔公园](index.html?view=avenue&stop=tower) · [磨盘溪灯塔](index.html?view=avenue&stop=lighthouse)
 
 在镇江阁点「阁灯」，可从江上看金色檐口、楼体光纹和水面倒影。步行抵达终点后点「进广场看阁灯」，可从牌楼旁看回廊、格扇和台阶。 [江上看阁灯](index.html?view=pavilion) · [广场近看](index.html?view=walk&stop=pavilion&detail=show)
 
@@ -99,9 +99,15 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 - 葛洲坝取三江下游望向二号船闸的角度，导墙、闸首房和远处的闸孔按公开影像定位。闸区厂房使用地图标注的工业建筑轮廓。三号闸区域采用扩能施工前的固定设施轮廓。柏临河口从西岸回看大道桥，草坡与两侧临水小径随河湾收进桥下。 [葛洲坝水利枢纽资料](https://www.shuizhishi.cn/c/2020-04-09/520306.shtml) · [三号船闸扩能工程现场](https://www.ctdsb.net/c1676_202610/2875936.html) · [宜昌市政府·柏临河生态廊道](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/jinriyaowen/2026/0105/1074328.html)
 - 和平公园的岸上机位沿草坪看石鸽、弧形旗列和江面，江上机位能看到台地及临水踏步。扇形广场和园路按俯视照片校形，石鸽的姿态和摆位是近似复原。磨盘溪灯塔旁可看到旧传送架的蓝色排架、腹杆和架空输送带。 [湖北日报·和平公园改造前后](https://news.hubeidaily.net/mobile/c_1613460.html) · [宜昌市园林中心·灯塔广场实拍](https://ylj.yichang.gov.cn/content-43970-961427-1.html)
 
+### 江上航拍夜景
+
+- 从江面上空朝城区斜看。九码头机位可同框看见游客中心、万达写字楼、皇冠假日酒店和宜昌国际广场。西陵一路机位沿岸线看镇江阁、建行大厦及楼后的老城。岸线、灯色和前后景关系以公开航拍及隔江实拍校对。中新社组图刊发于 2026 年 10 月 20 日，其中镇江阁航拍由周星亮拍摄，图组未标注单张拍摄日期。 [中新社夜景组图](https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm) · [宜昌国际广场设计方图集](https://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [伍家岗沿江远眺](https://news.hubeidaily.net/mobile/c_4655138.html)
+- 沿江车道用暖白路灯照明，树带和非亮灯楼面保留暗部。江面反射同一组三维灯光，波纹打碎亮处。航拍视角增加公开地图中已有的后排楼座和街道，路宽、未标注的楼高、相机高度、灯具曝光及水况按影像估算。 [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright) · [福江铭座及廊桥水岸航拍](https://df21wknb5.wasee.com/wt/df21wknb5?def_sid=1649129)
+- 三种观察方式共用沿线里程。全线和万达至中南路区段都支持航拍直达。 [镇江阁江上航拍](index.html?view=avenue&stop=xiling&from=aerial) · [九码头江上航拍](index.html?view=avenue&stop=wharf&from=aerial) · [万达江上航拍](index.html?view=avenue&section=wanda-zhongnan&stop=wanda&from=aerial) · [福江铭座江上航拍](index.html?view=avenue&section=wanda-zhongnan&stop=fujiang&from=aerial)
+
 ## 万达到中南路
 
-- 从万达临江广场到沿江大道与中南路交叉口，大道中心线约 2.19 公里。可连续拖动里程，或选择万达、港窑路、太平桥、福江铭座、江豚乐园、宜港吊机、杨岔路、中南路八个位置。在同一里程切换岸上和江面，夜景、黄昏均可查看。[从万达出发](index.html?view=avenue&section=wanda-zhongnan) · [江上看福江铭座](index.html?view=avenue&section=wanda-zhongnan&stop=fujiang&from=river) · [江上看中南路](index.html?view=avenue&section=wanda-zhongnan&stop=zhongnan&from=river)
+- 从万达临江广场到沿江大道与中南路交叉口，大道中心线约 2.19 公里。可连续拖动里程，或选择万达、港窑路、太平桥、福江铭座、江豚乐园、宜港吊机、杨岔路、中南路八个位置。在同一里程切换岸上、江面与航拍，夜景、黄昏均可查看。[从万达出发](index.html?view=avenue&section=wanda-zhongnan) · [江上看福江铭座](index.html?view=avenue&section=wanda-zhongnan&stop=fujiang&from=river) · [江上看中南路](index.html?view=avenue&section=wanda-zhongnan&stop=zhongnan&from=river)
 - 运河在万寿桥下穿过沿江大道，经太平桥汇入长江。绿道、河道和车桥位置取自公开地图，步桥的弯形桥面、白色钢拱、分叉的河口护岸和宜港旧码头平台参照俯视影像建模。江豚滑梯按现场报道补了蓝色分板外壳、银色滑道、尾部水帘和浅池提水器。吊机位于游乐场下游。[宜昌市园林中心·滨江公园改造](https://ylj.yichang.gov.cn/content-43955-959687-1.html) · [湖北日报·江豚乐园现场照片](https://news.hubeidaily.net/pc/771503.html) · [宜昌市政府·宜港滨江公园](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0714/1043364.html)
 - 杨岔路岸上按俯视影像布置圆形石铺、放射状嵌带与九个树池，街道侧留出开口。从江上能同时看到旧码头的双引桥、长趸台和岸上圆端低楼。中南路的粉黛分布在上方花带与临水护坡，临水台阶在两条花带之间。花色取秋季花期，构件尺寸、各户亮窗及倒影亮度按公开影像估算。 [江上看杨岔路](index.html?view=avenue&section=wanda-zhongnan&stop=yangcha&from=river) · [湖北日报·中南路段花坡](https://news.hubeidaily.net/mobile/c_3307942.html) · [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)
 - 福江铭座的弧形幕墙、屋顶格栅及红棕裙房，以及廊桥水岸的阳台线条和灰粉色山墙，取自福江航拍全景。福江的暖白竖线和屋顶两排暖色灯格参照三峡广电 2019 年发布的夜拍。 [福江航拍全景](https://df21wknb5.wasee.com/wt/df21wknb5?def_sid=1649129) · [三峡广电·福江铭座夜景](https://www.cnhubei.com/cmdetail/136394)

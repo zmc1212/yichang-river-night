@@ -1,5 +1,7 @@
 # 宜昌 · 长江夜航
 
+- 「沿江大道 → 江上航拍」用 `index.html?view=avenue&stop=wharf&from=aerial` 看九码头、万达和宜昌国际广场，`stop=xiling&from=aerial` 看镇江阁和老城江湾。切江面平视或岸上步行时保持当前里程，区段入口「万达 → 中南路」和「回到大道全线」沿用航拍视角。验收桌面和 390px 触屏的天际线、暖色车道、树带与水面倒影，再切黄昏、拖里程并往返夜游。`python scripts/verify.py` 覆盖这些操作。机位在 `src/avenue-layout.js`，后排街区数据在 `src/avenue-context.json`，由 `python scripts/bake-avenue.py` 从缓存的公开地图数据生成。[航拍依据](README.md#江上航拍夜景)
+
 - 全线地标取景用 `index.html?view=avenue&stop=wujia&from=river` 对照暖白花冠索塔，点「公路大桥」对照红色门架。「铁路桥」应同时看见两个拱顶，天然塔的塔刹和石台基都应入画。万达至中南路段在「杨岔路」切江上，旧码头两端引桥要同时入画。`python scripts/verify.py` 会用桌面和手机宽度核对这些位置。[实景依据与近似范围](README.md#沿江大道全线)
 
 - 万达往下游至中南路使用 `index.html?view=avenue&section=wanda-zhongnan`。加 `&stop=taiping` 或 `&stop=playground` 检查桥拱与江豚滑梯，加 `&stop=fujiang&from=river` 看福江铭座和廊桥水岸，加 `&stop=zhongnan&from=river` 看路口三栋商务楼、护坡和江面反射。按大道绝对里程 6900–9092 米定位，页面里程从万达起算。验收用 `python scripts/verify.py` 检查八站、两端、岸江切换、返回全线保留里程和 390px 触控。岸线模型在 `src/zhongnan-waterfront.js` 和 `src/zhongnan-playground.js`，首排高楼在 `src/avenue-frontages.js`，机位在 `src/zhongnan-layout.js`。[实景依据](README.md#万达到中南路)

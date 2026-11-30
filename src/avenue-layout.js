@@ -39,11 +39,13 @@ export const avenueStops=[
   {key:'zhixi',short:'至喜桥',title:'至喜长江大桥 · 三江桥',distance:1600,
     look:[-943,44,-877],note:'三江桥的两座红塔一高一低，白色斜索从桥面中央展开。桥后是西坝岛。',fov:34},
   {key:'xiling',short:'西陵一路',title:'西陵一路 · 江豚广场',distance:2948,
-    look:[-104.8,10.65,-48.7],note:'观江台的两架望远镜面向江道，向下游就是镇江阁。',fov:52},
+    look:[-104.8,10.65,-48.7],note:'观江台的两架望远镜面向江道，向下游就是镇江阁。',
+    aerialNote:'沿老城的江湾看镇江阁和建行大厦，沿江大道顺着楼群转向下游。',fov:52},
   {key:'peace',short:'和平公园',title:'世界和平公园 · 友谊林',distance:6180,
     look:[2918.6,11.18,-426],note:'草坪和奇石间栖着汉白玉和平鸽，身后是一弧旗列，从扇形广场可望向长江。',fov:55},
   {key:'wharf',short:'九码头',title:'九码头 · 三峡游客中心',distance:6680,
-    look:[3498,24,-563],note:'沿码头看向游客中心，木格栅挑檐后面露出钟楼，临水侧的引桥通向浮趸。',fov:47},
+    look:[3498,24,-563],note:'沿码头看向游客中心，木格栅挑檐后面露出钟楼，临水侧的引桥通向浮趸。',
+    aerialNote:'从江面上空沿岸看九码头、万达广场和宜昌国际广场。',fov:47},
   {key:'crane',short:'宜港吊机',title:'原宜港集装箱码头 · 龙门吊',distance:7980,
     look:[craneSite.x,20,craneSite.z],note:'黄色龙门吊立在宜港旧码头的钢轨上，蓝色江豚乐园在上游。',fov:47},
   {key:'tower',short:'天然塔',title:'古塔公园 · 天然塔',distance:9569,
@@ -91,7 +93,62 @@ function track(distance,water){
   return avenueSection(distance+lerp(offsetAt(a,water),offsetAt(b,water),smoothstep(distance,a.distance,b.distance)));
 }
 
-export function avenueView(distance,aspect,fromRiver=false,local=false) {
+// Wide views of the city keep the shore on a diagonal. These offsets are blended
+// into the same mapped river track used between landmarks.
+const aerialAims=[
+  {distance:0,look:[-1625,16,-2823],radius:460,lead:0},
+  {distance:1600,look:[-941,22,-910],radius:450,lead:0},
+  {distance:2948,look:[149,30,-64],radius:620,lead:85},
+  {distance:6180,look:[3018,27,-505],radius:500,lead:-200},
+  {distance:6680,look:[3800,49,-716],radius:500,lead:-235},
+  {distance:6900,look:[3850,46,-738],radius:330,lead:-252},
+  {distance:7760,look:[4680,29,-848],radius:450,lead:-190},
+  {distance:9092,look:[5865,32,-854],radius:440,lead:-190},
+  {distance:10415,look:[7390,23,-506],radius:610,lead:-520},
+  {distance:15144,look:[11931,13,-764],radius:440,lead:-150},
+  {distance:15986,look:[12825,35,-654],radius:650,lead:-470},
+  {distance:avenueLength,look:[18996,26,740],radius:620,lead:-430},
+];
+
+function aerialSample(distance) {
+  const channel=avenueSection(distance);
+  const dx=channel.riverX-channel.x,dz=channel.riverZ-channel.z;
+  const setback=Math.hypot(dx,dz);
+  // A narrow canal already has a short shore-to-camera vector in the survey.
+  const room=clamp(setback-channel.bank,0,180);
+  const reach=1+(1.22-.32*(1-smoothstep(room,100,175)))*room/Math.max(1,setback);
+  const height=lerp(78,159,smoothstep(room,35,180));
+  return [channel.x+dx*reach,height,channel.z+dz*reach];
+}
+
+function avenueAerialView(distance,aspect) {
+  const shot=avenueStop(distance,aerialAims), index=aerialAims.indexOf(shot);
+  const neighbor=aerialAims[index+(distance<shot.distance?-1:1)];
+  const radius=neighbor?Math.min(shot.radius,Math.abs(shot.distance-neighbor.distance)*.5):shot.radius;
+  const weight=1-smoothstep(Math.abs(distance-shot.distance),0,radius);
+  const chainage=distance+lerp(-140,shot.lead,weight);
+  // At the tributary mouths, consecutive road cross-sections can hit different banks.
+  // Average the resulting river positions so a small scrub doesn't jump across the channel.
+  const eye=[0,0,0], halfWindow=10;
+  for(let i=-halfWindow;i<=halfWindow;i++) {
+    const sample=aerialSample(chainage+i*data.step);
+    const influence=halfWindow+1-Math.abs(i);
+    for(let axis=0;axis<3;axis++) eye[axis]+=sample[axis]*influence;
+  }
+  const sum=(halfWindow+1)**2;
+  for(let axis=0;axis<3;axis++) eye[axis]/=sum;
+  const target=across(avenueSection(distance+245),-43,28);
+  // Portrait uses a closer crop while keeping the bank and the reflections below it.
+  const portrait=1-smoothstep(aspect,.46,1.2);
+  const aim=target.map((value,i)=>lerp(value,shot.look[i],weight));
+  aim[1]-=portrait*9;
+  const horizontalFov=Math.max(waterfrontFov(aspect,38,0),lerp(62,47,portrait));
+  return {eye,target:aim,fov:38,horizontalFov,near:2,fogDensity:.00034,aerial:true};
+}
+
+export function avenueView(distance,aspect,side='land',local=false) {
+  if(side==='aerial') return avenueAerialView(distance,aspect);
+  const fromRiver=side==='river';
   if(local)return reachView(distance,avenueSection(distance),fromRiver,aspect);
   const stop=avenueStop(distance),view=viewpoints[stop.key],s=track(distance,fromRiver);
   const anchor=avenueSection(stop.distance+offsetAt(stop,fromRiver));

@@ -106,7 +106,7 @@ function industrialBuilding(block,outline,height,terrain,lockHeads,m) {
   }
 }
 
-export function buildAvenueBlocks(parent,mat,maps,records,heightAt,lockHeads) {
+export function buildAvenueBlocks(parent,mat,maps,records,heightAt,lockHeads,nightWindows=1.12) {
   const materials=blockMaterials(maps);
   const roofs=mat('延伸段建筑屋面','#626364',{roughness:.91});
   const industrial={
@@ -152,7 +152,7 @@ export function buildAvenueBlocks(parent,mat,maps,records,heightAt,lockHeads) {
   }
   for(const block of districts.values()) batchStatic(block);
   return dusk=>{
-    materials.forEach(m=>m.emissiveIntensity=1.12-.85*dusk);
+    materials.forEach(m=>m.emissiveIntensity=nightWindows*(1-.85/1.12*dusk));
     industrial.wall.emissiveIntensity=.25*(1-.91*dusk);industrial.glass.emissiveIntensity=.66*(1-.86*dusk);
     frontages.setDusk(dusk);
   };

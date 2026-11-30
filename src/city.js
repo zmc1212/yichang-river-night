@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildSkyline } from './architecture.js';
+import { addAerialRoadWash } from './atmosphere.js';
 import { batchStatic, beam, box, cylinder, group, instances, mesh, texture, tube } from './geometry.js';
 import { buildPromenade, lampHalo, riverStairs } from './promenade.js';
 import { bankGranite, granitePanel, granitePost } from './pavilion-landscape.js';
@@ -121,7 +122,7 @@ function strip(parent, material, first, last, sample, stride = 8, coordinates) {
   return mesh(parent, g, material);
 }
 
-function waterfront(parent, mat) {
+function waterfront(parent, mat, aerialNight) {
   const shore=group(parent,'滨江公园防洪岸线和沿江大道');
   const stone=mat('江岸护坡石','#d3cac0',{surface:'riverStone',side:THREE.DoubleSide,roughness:.86});
   const gravel=mat('季节性露滩','#807667',{surface:'ashlar',side:THREE.DoubleSide});
@@ -129,6 +130,7 @@ function waterfront(parent, mat) {
   const parkStone=mat('滨江广场','#a29a8e',{surface:'pavers',side:THREE.DoubleSide});
   const parkGround=mat('沿江公园地被','#565a45',{surface:'grass',side:THREE.DoubleSide});
   const asphalt=mat('沿江大道沥青','#514d48',{surface:'asphalt',side:THREE.DoubleSide});
+  addAerialRoadWash(asphalt,aerialNight,{unit:3.5,center:13.05,spacing:28.7,phase:3331});
   const rail=mat('栏杆铁件','#494845',{metalness:.25});
   const rim=mat('沿江扶手暖光','#a28669',{emissive:'#ad6933',emissiveIntensity:.38});
   const warm=mat('滨江路灯','#fff1cf',{emissive:'#ffcc91',emissiveIntensity:4.0});
@@ -344,11 +346,11 @@ function waterfront(parent, mat) {
   });
 }
 
-export async function buildCity(root, mat, maps, checkpoint) {
+export async function buildCity(root, mat, maps, checkpoint, aerialNight) {
   const centralPark=group(root,'主城精细地形与滨江公园');
   await checkpoint(0,'建立两岸地形');
   const {ground,setTerrainDusk,mojiLighting}=buildTerrain(centralPark,{left,max,north,south,pathY});
-  waterfront(centralPark, mat);
+  waterfront(centralPark, mat, aerialNight);
   await checkpoint(1,'铺设滨江公园和步道');
   buildPromenade(centralPark,mat,maps,{left,max,north,park,pathY,bankHeight});
   const setWalkDusk=buildWalkingShore(centralPark,mat,{pathY,road,north,park,bankHeight,walkGround,strip});
@@ -361,5 +363,5 @@ export async function buildCity(root, mat, maps, checkpoint) {
     setSkylineDusk(dusk,time);
     setWalkDusk(dusk);
   };
-  return {breeze,setDusk,centralPark};
+  return {breeze,setDusk,centralPark,ground};
 }

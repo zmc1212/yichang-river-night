@@ -39,7 +39,7 @@ export function addSky(scene, photograph) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: { dusk: { value: 0 }, photograph: { value: photograph } },
+    uniforms: { dusk: { value: 0 }, aerialNight: { value:0 }, photograph: { value: photograph } },
     vertexShader: `
       varying vec3 skyPoint;
       void main() {
@@ -54,11 +54,15 @@ export function addSky(scene, photograph) {
     fragmentShader: `
       varying vec3 skyPoint;
       uniform float dusk;
+      uniform float aerialNight;
       uniform sampler2D photograph;
       ${skyRadianceGLSL}
       void main() {
         vec3 d = normalize(skyPoint - cameraPosition);
-        gl_FragColor = vec4(skyRadiance(d,dusk,photograph), 1.);
+        vec3 radiance=skyRadiance(d,dusk,photograph);
+        float nightHorizon=exp(-max(d.y,0.)*13.);
+        radiance=mix(radiance,radiance*.71+vec3(.030,.021,.015)*nightHorizon,aerialNight);
+        gl_FragColor = vec4(radiance, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -69,7 +73,7 @@ export function addSky(scene, photograph) {
   sky.renderOrder = -100;
   sky.frustumCulled = false;
   scene.add(sky);
-  return {dusk:material.uniforms.dusk,mesh:sky};
+  return {dusk:material.uniforms.dusk,aerialNight:material.uniforms.aerialNight,mesh:sky};
 }
 
 export function addRiver(scene, renderer) {
@@ -89,6 +93,7 @@ export function addRiver(scene, renderer) {
   const driver = {
     clock: { value: 0 },
     dusk: { value: 0 },
+    aerialNight: { value: 0 },
     distortion: { value: 1 },
     reflected: { value: reflection.texture },
     reflectedTransform: { value: textureMatrix },
@@ -119,6 +124,7 @@ export function addRiver(scene, renderer) {
       uniform float clock;
       uniform float distortion;
       uniform float dusk;
+      uniform float aerialNight;
       uniform vec4 boat;
       uniform float wake;
       uniform vec4 bridgeLine;
@@ -240,7 +246,7 @@ export function addRiver(scene, renderer) {
         // window stacks across the river. Filter their vertical spread independently.
         float detailFootprint=min(footprint,.62+2.15*lateralFootprint);
         float mip=.45+min(2.55,detailFootprint*.42)+.58*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*(.28-.40*windPatch)
-          -bankCalm*.38+mojiWater*.12;
+          -bankCalm*.38+mojiWater*.12+aerialNight*.31;
         float grazing=pow(1.-clamp(view.y,0.,1.),2.);
         vec2 roughness=vec2(.004+.008*windPatch+.014*foreground,
           .007+.0085*broad+.0056*grazing+.010*foreground);
@@ -289,7 +295,9 @@ export function addRiver(scene, renderer) {
         light+=hillGlints*mojiWater*(.07+.36*brightCrests)*(.32+.68*reach);
         ripple*=1.-mojiWater*(.29*(1.-reach)+.15*(1.-brightCrests));
         vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
+        darkWater=mix(darkWater,vec3(.003,.0055,.010),aerialNight);
         float reflectance=mix(.45+.60*fresnel,.24+.74*fresnel,nearBridgeWater);
+        reflectance*=1.-aerialNight*.11;
         vec3 color=darkWater + light*reflectance*ripple*vec3(1.043,.99,.966);
         color+=vec3(.065,.084,.093)*(foam*.53+wash*.44+bowWash*fine*.41);
         float fog=1.-exp(-distanceToEye*.00020);

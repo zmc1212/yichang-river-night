@@ -7,7 +7,8 @@ export const canalGap=[7651,7744];
 export const reachStops=[
   {key:'wanda',short:'万达',title:'万达广场 · 临江起点',distance:6900,
     eye:[3794,12,-616],look:[3679,38,-701],riverLook:[3709,42,-709],offshore:224,landFov:57,waterWidth:54,
-    note:'从万达临江广场出发，顺长江往下游走到中南路口。'},
+    note:'从万达临江广场出发，顺长江往下游走到中南路口。',
+    aerialNote:'万达三座写字楼之后是皇冠假日酒店，宜昌国际广场主塔在下游。'},
   {key:'gangyao',short:'港窑路',title:'港窑路口 · 运河上游',distance:7536,
     eye:[4366,11.5,-737],look:[4345,14,-767],riverLook:[4447,17,-763],offshore:101,along:-38,waterFov:35,
     note:'港窑路的两幅车道在这里接上沿江大道，从街口转向下游就是运河与白色步桥。'},

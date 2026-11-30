@@ -30,6 +30,39 @@ export function lampHaloMaterial(night) {
   });
 }
 
+export function addAerialRoadWash(material,night,{unit,center,spacing,phase=0}) {
+  const lampGrid={value:new THREE.Vector4(unit,center,spacing,phase)};
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.roadNight=night;
+    shader.uniforms.lampGrid=lampGrid;
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec2 roadPoint;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nroadPoint=uv;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec2 roadPoint;
+        uniform float roadNight;
+        uniform vec4 lampGrid;
+        float roadPool(float segment,float phase) {
+          float distanceToLamp=2.*abs(fract(segment+phase+.5)-.5);
+          return exp(-distanceToLamp*distanceToLamp*3.0);
+        }
+      `)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        if(roadNight>.001) {
+          vec2 metres=roadPoint*lampGrid.x;
+          float segment=(metres.x-lampGrid.w)/lampGrid.z;
+          float lateral=metres.y-lampGrid.y;
+          float nearLane=(lateral-5.5)/6.2, farLane=(lateral+5.5)/6.2;
+          float nearRow=exp(-nearLane*nearLane)*(.24+.76*roadPool(segment,0.));
+          float farRow=exp(-farLane*farLane)*(.24+.76*roadPool(segment,.43));
+          float variation=.83+.11*sin(metres.x*.039)+.06*sin(metres.x*.107);
+          totalEmissiveRadiance+=roadNight*variation*(nearRow*vec3(.32,.16,.059)+farRow*vec3(.24,.15,.082));
+        }
+      `);
+  };
+}
+
 export function addRiverHaze(scene) {
   const materials = new Set();
   scene.traverse(node=>{

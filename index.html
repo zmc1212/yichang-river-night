@@ -93,6 +93,7 @@
         <div id="avenue-views" class="bank-selector" role="group" aria-label="沿江大道观察位置" hidden>
           <button type="button" data-avenue-side="land" aria-pressed="true">岸上步行</button>
           <button type="button" data-avenue-side="river" aria-pressed="false">江上看岸</button>
+          <button type="button" data-avenue-side="aerial" aria-pressed="false">江上航拍</button>
         </div>
         <button id="reach-link" class="walk-link" type="button" hidden>万达 → 中南路</button>
         <div id="riverbanks" class="bank-selector" role="group" aria-label="江心朝向" hidden>
@@ -201,6 +202,6 @@
     <video id="film-player" controls playsinline preload="metadata"></video>
     <p id="film-status" role="status" hidden>无法读取成片。请确认工作区的 video-series 目录中有本集 MP4。</p>
   </dialog>
-  <script defer src="assets/night.js?v=9" onerror="document.getElementById('loading').dataset.state='error';document.getElementById('stage').setAttribute('aria-busy','false');document.getElementById('loadStatus').textContent='场景程序加载失败，请检查 assets/night.js 后重试。'"></script>
+  <script defer src="assets/night.js?v=10" onerror="document.getElementById('loading').dataset.state='error';document.getElementById('stage').setAttribute('aria-busy','false');document.getElementById('loadStatus').textContent='场景程序加载失败，请检查 assets/night.js 后重试。'"></script>
 </body>
 </html>

@@ -281,8 +281,9 @@ export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=
   scene.add(ambient,moon);
   const centre=group(scene,'宜昌主城夜游');
   let avenue;
+  const aerialNight={value:0};
   const city=group(centre,'宜昌两岸与磨基山');
-  const {breeze,setDusk,centralPark}=await buildCity(city,mat,maps,checkpoint);
+  const {breeze,setDusk,centralPark,ground}=await buildCity(city,mat,maps,checkpoint,aerialNight);
   await checkpoint(4,'搭建镇江阁与夷陵长江大桥');
   const pavilion=group(centre,'镇江阁');
   pavilion.position.set(-3,pathY,7);
@@ -346,18 +347,19 @@ export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=
   // Construct that geometry once while the opening view is being prepared.
   if(interactiveRenderer) {
     await checkpoint(6,'连接沿江大道十二站');
-    avenue=buildAvenue(scene,mat,maps,addTraffic);
+    avenue=buildAvenue(scene,mat,maps,addTraffic,ground,aerialNight);
     avenue.root.visible=false;
     centre.matrixAutoUpdate=false;
     for(const fixed of [city,bridge,pavilion]) fixLocalTransforms(fixed);
   }
   const selectLights=interactiveRenderer?prepareTourLights(scene,interactiveRenderer):null;
-  function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime, avenueDistance}, river) {
+  function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime, avenueDistance, aerial=false}, river) {
     const touring=avenueDistance!==undefined;
-    if(touring&&!avenue)avenue=buildAvenue(scene,mat,maps,addTraffic);
+    if(touring&&!avenue)avenue=buildAvenue(scene,mat,maps,addTraffic,ground,aerialNight);
+    aerialNight.value=aerial?1-dusk:0;
     if(avenue) {
       avenue.root.visible=touring;
-      if(touring) avenue.update(avenueDistance,dusk,time);
+      if(touring) avenue.update(avenueDistance,dusk,time,aerial);
     }
     centre.visible=!touring||(avenueDistance>1100&&avenueDistance<9650);
     centralPark.visible=!touring||(avenueDistance>coreStart-55&&avenueDistance<coreEnd+55);
@@ -377,8 +379,8 @@ export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=
     setDusk(dusk,time,mojiColors);
     info.setDusk(dusk);
     breeze.value=time;
-    ambient.intensity=1.13+dusk*.59;
-    moon.intensity=1.05+dusk*.76;
+    ambient.intensity=1.13+dusk*.59-aerialNight.value*.16;
+    moon.intensity=1.05+dusk*.76-aerialNight.value*.39;
   }
   return {update, selectLights, boat, info};
 }
