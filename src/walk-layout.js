@@ -5,6 +5,8 @@ export const walkEnd=48;
 export const orangeSite=[1016,78];
 export const teaSite=[516,112.5];
 export const twinSquareX=1090;
+// Centre X and paved width of the flights from the port plaza to the greenway.
+export const wharfUpperStairs=[[3460,8.55],[3568,9.2],[3703,9.8]];
 
 function sample(line,key) {
   if(key<=line[0][0]) return line[0][1];

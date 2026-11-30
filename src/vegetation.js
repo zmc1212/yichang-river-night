@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { group, instancesByCell, randomFrom, texture } from './geometry.js';
 import { mojiLightingGLSL } from './moji-lighting.js';
-import { walkEnd, walkStart, walkZ } from './walk-layout.js';
+import { walkEnd, walkStart, walkZ, wharfUpperStairs } from './walk-layout.js';
 import { gardenReaches, gardenZ } from './avenue-gardens.js';
 import { onFriendshipLawn } from './peace-park.js';
 
@@ -62,18 +62,19 @@ export function buildVegetation(parent, mat, maps, land) {
   const stems=[], limbs=[], cards=[], shadows=[];
   const tints=['#d2d5a8','#bdc79b','#c8caa5','#a9bd94','#b7c6a1','#d6bd8f'];
 
-  function tuft(center,width,height,depth,count,tint) {
+  function tuft(center,width,height,depth,count,tint,visible=true) {
     for(let i=0;i<count;i++) {
       const angle=i*TURN+random()*.79, level=random()*2-1;
       const reach=Math.sqrt(1-level*level)*Math.cbrt(random());
       const scale=width*(.64+random()*.64);
       const hue=tint.clone().multiplyScalar(.70+random()*.52);
-      cards.push({
+      const leaf={
         pos:[center[0]+Math.cos(angle)*width*reach,center[1]+level*height,center[2]+Math.sin(angle)*depth*reach],
         scale:[scale,Math.min(scale*1.28,height*1.73),1],
         rotation:[(random()-.5)*2.23,random()*Math.PI*2,(random()-.5)*1.78],
         color:hue,
-      });
+      };
+      if(visible) cards.push(leaf);
     }
   }
 
@@ -125,10 +126,10 @@ export function buildVegetation(parent, mat, maps, land) {
     const hotelForecourt=x+3.3>2242&&x+3.3<2274;
     if((x<-34||x>41)&&random()>.11&&!hotelForecourt) tree(x+3.3,behind,pathY-.14,6.2+random()*6.5,close,index++);
     if(random()>.39) {
-      const z=park(x)+9+random()*8;
-      const y=bankHeight(x,z);
-      if(close) tuft([x,y+.58,z],1.49,.72,1.14,22,new THREE.Color('#acbc91'));
-      else tuft([x,y+.59,z],1.67,.89,1.40,10,new THREE.Color('#a6b98a'));
+      const z=park(x)+9+random()*8, y=bankHeight(x,z);
+      const clear=wharfUpperStairs.every(([center,width])=>Math.abs(x-center)>width*.5+2.8);
+      if(close) tuft([x,y+.58,z],1.49,.72,1.14,22,new THREE.Color('#acbc91'),clear);
+      else tuft([x,y+.59,z],1.67,.89,1.40,10,new THREE.Color('#a6b98a'),clear);
     }
   }
   // The lower bank uses smaller shrubs. Tree trunks start at the actual revetment or terrace height.

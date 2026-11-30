@@ -127,6 +127,66 @@ def shore_frame(page, mode):
                          "requestAnimationFrame(() => resolve(riverNight.frame()))))")
 
 
+def observe_scenes(page):
+    page.add_init_script("""window.qaScenes = [];
+        window.__THREE_DEVTOOLS__ = new EventTarget();
+        __THREE_DEVTOOLS__.addEventListener('observe', ({detail}) => {
+          if (detail.isScene) qaScenes.push(detail);
+        });""")
+
+
+def check_wharf_steps(page):
+    # Left/right sample lines in scene coordinates, inset from the handrails. The first
+    # four flights lead to the pontoons, the last three descend from the plaza.
+    flights = [
+        (3288, 1.91, -494.04, -495.01, -469.11, -470.21),
+        (3416, 1.91, -508.39, -509.40, -503.84, -504.91),
+        (3460, 1.91, -520.01, -521.02, -516.14, -517.15),
+        (3568, 1.91, -549.46, -551.15, -545.40, -547.20),
+        (3460, 3.63, -539.01, -540.94, -527.82, -529.74),
+        (3568, 3.91, -567.81, -571.51, -556.92, -560.34),
+        (3703, 4.17, -606.20, -608.03, -594.90, -596.89),
+    ]
+    failures = page.evaluate("""async flights => {
+        const {Raycaster, Vector3} = await import('./node_modules/three/build/three.module.js');
+        const world = qaScenes.find(s => s.getObjectByName('三峡游客中心及九码头'));
+        const tread = '港站广场和踏步磨面花岗岩', surfaces = [], blocked = [];
+        for (const name of ['滨江公园防洪岸线和沿江大道','万达至镇江阁滨江绿道','三峡游客中心及九码头']) {
+          world.getObjectByName(name).traverseVisible(m => {
+            if (m.isMesh && !m.isInstancedMesh && !m.material.transparent) surfaces.push(m);
+          });
+        }
+        const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0), 0, 16);
+        const firstHit = (x,z) => {
+          ray.ray.origin.set(x,13,z);
+          return ray.intersectObjects(surfaces,false)[0];
+        };
+        const deck = '码头引桥防滑钢板和浮桥面';
+        for (const [x,half,topL,topR,toeL,toeR] of flights) {
+          for (const u of [0,.5,1]) {
+            const top = topL + (topR-topL)*u, toe = toeL + (toeR-toeL)*u;
+            for (const t of [.04,.15,.28,.41,.54,.67,.80,.94]) {
+              const hit = firstHit(x+(2*u-1)*half,top+(toe-top)*t);
+              if (hit?.object.material.name !== tread)
+                blocked.push([x,u,t,hit?.object.material.name]);
+            }
+          }
+          if (half < 2) {
+            const toe = (toeL+toeR)/2, last = firstHit(x,toe-.08), bridge = firstHit(x,toe+.08);
+            if (last?.object.material.name !== tread || bridge?.object.material.name !== deck ||
+                Math.abs(last.point.y-bridge.point.y) > .025) blocked.push([x,'岸端接缝']);
+          }
+        }
+        for (const [x,z] of [[3287.371,-445.127],[3413.526,-471.738],[3459.397,-491.794],[3565.900,-512.453]]) {
+          const a = firstHit(x,z-.08), b = firstHit(x,z+.08);
+          if (a?.object.material.name !== deck || b?.object.material.name !== deck ||
+              Math.abs(a.point.y-b.point.y) > .015) blocked.push([x,'趸船接缝']);
+        }
+        return blocked;
+    }""", flights)
+    assert not failures, failures
+
+
 def check_waterfront_walk(page, name):
     stage = page.locator("#walk-dock")
     slider = page.locator("#walk-progress")
@@ -141,6 +201,8 @@ def check_waterfront_walk(page, name):
     page.keyboard.press("ArrowRight")
     next_stop = shore_frame(page, "walktour")
     assert 130 < next_stop["walkDistance"] < 210 and page.locator("#place").inner_text() == "九码头"
+    if name == "http":
+        check_wharf_steps(page)
     page.keyboard.down("w")
     page.wait_for_function("x => riverNight.frame().camera[0] < x-.35", arg=next_stop["camera"][0])
     page.keyboard.up("w")
@@ -662,6 +724,8 @@ def check_desktop(browser, address, name, play_film):
     page.goto(address + "?view=moji", wait_until="load")
     check_moji_view(page)
     page.screenshot(path=QA / f"{name}-moji.jpg", type="jpeg", quality=94)
+    if name == "http":
+        observe_scenes(page)
     page.goto(address + "?view=walk", wait_until="load")
     check_waterfront_walk(page,name)
     if name == "http":
