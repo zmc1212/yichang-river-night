@@ -231,7 +231,10 @@ def main():
             height = float(tags.get("height",0)) or float(tags.get("building:levels",0))*3.2
         except ValueError:
             height=0
-        block_data.append([w["id"], round(height,1),[compact(xy) for xy in list(poly.simplify(.8).exterior.coords)[:-1]]])
+        record = [w["id"], round(height,1), [compact(xy) for xy in list(poly.simplify(.8).exterior.coords)[:-1]]]
+        if tags.get("building") == "industrial":
+            record.append("industrial")
+        block_data.append(record)
     marks = {str(e["id"]):compact(project(e.get("center", e))) for e in elements("points",
         '(nwr[name~"天然塔|灯塔广场|江豚广场|葛洲坝公园|江豚乐园|杨岔路|王家河公园|至喜长江大桥|伍家岗长江大桥|三峡力量"]'+AREA+';);out center tags;')}
     axes = {}
@@ -243,6 +246,8 @@ def main():
     axes["dam"]=[compact(xy) for xy in points(dam)]
     locks=elements("lock-geometry",'way(id:452417462,452419067);out geom;')
     axes["locks"]=[[compact(p) for p in points(w)] for w in locks]
+    chambers = [LineString(path).buffer(half, cap_style="flat") for path, half in zip(axes["locks"], (17, 9))]
+    floodplain = unary_union([floodplain, *chambers])
     junctions=[]
     nearby={w["id"]:w for w in [*context,*roads]}
     for w in nearby.values():

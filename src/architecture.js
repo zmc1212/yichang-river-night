@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildDianjun } from './dianjun.js';
 import { facadeMaterials } from './facade-materials.js';
-import { batchStatic, box, footprintTop, group, mesh, randomFrom, texture } from './geometry.js';
+import { batchStatic, box, footprintTop, grid, group, mesh, randomFrom, texture } from './geometry.js';
 import { buildRiverfrontTowers } from './riverfront-towers.js';
 import { replacesFootprint, waterfrontHeight } from './riverfront-layout.js';
 import { buildWalkBuildings, replacesWalkFootprint } from './walk-buildings.js';
@@ -87,9 +87,33 @@ function blockMaterials(maps) {
   });
 }
 
-export function buildAvenueBlocks(parent,mat,maps,records,heightAt) {
+function industrialBuilding(block,outline,height,terrain,lockHeads,m) {
+  const [cx,cz]=outline.reduce(([x,z],[px,pz])=>[x+px/outline.length,z+pz/outline.length],[0,0]);
+  const head=lockHeads.some(([x,z])=>Math.hypot(cx-x,cz-z)<44);
+  const base=head?15.68:Math.max(1.7,terrain),h=height||(head?6.3:8.1);
+  const eaves=outline.map(([x,z])=>[cx+(x-cx)*1.025,cz+(z-cz)*1.025]);
+  footprintTop(block,eaves,base+h+.3,m.roof);
+  for(let i=0;i<outline.length;i++){
+    const a=outline[i],b=outline[(i+1)%outline.length],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+    if(length<.5)continue;
+    const face=(u,y,k=1)=>[cx+(a[0]+dx*u-cx)*k,base+y,cz+(a[1]+dz*u-cz)*k];
+    if(head)grid(block,m.base,1,1,(u,v)=>face(u,THREE.MathUtils.lerp(-base-1,.12,v),1.018));
+    grid(block,m.wall,1,1,(u,v)=>face(u,v*h));
+    grid(block,m.roof,1,1,(u,v)=>face(u,h-.14+.44*v,1.025));
+    const bays=Math.max(1,Math.round(length/(head?3.9:6.2)));
+    for(let j=0;j<bays;j++)grid(block,m.glass,1,1,(u,v)=>face((j+.12+.76*u)/bays,h*(.49+.29*v),1.006));
+  }
+}
+
+export function buildAvenueBlocks(parent,mat,maps,records,heightAt,lockHeads) {
   const materials=blockMaterials(maps);
   const roofs=mat('延伸段建筑屋面','#626364',{roughness:.91});
+  const industrial={
+    base:mat('闸首房下部混凝土台座','#a3a197',{surface:'concrete',roughness:.90,side:THREE.DoubleSide}),
+    wall:mat('闸区及沿线厂房抹面','#bdbcb1',{side:THREE.DoubleSide,roughness:.88,emissive:'#b5aa93',emissiveIntensity:.25}),
+    roof:mat('厂房灰蓝色檐边','#61717b',{side:THREE.DoubleSide,roughness:.78}),
+    glass:mat('生产用房连续窗带','#76858a',{side:THREE.DoubleSide,emissive:'#d5c5a3',emissiveIntensity:.66}),
+  };
   const limestone=mat('宜港对岸住宅浅色阳台边梁','#b1ada2',{roughness:.77});
   const railing=mat('宜港住宅阳台蓝灰玻璃','#566d76',{roughness:.29,metalness:.32});
   const mullion=mat('宜港弧楼竖梃','#8397a1',{roughness:.44,metalness:.45});
@@ -113,12 +137,16 @@ export function buildAvenueBlocks(parent,mat,maps,records,heightAt) {
   });
   const offices=[1070102859,1391849059,1070102858];
   const districts=new Map();
-  for(const [id,height,outline] of records) {
+  for(const [id,height,outline,use] of records) {
     if(id===1392915365)continue; // The low rounded building is modelled together with the former quay.
     const [x,z]=outline[0];
     const sector=Math.floor(x/760);
     if(!districts.has(sector)) districts.set(sector,group(parent,'沿江建筑街区'));
     const block=districts.get(sector),curved=id===1391849039;
+    if(use==='industrial'){
+      industrialBuilding(block,outline,height,heightAt(x,z),lockHeads,industrial);
+      continue;
+    }
     const frontage=id>=1391849040&&id<=1391849045;
     const office=offices.indexOf(id),corner=id===1068456154;
     const style=curved||office>=0?2:frontage||corner?0:id%4;
@@ -201,6 +229,7 @@ export function buildAvenueBlocks(parent,mat,maps,records,heightAt) {
   for(const block of districts.values()) batchStatic(block);
   return dusk=>{
     materials.forEach(m=>m.emissiveIntensity=1.12-.85*dusk);
+    industrial.wall.emissiveIntensity=.25*(1-.91*dusk);industrial.glass.emissiveIntensity=.66*(1-.86*dusk);
     soffit.emissiveIntensity=1.24-.95*dusk;crown.emissiveIntensity=.93-.76*dusk;
     officeRooms.forEach((m,i)=>m.emissiveIntensity=roomLevels[i]*(1-.83*dusk));
   };

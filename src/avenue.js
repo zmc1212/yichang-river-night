@@ -234,7 +234,7 @@ export function buildAvenue(parent,mat,maps,addTraffic) {
   const root=group(parent,'沿江大道 · 葛洲坝至宜昌长江公路大桥');
   const {terrain,heightAt}=hills(root,mat),m=avenueMaterials(mat,maps),chunks=[];
   m.bank.emissiveMap=m.bank.map;m.bank.emissive.set('#ad9b7d');
-  const updateBlocks=buildAvenueBlocks(root,mat,maps,data.blocks,heightAt);
+  const updateBlocks=buildAvenueBlocks(root,mat,maps,data.blocks,heightAt,data.axes.locks.flat());
   const updateBridges=buildAvenueBridges(root,mat),updateLandmarks=buildAvenueLandmarks(root,mat);
   const animated=addTraffic(root,mat,136,(fraction,time,lane,index)=>{
     const sign=lane<2?1:-1;

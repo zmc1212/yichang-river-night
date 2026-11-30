@@ -254,7 +254,24 @@ def check_avenue(page, address, name, touch=False):
     left,top = screen_point(river,page.viewport_size,(4833,20,-803))
     assert .38 < left < .62 and .36 < top < .64
     page.screenshot(path=QA / f"{name}-avenue-crane-river.jpg",type="jpeg",quality=93)
+    # Distinguish the single row of stays, the two railway arches and the two suspension portals.
+    for label, features in [
+        ("至喜桥", [(-1038,94,-831), (-852,76,-928)]),
+        ("铁路桥", [(7408,74,-632), (7409,24,-500), (7410,75,-357)]),
+        ("伍家岗桥", [(12805,157,-738), (12805,20,-738)]),
+        ("公路大桥", [(19005,117,687), (19005,43,687)]),
+    ]:
+        stops.get_by_text(label, exact=True).click()
+        frame = shore_frame(page, "walktour")
+        visible = [screen_point(frame, page.viewport_size, feature) for feature in features]
+        assert all(.045 < x < .955 and .045 < y < .82 for x,y in visible), (label,visible)
+        if label in ("至喜桥","铁路桥"):
+            assert abs(visible[0][0]-visible[-1][0]) > .29, (label,visible)
     page.locator('[data-avenue-side="land"]').click()
+    stops.get_by_text("天然塔",exact=True).click()
+    frame = shore_frame(page,"walktour")
+    crown,base = [screen_point(frame,page.viewport_size,(6418,y,-815.5))[1] for y in (52.83,10)]
+    assert .055 < crown < base < .83 and base-crown > .42, (crown,base)
     stops.get_by_text("灯塔广场", exact=True).click()
     page.locator("#lights").click()
     assert page.locator("#lights").inner_text() == "黄昏"
@@ -319,6 +336,18 @@ def check_zhongnan(page,address,touch):
     page.locator('[data-avenue-side="land"]').click()
     shore=shore_frame(page,"walktour")
     assert math.dist(shore["camera"],endpoint["camera"])>120 and shore["camera"][1]>10
+    stops.get_by_text("杨岔路",exact=True).click()
+    frame=shore_frame(page,"walktour")
+    ring=[screen_point(frame,page.viewport_size,(x,9.62,-793)) for x in (5265,5279)]
+    assert all(.08<x<.92 and .43<y<.76 for x,y in ring) and abs(ring[1][0]-ring[0][0])>.18,ring
+    page.locator('[data-avenue-side="river"]').click()
+    frame=shore_frame(page,"walktour")
+    # Both ends of each gangway must fit beside the old quay even on a narrow screen.
+    ends=[screen_point(frame,page.viewport_size,point) for point in
+          [(5016,3,-685),(5137,3,-689),(5015,10,-728),(5132,10,-739)]]
+    assert all(.02<x<.98 and .30<y<.78 for x,y in ends),ends
+    assert ends[1][0]-ends[0][0]>.52,ends
+    page.locator('[data-avenue-side="land"]').click()
     page.locator("#lights").click()
     assert page.locator("#lights").inner_text()=="黄昏"
     check_yangcha_interaction(page,touch)

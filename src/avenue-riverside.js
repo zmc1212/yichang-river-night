@@ -8,19 +8,45 @@ const floor=9.35;
 
 function tributary(parent,m) {
   const creek=group(parent,'柏临河两岸护坡与河口桥');
-  const line=data.creek.slice(-6,-1),half=36;
+  const line=data.creek.slice(-6,-1),rng=randomFrom(15144),reeds=[];
   const last=line.at(-1),channel=data.creek.at(-1);
-  const t=(-688-last[1])/(channel[1]-last[1]);
-  line.push([THREE.MathUtils.lerp(last[0],channel[0],t),-688]);
+  const endZ=-673,t=(endZ-last[1])/(channel[1]-last[1]);
+  line.push([THREE.MathUtils.lerp(last[0],channel[0],t),endZ]);
+  const edges=[15100,15190].map(avenueSection);
+  const toes=edges.map(s=>across(s,s.bank,0));
+  function riverbankHeight(x,z){
+    const u=THREE.MathUtils.clamp((x-toes[0][0])/(toes[1][0]-toes[0][0]),0,1);
+    const back=THREE.MathUtils.lerp(toes[0][2],toes[1][2],u)-z;
+    if(back<=.4)return Math.max(-.75,1.0+(back-.4)*.43);
+    if(back<5.9)return THREE.MathUtils.lerp(1,4.62,(back-.4)/5.5);
+    if(back<8.2)return 4.62+(back-5.9)*.01;
+    if(back<15.4)return THREE.MathUtils.lerp(4.64,8.99,(back-8.2)/7.2);
+    return Math.min(9.35,8.99+(back-15.4)*.62);
+  }
   for(const side of [-1,1]){
     for(let i=1;i<line.length;i++){
       const [ax,az]=line[i-1],[bx,bz]=line[i];
       // The mapped centreline runs from inland to the Yangtze.
       const length=Math.hypot(bx-ax,bz-az), nx=(bz-az)/length*side,nz=(ax-bx)/length*side;
-      grid(creek,m.bank,Math.max(2,Math.ceil(length/12)),4,(u,v)=>{
-        const w=half+v*7;
-        return [THREE.MathUtils.lerp(ax,bx,u)+nx*w,-.34+v*9.57,THREE.MathUtils.lerp(az,bz,u)+nz*w];
-      },{texture:([x,y,z])=>[(x+z)*.21,y*.37]});
+      const edge=(u,offset,h)=>{
+        const z=THREE.MathUtils.lerp(az,bz,u);
+        const half=19.5+9.6*THREE.MathUtils.smoothstep(z,-748,-689);
+        const x=THREE.MathUtils.lerp(ax,bx,u)+nx*(half+offset),pz=z+nz*(half+offset);
+        return [x,Math.min(h,riverbankHeight(x,pz)),pz];
+      };
+      const shelf=(material,inner,outer,low,high)=>grid(creek,material,Math.max(2,Math.ceil(length/3)),6,
+        (u,v)=>edge(u,THREE.MathUtils.lerp(inner,outer,v),THREE.MathUtils.lerp(low,high,v)),
+        {texture:([x,y,z])=>[(x+z)*.22,(y+z*.4)*.37]});
+      shelf(m.lower,-2,2,-.61,1.1);
+      shelf(m.bank,2,6.3,1.1,3.7);
+      shelf(m.paving,6.3,9.1,3.7,3.81);
+      shelf(m.grass,9.1,23,3.81,9.30);
+      shelf(m.grass,23,31,9.30,9.33);
+      for(let j=0;j<length*.77;j++){
+        const u=rng(),off=rng()*2.7,k=.70+rng()*.65;
+        const pos=edge(u,off-.50,.30+off*.43);
+        if(pos[1]>.02)reeds.push({pos,rotation:[0,rng()*6.28,0],scale:[k,k,k]});
+      }
     }
   }
   const s=avenueSection(15144);
@@ -30,6 +56,16 @@ function tributary(parent,m) {
     for(const z of [-8.2,8.2])cylinder(node,m.curb,x,-4.87,z,1.42,1.71,8.85,12);
     box(node,m.curb,x,-1.22,0,3.1,1.08,21.4);
   }
+  for(const z of [-18.3,18.3])box(node,m.curb,0,.01,z,90.2,1.96,.74);
+  for(let z=-15;z<=16;z+=5)box(node,m.curb,0,-1.10,z,85,.89,.78);
+  for(const x of [-43,43])box(node,m.curb,x,-3.55,0,2.1,7.51,36.8);
+  const stems=new THREE.BufferGeometry(),blades=[];
+  for(let i=0;i<9;i++){
+    const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),r=.25+.29*(i%3);
+    blades.push(dx*.14-dz*.11,0,dz*.14+dx*.11,dx*.14+dz*.11,0,dz*.14-dx*.11,dx*r,1.07+(i%4)*.16,dz*r);
+  }
+  stems.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));stems.computeVertexNormals();
+  instances(creek,stems,m.grass,reeds);
   batchStatic(creek);
 }
 

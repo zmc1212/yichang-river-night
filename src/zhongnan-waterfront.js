@@ -3,7 +3,7 @@ import data from './avenue.json';
 import {across,avenueSection,fromWater} from './avenue-layout.js';
 import {canalGap,reachStart,reachEnd} from './zhongnan-layout.js';
 import {buildPlayground} from './zhongnan-playground.js';
-import {batchStatic,beam,box,cylinder,fixLocalTransforms,grid,group,instances,lettering,mesh,orb,randomFrom,TAU,texture,tube} from './geometry.js';
+import {batchStatic,beam,box,cylinder,fixLocalTransforms,grid,group,instances,instancesByCell,lettering,mesh,orb,randomFrom,TAU,texture,tube} from './geometry.js';
 
 const {clamp,lerp}=THREE.MathUtils;
 const floor=9.35;
@@ -119,18 +119,26 @@ function quay(node,m){
   dock.position.set(5077,0,-683);dock.rotation.y=.052;
   box(dock,m.dark,0,1.01,0,129,2.32,14.4);
   box(dock,m.stone,0,2.29,0,130,.36,14.7);
+  for(const side of [-1,1])box(dock,m.curb,0,2.43,side*7.20,130,.19,.39);
+  box(dock,m.metal,0,1.80,7.37,129,.22,.18);
+  for(let x=-59;x<60;x+=8.5)box(dock,m.inlay,x,2.478,0,.049,.014,14.05);
   for(const x of [-60.5,59.6]){
     const span=x<0?41:47;
     grid(dock,m.stone,2,8,(u,v)=>[x+(u-.5)*6.35,lerp(2.40,9.48,v),-5-span*v],pavingUV);
     for(const side of [-1,1]){
       const px=x+3.08*side;
       beam(dock,m.metal,[px,3.31,-5],[px,10.39,-5-span],.082);
+      beam(dock,m.steel,[px,2.51,-5],[px,9.59,-5-span],.16,.23);
+      beam(dock,m.curb,[px,2.12,-5],[px,9.20,-5-span],.26,.36);
       for(let j=0;j<=12;j++)box(dock,m.metal,px,2.89+7.08*j/12,-5-span*j/12,.068,.91,.068);
     }
   }
+  const fender=new THREE.TorusGeometry(.49,.16,6,14);
   for(let x=-60;x<65;x+=11.2){
     cylinder(dock,m.dark,x,2.69,5.18,.20,.31,.55,10);
     box(dock,m.wood,x,1.29,7.32,1.76,1.18,.31);
+    mesh(dock,fender,m.dark,x,1.34,7.57);
+    for(const side of [-1,1])beam(dock,m.metal,[x+side*.48,2.30,7.43],[x+side*.26,1.64,7.59],.058);
   }
   // The park building behind the quay has a long flat roof and a rounded upstream end.
   const hall=group(node,'旧码头后方的临江低层建筑');hall.position.set(5110,9.49,-763);hall.rotation.y=.092;
@@ -185,17 +193,33 @@ function grovePlazas(node,m){
     circle(node,m.stone,x,9.57,z,rx,rz,.15);
     for(let i=0;i<(grove?14:8);i++){
       const a=i*TAU/(grove?14:8);
-      beam(node,m.inlay,[x+Math.cos(a)*4,9.585,z+Math.sin(a)*4],
-        [x+Math.cos(a)*(rx-.37),9.585,z+Math.sin(a)*(rz-.37)],.10,.14);
-      if(grove&&i!==3&&i!==10){
-        const tx=x+Math.cos(a)*16.3,tz=z+Math.sin(a)*16.4;
+      if(grove){
+        grid(node,m.inlay,1,1,(u,v)=>[x+Math.cos(a)*lerp(7,rx-.37,u)-Math.sin(a)*(v-.5)*.48,
+          9.582,z+Math.sin(a)*lerp(7,rz-.37,u)+Math.cos(a)*(v-.5)*.48],pavingUV);
+      }else{
+        beam(node,m.inlay,[x+Math.cos(a)*4,9.585,z+Math.sin(a)*4],
+          [x+Math.cos(a)*(rx-.37),9.585,z+Math.sin(a)*(rz-.37)],.10,.14);
+      }
+    }
+    if(grove){
+      // The satellite plan leaves the street entrance open. Nine trees wrap around the
+      // other three sides of the stone medallion, with a wider opening towards the river.
+      for(const [dx,dz] of [[-12.8,-14.2],[-17.8,-5],[-17,3.3],[-11.5,10.8],[-4.2,16],
+        [5.1,14.5],[14,10.5],[17,2],[16,-7.5]]){
+        const tx=x+dx,tz=z+dz;
         circle(node,m.curb,tx,9.72,tz,2.09,2.09,.21);
         circle(node,m.grass,tx,9.74,tz,1.82,1.82);
         tree(tx,tz,6.2+rng()*1.5,2.9);
       }
+      for(const [inner,outer] of [[.72,.78],[.963,1]])grid(node,m.roseGranite,72,2,(u,v)=>{
+        const a=u*TAU,r=lerp(inner,outer,v);
+        return [x+rx*r*Math.cos(a),9.595,z+rz*r*Math.sin(a)];
+      },pavingUV);
+      path(node,m.stone,[[5271,-834],[5272,-817]],4.8,9.55);
+      path(node,m.stone,[[5272,-769],[5273,-751]],5.3,9.55);
     }
-    circle(node,m.inlay,x,9.59,z,grove?7.1:4.8,grove?7.1:4.8);
-    circle(node,m.stone,x,grove?9.604:9.92,z,grove?6.9:4.32,grove?6.9:4.32,grove?.06:.38);
+    circle(node,grove?m.roseGranite:m.inlay,x,grove?9.601:9.59,z,grove?7.1:4.8,grove?7.1:4.8);
+    circle(node,m.stone,x,grove?9.611:9.92,z,grove?5.64:4.32,grove?5.64:4.32,grove?.06:.38);
     if(!grove){circle(node,m.grass,x,9.94,z,1.59,1.59);tree(x,z,4.6,1.76);}
     const scattered=grove?[[31,-6],[-29,-8],[32,12],[-32,12]]:[[-22,-1],[-25,7],[18,4],[28,-3]];
     for(const [dx,dz] of scattered)tree(x+dx,z+dz,6+rng()*2.6,3.4);
@@ -210,7 +234,10 @@ function grovePlazas(node,m){
   }
   const stem=new THREE.CylinderGeometry(.72,1,1,8);
   instances(node,stem,m.bark,trunks);instances(node,stem,m.bark,branches);
-  instances(node,new THREE.PlaneGeometry(),m.sprigs,leaves);
+  // The groves span two kilometres. Cull their alpha-tested leaves in street-sized groups
+  // for both the main camera and the reflected camera.
+  const foliage=new THREE.PlaneGeometry();
+  instancesByCell(node,foliage,m.sprigs,leaves,180);
   const contact=texture(64,64,(c,w,h)=>{
     const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
     g.addColorStop(0,'rgba(17,21,17,.53)');g.addColorStop(.45,'rgba(23,28,22,.22)');g.addColorStop(1,'rgba(23,28,22,0)');
@@ -230,7 +257,7 @@ function grovePlazas(node,m){
         color:new THREE.Color().setHSL(.17+rng()*.1,.25+rng()*.17,.56+rng()*.24)});
     }
   }
-  instances(node,new THREE.PlaneGeometry(),m.sprigs,shrubs);
+  instancesByCell(node,foliage,m.sprigs,shrubs,180);
 }
 
 function muhlyAndSteps(node,m){
@@ -256,22 +283,35 @@ function muhlyAndSteps(node,m){
   // Planting bands leave the cross-park stairs and the paved promenade clear.
   const bedZ=x=>-760.0-(x-5570)*.034-.9*Math.sin((x-5590)*.021);
   const bands=[[5560,5702],[5708,5809],[5814,5888],[5907,5958]];
-  for(const [a,b] of bands)for(let row=0;row<3;row++){
-    const bed=(u,v)=>{
-      const x=lerp(a,b,u),width=(.38+2.17*Math.sin(u*Math.PI)**.48);
-      const z=bedZ(x)-row*3.05-width*.5+v*width;
-      return [x,9.46+.11*row+.27*Math.sin(Math.PI*v),z];
-    };
-    grid(node,m.bed,44,6,bed,pavingUV);
-    for(let i=0;i<(b-a)*4.5;i++){
-      const u=rnd(),v=rnd(),[x,y,z]=bed(u,v);
-      const h=.81+rnd()*.77+.13*row,w=1.0+rnd()*.92;
-      const color=new THREE.Color().setHSL(.92+rnd()*.05,.07+rnd()*.15,.72+rnd()*.20);
-      for(const yaw of [0,Math.PI*.49])cells.push({pos:[x,y+h*.44,z],rotation:[.05,yaw+rnd()*.27-.13,.04],
-        scale:[w,h,1],color});
+  function chainage(x){
+    let s=reachEnd+x-5898;
+    for(let i=0;i<3;i++){const section=avenueSection(s);s+=(x-section.x)/section.tx;}
+    return s;
+  }
+  for(const [a,b] of bands){
+    const start=chainage(a),end=chainage(b);
+    for(let row=0;row<3;row++){
+      const bed=(u,v)=>{
+        if(row===0){
+          const s=avenueSection(lerp(start,end,u));
+          const back=12.9+(v-.5)*4.3*Math.sin(Math.PI*u)**.48;
+          return across(s,fromWater(s,back),lerp(4.64,8.99,(back-8.2)/7.2)+.064);
+        }
+        const x=lerp(a,b,u),width=.38+2.17*Math.sin(u*Math.PI)**.48;
+        const z=bedZ(x)-row*3.05-width*.5+v*width;
+        return [x,9.46+.11*row+.27*Math.sin(Math.PI*v),z];
+      };
+      grid(node,m.bed,44,6,bed,pavingUV);
+      for(let i=0;i<(b-a)*4.5;i++){
+        const u=rnd(),v=rnd(),[x,y,z]=bed(u,v);
+        const h=.81+rnd()*.77+.13*row,w=1.0+rnd()*.92;
+        const color=new THREE.Color().setHSL(.92+rnd()*.05,.07+rnd()*.15,.72+rnd()*.20);
+        for(const yaw of [0,Math.PI*.49])cells.push({pos:[x,y+h*.44,z],rotation:[.05,yaw+rnd()*.27-.13,.04],
+          scale:[w,h,1],color});
+      }
     }
   }
-  instances(node,new THREE.PlaneGeometry(),head,cells);
+  instancesByCell(node,new THREE.PlaneGeometry(),head,cells,85);
   path(node,m.stone,[[5895,-797],[5897.1,-789.4],[5898.1,-767.2]],4.15,9.77);
   const z0=-767.2,z1=-752.1;
   for(let j=0;j<32;j++){
@@ -340,6 +380,7 @@ export function buildZhongnan(parent,mat,avenue) {
   const surface=(label,color,options={})=>mat(label,color,{side:THREE.DoubleSide,roughness:.76,...options});
   const m={...avenue,
     stone:surface('园路浅灰石材','#c6c1b3',{surface:'pavers'}),ivory:surface('太平桥象牙白钢材','#dddcd2',{metalness:.22,roughness:.48,emissive:'#aaa08b',emissiveIntensity:.30}),
+    roseGranite:surface('杨岔路广场浅红花岗石嵌带','#bba091',{surface:'pavers',emissive:'#978477',emissiveIntensity:.18}),
     led:surface('滨水步道暖白灯','#ffedcc',{emissive:'#ffdc98',emissiveIntensity:1.85}),
     steel:surface('戏水与桥栏拉丝钢','#c0cbcc',{metalness:.40,roughness:.24,emissive:'#5e6d72',emissiveIntensity:.22}),
     seaGlass:surface('宜港园区水绿色玻璃','#457a77',{metalness:.37,roughness:.26,emissive:'#376760',emissiveIntensity:.35}),

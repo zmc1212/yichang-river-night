@@ -143,9 +143,10 @@ export function buildWalkingShore(parent,mat,context) {
     riser:mat('广场压顶与立面灰石','#6f716a',{surface:'concrete',side:THREE.DoubleSide}),
     metal:mat('绿道深灰灯杆','#333f43',{metalness:.45,roughness:.53}),
     flag:mat('和平公园旗杆银灰','#b4bbba',{metalness:.48,roughness:.35}),
-    flags:['#ad684f','#b4a05a','#8278a1','#92a86d','#7d9aaf'].map((color,i)=>mat(`临江彩旗 ${i+1}`,color,{
-      roughness:.85,side:THREE.DoubleSide,
-    })),
+    flags:['#b45847','#baa251','#8379a4','#7e9b61','#6a91ad'].map((color,i)=>{
+      const flag=mat(`临江彩旗 ${i+1}`,color,{roughness:.85,side:THREE.DoubleSide,emissive:color,emissiveIntensity:.25});
+      lit.push([flag,.25]);return flag;
+    }),
     wood:mat('绿道木座椅','#82654c',{surface:'wood',roughness:.86}),
   };
   const poolMap=texture(64,64,(ctx,w,h)=>{

@@ -36,16 +36,43 @@ function deck(node,m,axis,length,height,width,piers) {
   }
 }
 
-function suspension(node,m,axis,lo,hi,height,top,width) {
+// The G50 portal has two straight crossheads. The Wujia tower opens into a
+// curved lily crown with a pierced lattice, visible from either bank.
+function suspensionTower(node,m,axis,s,height,top,width,style) {
+  const lily=style==='lily',red=style==='red',body=lily?m.lily:red?m.red:m.hoist;
+  const base=width*(lily?.67:.55),head=width*(lily?.51:.51);
+  for(const side of [-1,1]){
+    const foot=side*base,tip=side*head;
+    levelBeam(node,m.pier,axis(s-5.8,1.2,foot),axis(s+5.8,1.2,foot),8.8,5.6);
+    beam(node,body,axis(s,1,foot),axis(s,top,tip),lily?6.3:4.8,lily?7.4:5.9);
+    for(const face of [-1,1]) beam(node,lily?m.cream:m.seam,
+      axis(s+face*(lily?3.65:2.85),height+1,foot+(tip-foot)*height/top),
+      axis(s+face*(lily?3.65:2.85),top-1.1,tip),.74,.46);
+    levelBeam(node,body,axis(s-3.3,top+.55,tip),axis(s+3.3,top+.55,tip),lily?6.7:5.1,1.9);
+  }
+  const cross=(y,depth,thick,material)=>levelBeam(node,material,axis(s,y,-head),axis(s,y,head),depth,thick);
+  cross(height-3.4,7,5.0,body);
+  cross(top-2.4,6.1,4.2,body);
+  if(!lily){
+    if(red)cross(height+(top-height)*.52,5.3,3.8,body);
+    return;
+  }
+  const spring=top-28;
+  const curve=u=>axis(s,spring+11*Math.sqrt(Math.max(0,1-u*u)),head*u);
+  for(let i=0;i<20;i++) beam(node,m.lily,curve(i/10-1),curve((i+1)/10-1),2.5,5.0);
+  for(let i=0;i<4;i++){
+    const u=-1+i*.5,v=u+.5,peak=axis(s,top-4.0,(u+.25)*head);
+    beam(node,m.cream,curve(u),peak,1.28,2.65);
+    beam(node,m.cream,peak,curve(v),1.28,2.65);
+  }
+}
+
+function suspension(node,m,axis,lo,hi,height,top,width,style) {
   for(const s of [lo,hi]) {
-    for(const side of [-1,1]){
-      beam(node,m.pier,axis(s,-1,width*.52*side),axis(s,top,width*.41*side),3.8,4.35);
-      beam(node,m.trim,axis(s,height+5,width*.52*side),axis(s,top,width*.41*side),.47,4.46);
-    }
-    for(const h of [height-3,top-3])beam(node,m.pier,axis(s,h,-width*.46),axis(s,h,width*.46),3.72,4.07);
+    suspensionTower(node,m,axis,s,height,top,width,style);
   }
   for(const side of [-1,1]){
-    const offset=width*side*.415,span=hi-lo;
+    const offset=width*side*.51,span=hi-lo;
     for(const [a,b,tail] of [[lo-span*.24,lo,-1],[lo,hi,0],[hi,hi+span*.24,1]]){
       const count=tail?12:48;
       const cable=u=>{
@@ -54,8 +81,8 @@ function suspension(node,m,axis,lo,hi,height,top,width) {
       };
       for(let i=0;i<count;i++){
         const u=i/count,p=cable(u);
-        beam(node,m.cable,p,cable((i+1)/count),.60,.65);
-        if(i>0)beam(node,m.rope,axis(a+(b-a)*u,height+1,offset),p,.16,.16);
+        beam(node,style==='red'?m.redCable:m.cable,p,cable((i+1)/count),.96,1.02);
+        if(i>0)beam(node,m.rope,axis(a+(b-a)*u,height+1,offset),p,.26,.28);
       }
     }
   }
@@ -65,24 +92,35 @@ function stayTowers(node,m,axis) {
   for(const [s,rise] of [[1740,75],[1950,53]]) {
     beam(node,m.pier,axis(s,-2,-7.2),axis(s,42,0),3.1,3.2);
     beam(node,m.pier,axis(s,-2,7.2),axis(s,42,0),3.1,3.2);
-    beam(node,m.pier,axis(s,36),axis(s,25+rise),2.6,3.1);
-    for(const side of [-1,1])for(let i=1;i<=11;i++){
-      beam(node,m.rope,axis(s,25+rise*.60+i*rise*.035),axis(s+side*(8+i*8),26),.27,.27);
+    for(const [ds,h,wide] of [[-2.7,rise*.88,2.6],[0,rise,3.1],[2.7,rise*.93,2.7]]){
+      const y=25+h;
+      levelBeam(node,m.red,axis(s+ds-wide*.5,(y+25)/2),axis(s+ds+wide*.5,(y+25)/2),4.15,y-25);
+    }
+    for(const side of [-1,1])for(let i=1;i<=12;i++){
+      beam(node,m.rope,axis(s,25+rise*(.46+i*.039)),axis(s+side*(6+i*7.85),26),.34,.37);
     }
   }
 }
 
 function railway(node,m,axis) {
   for(const a of [604,879]) for(const side of [-1,1]){
-    const arch=u=>axis(a+275*u,24.5+48*4*u*(1-u),side*5.7);
-    for(let i=0;i<26;i++) {
-      const u=i/26,p=arch(u),q=arch((i+1)/26);
-      beam(node,m.arch,p,q,1.02,1.15);
+    const rib=(u,chord)=>axis(a+275*u,24.5+48*4*u*(1-u)+(chord?3.5:0),side*(chord?6.15:5.7));
+    for(let i=0;i<36;i++) {
+      const u=i/36,v=(i+1)/36,p=rib(u,0),q=rib(v,0);
+      for(const chord of [0,1])beam(node,m.arch,rib(u,chord),rib(v,chord),.92,1.06);
+      beam(node,m.arch,i%2?p:rib(u,1),i%2?rib(v,1):q,.40,.50);
       if(i%2===0&&i>0){
-        beam(node,m.rope,axis(a+275*u,25.3,side*5.7),p,.22,.24);
-        if(side===1)beam(node,m.arch,p,axis(a+275*u,p[1],-5.7),.48,.51);
+        beam(node,m.rope,axis(a+275*u,25.3,side*5.7),p,.27,.29);
+        if(side===1){
+          beam(node,m.arch,rib(u,1),axis(a+275*u,p[1]+3.5,-6.15),.55,.64);
+          beam(node,m.arch,rib(u,1),axis(a+275*v,q[1]+3.5,-6.15),.31,.42);
+        }
       }
     }
+  }
+  for(const s of [604,879,1154]){
+    levelBeam(node,m.pier,axis(s-4.9,10),axis(s+4.9,10),11,22);
+    levelBeam(node,m.trim,axis(s-7.9,21),axis(s+7.9,21),13.8,3.2);
   }
   for(let s=10;s<2030;s+=48){
     beam(node,m.rail,axis(s,25.1,-5.2),axis(s,32.9,-5.2),.20,.21);
@@ -114,18 +152,48 @@ function damWall(parent,m) {
     for(const side of [-1,1]){
       levelBeam(site,m.pier,axis(-22,7,side*(half+2)),axis(run+30,7,side*(half+2)),4.3,17);
       levelBeam(site,m.trim,axis(-22,15.8,side*(half+2)),axis(run+30,15.8,side*(half+2)),4.44,.62);
-      for(let u=4;u<run;u+=35)box(site,m.light,...axis(u,17.2,side*(half+1)),.47,.63,.47);
+      for(let u=4;u<run;u+=35){
+        beam(site,m.rail,axis(u,16,side*(half+1)),axis(u,20.1,side*(half+1)),.22);
+        box(site,m.light,...axis(u,20.2,side*(half+1)),.69,.46,.70);
+      }
+      if(!index){
+        const tip=run+(side<0?71:111);
+        levelBeam(site,m.pier,axis(run+27,4.1,side*(half+2)),axis(tip,4.1,side*(half+9)),3.4,10.6);
+        levelBeam(site,m.trim,axis(run+27,9.6,side*(half+2)),axis(tip,9.6,side*(half+9)),3.65,.55);
+        for(let s=run-31;s<run+28;s+=8.4){
+          levelBeam(site,m.girder,axis(s,7.1,side*(half-.18)),axis(s+.19,7.1,side*(half-.18)),.28,14.4);
+        }
+      }
     }
     for(const u of [6,run-7]){
       for(const side of [-1,1]) {
         const outer=axis(u,8,side*half),middle=axis(u+half*.32,8);
-        levelBeam(site,m.hoist,outer,middle,1.15,13.3);
-        const [x,,z]=axis(u,17.2,side*(half+4.5));
-        box(site,m.trim,x,17.2,z,8.2,4.1,4.8);
-        box(site,m.rail,x,19.6,z,8.75,.47,5.33);
+        levelBeam(site,m.gate,outer,middle,1.15,13.3);
+        for(const h of [3.4,6.1,8.8,11.5,14.45]){
+          levelBeam(site,m.rail,axis(u+.66,h,side*half),axis(u+half*.32+.66,h),.38,.27);
+        }
+        for(let j=0;j<=5;j++){
+          const off=side*half*j/5,s=u+half*.32*(1-j/5)+.68;
+          beam(site,m.girder,axis(s,1.45,off),axis(s,14.53,off),.26,.47);
+        }
       }
     }
   }
+  // The six smaller openings lie on the dam line between the upstream lock heads.
+  const [left,right]=data.axes.locks.map(lock=>lock[0]);
+  const bays=bridgeAxis([left,right]),gap=Math.hypot(right[0]-left[0],right[1]-left[1]);
+  const first=gap*.37,last=gap*.83;
+  levelBeam(site,m.girder,bays(first,18.7),bays(last,18.7),14,2.6);
+  for(let i=0;i<=6;i++){
+    const s=first+(last-first)*i/6;
+    levelBeam(site,m.trim,bays(s-2.5,8.1),bays(s+2.5,8.1),18.0,19.2);
+    if(i<6)levelBeam(site,m.gate,bays(s+2.6,8.2),bays(s+(last-first)/6-2.6,8.2),1.0,13.9);
+  }
+  const trolley=first+12;
+  for(const ds of [-8.6,8.6])for(const v of [-4.7,4.7]){
+    beam(site,m.hoist,bays(trolley+ds,19.9,v),bays(trolley+ds*.89,31.3,v*.88),1.25,1.31);
+  }
+  for(const v of [-4.2,4.2])levelBeam(site,m.hoist,bays(trolley-10,31.4,v),bays(trolley+10,31.4,v),1.93,2.38);
   batchStatic(site);
 }
 
@@ -134,27 +202,35 @@ export function buildAvenueBridges(parent,mat) {
     pier:mat('延伸段实心混凝土桥构','#afafa5',{surface:'concrete'}),
     girder:mat('沿江桥梁箱梁下缘','#697174',{surface:'concrete'}),
     rail:mat('桥面外护栏','#838c89',{roughness:.64}),
-    trim:mat('塔柱迎光面','#d0c5ae',{roughness:.72}),
-    rope:mat('悬索桥吊杆与斜拉索','#a4a9aa',{roughness:.64}),
-    cable:mat('主缆浅灰蓝涂装','#a0aeb3',{roughness:.69}),
-    arch:mat('宜万铁路钢拱肋','#a05748',{roughness:.68}),
-    hoist:mat('坝顶门机','#b46743',{roughness:.66}),
+    trim:mat('桥闸浅色混凝土檐口','#d0c5ae',{roughness:.72,emissive:'#999079',emissiveIntensity:.20}),
+    gate:mat('闸孔内侧钢板','#556965',{roughness:.79,emissive:'#65776d',emissiveIntensity:.26}),
+    rope:mat('悬索桥吊杆与斜拉索','#c5c9c9',{roughness:.64,emissive:'#acb4bc',emissiveIntensity:.33}),
+    cable:mat('主缆浅灰蓝涂装','#a0aeb3',{roughness:.69,emissive:'#9eabb0',emissiveIntensity:.30}),
+    red:mat('公路大桥红门架与三江桥红塔','#b64239',{roughness:.71,emissive:'#d5543d',emissiveIntensity:.44}),
+    redCable:mat('公路大桥暗红主缆','#a85447',{roughness:.72,emissive:'#b45d50',emissiveIntensity:.32}),
+    seam:mat('桥塔红色棱线','#d4634d',{roughness:.78,emissive:'#c95e46',emissiveIntensity:.35}),
+    lily:mat('伍家岗桥暖白花冠索塔','#e3d2ac',{surface:'concrete',emissive:'#dfb477',emissiveIntensity:.45}),
+    cream:mat('花冠波纹与透空花格','#efe3c2',{roughness:.82,emissive:'#efcfa0',emissiveIntensity:.53}),
+    arch:mat('宜万铁路钢管拱肋','#806052',{roughness:.68,emissive:'#aa8269',emissiveIntensity:.39}),
+    hoist:mat('坝顶门机与大江桥暖色涂装','#c28546',{roughness:.66,emissive:'#b77942',emissiveIntensity:.35}),
     light:mat('桥面间隔轮廓灯','#f3dbbd',{emissive:'#e5c395',emissiveIntensity:1.7}),
   };
   damWall(parent,m);
   for(const [key,run,height,width,piers] of [
     ['zhixi',2200,25,31,[98,1303,1380,1460,1550,1650,2040,2113,2188]],
     ['rail',2055,24,13,[45,108,184,263,340,419,504,604,879,1154,1283,1370,1460,1550,1640,1730,1820,1910,2010]],
-    ['wujia',1760,49,30,[50,118,212,1545,1650,1730]],
+    ['wujia',1760,49,30,[50,118,212,310,1650,1730]],
     ['g50',1221,43,26,[26,1175,1215]],
   ]){
     const axis=bridgeAxis(data.axes[key]),node=group(parent,key+' 江桥');
     deck(node,m,axis,run,height,width,piers);
-    if(key==='zhixi') {suspension(node,m,axis,165,1003,height,120,width);stayTowers(node,m,axis);}
+    if(key==='zhixi') {suspension(node,m,axis,165,1003,height,120,width,'ochre');stayTowers(node,m,axis);}
     if(key==='rail') railway(node,m,axis);
-    if(key==='wujia') suspension(node,m,axis,290,1450,height,152,width);
-    if(key==='g50') suspension(node,m,axis,128,1088,height,117,width);
+    if(key==='wujia') suspension(node,m,axis,402,1562,height,157,width,'lily');
+    if(key==='g50') suspension(node,m,axis,128,1088,height,117,width,'red');
     batchStatic(node);
   }
-  return dusk=>m.light.emissiveIntensity=1.7*(1-dusk*.92);
+  const lit=Object.values(m).filter(material=>material.emissive?.getHex()>0)
+    .map(material=>[material,material.emissiveIntensity]);
+  return dusk=>{for(const [material,night] of lit)material.emissiveIntensity=night*(1-dusk*.92);};
 }

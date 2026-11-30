@@ -77,10 +77,11 @@ function naturalTower(parent,m) {
     }
     base+=h;
   }
-  oct(m.tile,base+.39,1.22,3.49,.84);
-  cylinder(tower,m.copper,0,base+1.72,0,.057,.13,2.8,12);
-  orb(tower,m.copper,0,base+1.65,0,.42,.59,.42);
-  orb(tower,m.copper,0,base+2.36,0,.19,.24,.19);
+  const cap=[[3.65,0],[3.49,.30],[3.12,.56],[2.62,.80],[1.94,1.02],[1.18,1.15],[.62,1.20]];
+  mesh(tower,new THREE.LatheGeometry(cap.map(([r,y])=>new THREE.Vector2(r,y)),32),m.lime,0,base,0);
+  const finial=[[.55,1.18],[.63,1.33],[.39,1.47],[.33,1.60],[.49,1.84],[.48,2.05],
+    [.21,2.34],[.17,2.48],[.30,2.57],[.28,2.70],[.08,2.89],[.02,3.34]];
+  mesh(tower,new THREE.LatheGeometry(finial.map(([r,y])=>new THREE.Vector2(r,y)),24),m.copper,0,base,0);
   for(let i=0;i<8;i++) {
     const a=(i+.5)*Math.PI/4;
     const guardian=group(tower,'基座八角负重石雕');guardian.rotation.y=a;
@@ -149,16 +150,22 @@ function radarSquare(parent,m) {
   cylinder(siteNode,m.dark,0,27.94,0,1.22,3.35,1.04,48);
   cylinder(siteNode,m.dark,0,29.16,0,.07,.15,1.74,10);
   orb(siteNode,m.copper,0,29.94,0,.17,.20,.17);
-  // The old conveyor and its supports remain legible against the open river.
+  // Open blue steel bents support a narrow trussed conveyor beside the tower.
   for(let i=0;i<8;i++){
     const x=-34-i*9.4;
-    for(const z of [8,12]){
-      box(siteNode,m.steel,x,4.4,z,.27,8.8,.30);
-      box(siteNode,m.steel,x,9.4,z,9.6,.26,.19);
-      if(i<7) beam(siteNode,m.steel,[x,8.88,z],[x-9.4,10.46,z],.105);
+    for(const z of [8,11.3]){
+      box(siteNode,m.stone,x,.26,z,.99,.53,1.10);
+      box(siteNode,m.conveyor,x,4.64,z,.35,8.54,.39);
+      if(i===7)continue;
+      for(const y of [8.83,10.57])box(siteNode,m.conveyor,x-4.7,y,z,9.47,.25,.24);
+      for(let j=0;j<4;j++){
+        const a=x-j*2.35,b=a-2.35;
+        beam(siteNode,m.conveyor,[a,j%2?10.49:8.91,z],[b,j%2?8.91:10.49,z],.15);
+      }
     }
-    box(siteNode,m.steel,x,8.88,10,9.53,.22,4.25);
-    box(siteNode,m.steel,x,10.52,10,.17,.20,4.27);
+    for(const y of [8.70,10.56])box(siteNode,m.conveyor,x,y,9.65,.31,.30,3.66);
+    for(const z of [8,11.3])beam(siteNode,m.conveyor,[x,7.45,z],[x,8.77,9.65],.19);
+    if(i<7)box(siteNode,m.dark,x-4.7,9.04,9.65,9.43,.23,1.88);
   }
   for(const x of [-32.6,-15.6,18.9,33.1]){
     for(const z of [-15.4,12.3]) {
@@ -202,6 +209,8 @@ function portCrane(parent,m) {
   box(trolley,m.glass,1.31,16.21,2.16,1.85,1.31,.057);
   box(trolley,m.glass,2.46,16.21,1.04,.058,1.31,1.71);
   box(trolley,m.dark,0,10.14,-1.34,2.43,.65,1.05);
+  box(trolley,m.ochre,0,9.76,-1.34,5.72,.43,1.21);
+  for(const x of [-2.50,2.50])box(trolley,m.dark,x,9.56,-1.34,.43,.38,1.86);
   for(const x of [-.93,.93])for(const dz of [-.44,.44])
     beam(trolley,m.steel,[x,16.99,-1.34+dz],[x*.79,10.41,-1.34+dz*.74],.042);
   box(crane,m.ocean,3.9,19.28,-1.2,4.9,1.39,4.07);
@@ -240,7 +249,8 @@ export function buildAvenueLandmarks(parent,mat) {
     ['ledge','塔下叠涩','#857661','ashlar'],['tile','灰瓦檐','#625f59','tile'],
     ['ivory','灯塔白色抹面','#e4ded2','concrete'],['dark','灯室深灰金属','#343c40'],
     ['recess','拱洞阴影','#252a2d'],['glass','蓝灰灯室玻璃','#596e77'],['steel','旧码头钢构','#687778'],
-    ['copper','铜塔刹','#8e805e'],['yellow','龙门吊工程黄','#edb52d'],['ochre','龙门吊旧钢板','#ab7729'],
+    ['copper','铜塔刹','#9d8660'],['conveyor','磨盘溪码头蓝钢桁架','#436e80'],
+    ['yellow','龙门吊工程黄','#edb52d'],['ochre','龙门吊旧钢板','#ab7729'],
     ['ocean','江豚背部蓝','#177b9c'],['blue','江豚浅蓝','#45a4bd'],
     ['hedge','公园花境密植叶簇','#52684a','grass'],['flower','花坛暗红灌木','#926452','grass'],
   ]) m[key]=mat(label,color,{surface:kind,roughness:kind ? .84 : .53});
@@ -268,6 +278,7 @@ export function buildAvenueLandmarks(parent,mat) {
     m.ivory.emissive.setRGB(.084,.071,.052).multiplyScalar(1-dusk*.90);
     m.ocean.emissive.setRGB(.011,.099,.15).multiplyScalar(1-dusk*.90);
     m.blue.emissive.setRGB(.032,.17,.22).multiplyScalar(1-dusk*.90);
+    m.conveyor.emissive.setRGB(.027,.065,.095).multiplyScalar(1-dusk*.90);
     m.yellow.emissive.setRGB(.15,.081,.013).multiplyScalar(1-dusk*.91);
     m.glow.emissiveIntensity=1.80*(1-dusk*.90);
     m.beacon.emissiveIntensity=1.52*(1-dusk*.94);

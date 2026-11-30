@@ -1,5 +1,7 @@
 # 宜昌 · 长江夜航
 
+- 全线地标取景用 `index.html?view=avenue&stop=wujia&from=river` 对照暖白花冠索塔，点「公路大桥」对照红色门架。「铁路桥」应同时看见两个拱顶，天然塔的塔刹和石台基都应入画。万达至中南路段在「杨岔路」切江上，旧码头两端引桥要同时入画。`python scripts/verify.py` 会用桌面和手机宽度核对这些位置。[实景依据与近似范围](README.md#沿江大道全线)
+
 - 万达往下游至中南路使用 `index.html?view=avenue&section=wanda-zhongnan`。加 `&stop=taiping` 或 `&stop=playground` 检查桥拱与江豚滑梯，加 `&stop=zhongnan&from=river` 看路口楼群、护坡和江面反射。按大道绝对里程 6900–9092 米定位，页面里程从万达起算。验收用 `python scripts/verify.py` 检查七站、两端、岸江切换、返回全线保留里程和 390px 触控。模型在 `src/zhongnan-waterfront.js`、`src/zhongnan-playground.js`，机位在 `src/zhongnan-layout.js`。[实景依据](README.md#万达到中南路)
 - 切站性能回归覆盖江豚乐园岸上点「杨岔路」、切到江上再拖动。桌面鼠标和 390px 触控都要能转头，过程中 WebGL 新链接的程序数应为零。复测首次卡顿时，在新开的浏览器会话直接进入 `index.html?view=avenue&section=wanda-zhongnan&stop=playground`，比较第一次切站和返回后再切的耗时。动画水纹逐帧更新，交互中可复用上一张岸线反射，拍照及成片逐帧重绘倒影。
 - 运行 `python scripts/benchmark-avenue.py` 逐站检查全线 12 站与万达—中南路 7 个机位，测试岸上、江上连续往返拖动和跨站折返。加 `--mobile` 测 390px 触屏，加 `--output 路径` 单独保存每轮帧间隔、点击到第二帧的时间、新上传的模型数据和新链接的着色程序数。同一台设备先后运行两种测试。`scripts/verify.py` 同时检查加载进度、资源失败重试、图形设备恢复，以及西陵一路和杨岔路切站时的着色程序数。

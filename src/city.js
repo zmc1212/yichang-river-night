@@ -37,7 +37,7 @@ const bridgeProfile = [[0,pathY-.13],[.15,7.73],[.27,7.66],[.41,5.76],[.54,5.69]
   [.665,3.76],[.79,3.69],[.92,1.69],[1,1.64]];
 const bridgeTerraces=x=>THREE.MathUtils.smoothstep(x,2585,2645)*(1-THREE.MathUtils.smoothstep(x,2768,2831));
 const wharfTerraces=x=>THREE.MathUtils.smoothstep(x,3285,3415)*(1-THREE.MathUtils.smoothstep(x,3735,3803));
-const waterfrontOpenings=[[-11.4,18.6],[2652,4.4],[2747,5.7],[3460,5.9],[3568,6.1],[3703,6.4]];
+const waterfrontOpenings=[[-11.4,18.6],[2652,4.4],[2747,5.7],[3032,3.9],[3460,5.9],[3568,6.1],[3703,6.4]];
 
 function bankSection(x) {
   const top=park(x)+5, toe=north(x)-12.4;

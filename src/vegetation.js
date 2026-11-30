@@ -3,6 +3,7 @@ import { group, instancesByCell, randomFrom, texture } from './geometry.js';
 import { mojiLightingGLSL } from './moji-lighting.js';
 import { walkEnd, walkStart, walkZ } from './walk-layout.js';
 import { gardenReaches, gardenZ } from './avenue-gardens.js';
+import { onFriendshipLawn } from './peace-park.js';
 
 const UP=new THREE.Vector3(0,1,0);
 const TURN=Math.PI*(3-Math.sqrt(5));
@@ -120,7 +121,7 @@ export function buildVegetation(parent, mat, maps, land) {
     const openSight=(x>2247&&x<2300)||(x>2558&&x<2619)||(x>1777&&x<1848)||
       (x>1203&&x<1274)||(x>1000&&x<1133)||(x>501&&x<559)||(x>54&&x<95);
     const side=x>walkEnd-20&&x<walkStart+20&&Math.abs(upper-path)<5.1?path-8.3:upper;
-    if((x<-30||x>29)&&!openSight) tree(x,side,bankHeight(x,side)-.071,(close?5.2:4.3)+random()*5.7,close,index++);
+    if((x<-30||x>29)&&!openSight&&!onFriendshipLawn(x,side)) tree(x,side,bankHeight(x,side)-.071,(close?5.2:4.3)+random()*5.7,close,index++);
     const hotelForecourt=x+3.3>2242&&x+3.3<2274;
     if((x<-34||x>41)&&random()>.11&&!hotelForecourt) tree(x+3.3,behind,pathY-.14,6.2+random()*6.5,close,index++);
     if(random()>.39) {
@@ -185,6 +186,7 @@ export function buildVegetation(parent, mat, maps, land) {
   const paleBases=[];
   for(const [start,end] of gardenReaches) for(let x=start+25;x<end-22;x+=12.4+random()*3.5) {
     const z=gardenZ(x,road)-3.1-random()*.95,y=bankHeight(x,z);
+    if(onFriendshipLawn(x,z))continue;
     const height=6.5+random()*2.4;
     tree(x,z,y,height,false,index++);
     paleBases.push({pos:[x,y+.47,z],scale:[height*.031,.95,height*.031]});
