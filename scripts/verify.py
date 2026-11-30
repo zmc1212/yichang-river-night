@@ -213,6 +213,32 @@ def check_wharf_steps(page):
     assert not failures, failures
 
 
+def check_pavilion_greenway(page):
+    blocked = page.evaluate("""async () => {
+        const {Raycaster, Vector3} = await import('./node_modules/three/build/three.module.js');
+        const world = qaScenes.find(s => s.getObjectByName('镇江阁旁临江休憩观景台'));
+        const surfaces = [];
+        for (const name of ['滨江公园防洪岸线和沿江大道','万达至镇江阁滨江绿道','滨江步道与下江台阶']) {
+          world.getObjectByName(name).traverse(m => {
+            if (m.isMesh && !m.isInstancedMesh && !m.material.transparent) surfaces.push(m);
+          });
+        }
+        world.updateMatrixWorld(true);
+        const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0), 0, 12);
+        const firstHit = (x,z) => {
+          ray.ray.origin.set(x,17,z);
+          return ray.intersectObjects(surfaces,false)[0]?.object.material.name;
+        };
+        const green = '镇江阁段墨绿步道', red = '滨江绿道暗砖红铺面';
+        const samples = [[33,40.82,'滨江广场'], [38,43.6,green], [56.5,51.5,green],
+          [80,61.9,red], [91,71.55,green], [103.5,72.56,'绿道浅石分隔条'], [127,83.3,green],
+          [147,85.65,red], [155,92.7,green], [197,99.2,red]];
+        return samples.map(([x,z,expected]) => [x,z,expected,firstHit(x,z)])
+          .filter(([, , expected, actual]) => expected !== actual);
+    }""")
+    assert not blocked, blocked
+
+
 def check_wanda_gate(page, touch=False):
     button = page.locator("#walk-detail")
     assert button.inner_text() == "看临江 1 号门"
@@ -246,6 +272,7 @@ def check_waterfront_walk(page, name):
     assert 130 < next_stop["walkDistance"] < 210 and page.locator("#place").inner_text() == "九码头"
     if name == "http":
         check_wharf_steps(page)
+        check_pavilion_greenway(page)
     page.keyboard.down("w")
     page.wait_for_function("x => riverNight.frame().camera[0] < x-.35", arg=next_stop["camera"][0])
     page.keyboard.up("w")

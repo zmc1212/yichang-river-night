@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { group, instancesByCell, randomFrom, texture } from './geometry.js';
 import { mojiLightingGLSL } from './moji-lighting.js';
-import { walkEnd, walkStart, walkZ, wharfUpperStairs } from './walk-layout.js';
+import { atPavilionGreenway, greenwayEdges, pavilionLookout, walkEnd, walkStart, walkZ, wharfUpperStairs } from './walk-layout.js';
 import { gardenReaches, gardenZ } from './avenue-gardens.js';
 import { onFriendshipLawn } from './peace-park.js';
 
@@ -133,7 +133,8 @@ export function buildVegetation(parent, mat, maps, land) {
       tree(streetTree,behind,pathY-.14,6.2+random()*6.5,close,index++,!wandaForecourt);
     if(random()>.39) {
       const z=park(x)+9+random()*8, y=bankHeight(x,z);
-      const clear=wharfUpperStairs.every(([center,width])=>Math.abs(x-center)>width*.5+2.8);
+      const clear=wharfUpperStairs.every(([center,width])=>Math.abs(x-center)>width*.5+2.8)&&
+        (x<pavilionLookout.start-3||x>pavilionLookout.end+3);
       if(close) tuft([x,y+.58,z],1.49,.72,1.14,22,new THREE.Color('#acbc91'),clear);
       else tuft([x,y+.59,z],1.67,.89,1.40,10,new THREE.Color('#a6b98a'),clear);
     }
@@ -141,7 +142,8 @@ export function buildVegetation(parent, mat, maps, land) {
   // The lower bank uses smaller shrubs. Tree trunks start at the actual revetment or terrace height.
   for(let i=0;i<110;i++){
     const x=-225+random()*590;
-    const z=park(x)-6.8-random()*14;
+    const bank=park(x)-6.8-random()*14;
+    const z=atPavilionGreenway(x)?Math.min(bank,walkZ(x)+greenwayEdges.inland-2.5):bank;
     if(Math.abs(x)<22&&z>2)continue;
     tuft([x,bankHeight(x,z)+.49,z],.72+random()*1.05,.46+random()*.24,.80,16,new THREE.Color(tints[i%3]));
   }
@@ -149,7 +151,8 @@ export function buildVegetation(parent, mat, maps, land) {
     if(Math.abs(x)<39||Math.abs(x+132)<7||Math.abs(x-68)<8||Math.sin(x*.061)>.64)continue;
     const z=park(x)+11.7+random()*3.1;
     const r=.74+random()*.88;
-    tuft([x,bankHeight(x,z)+.31+r*.19,z],r,.65+r*.23,r*.83,19,new THREE.Color(tints[index++%4]));
+    const clear=x<pavilionLookout.start-3||x>pavilionLookout.end+3;
+    tuft([x,bankHeight(x,z)+.31+r*.19,z],r,.65+r*.23,r*.83,19,new THREE.Color(tints[index++%4]),clear);
   }
   for(let i=0;i<2520;i++){
     const x=-1370+random()*6240;

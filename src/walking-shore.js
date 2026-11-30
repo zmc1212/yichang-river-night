@@ -7,17 +7,21 @@ import { buildAvenueGardens } from './avenue-gardens.js';
 import { buildQuyuanSquare } from './quyuan-square.js';
 import { buildRetreatMemorial } from './retreat-memorial.js';
 import { buildTwinSquare } from './twin-pavilions.js';
-import { walkEnd, walkStart, walkStops, walkZ, walkingDistance } from './walk-layout.js';
+import { atPavilionGreenway, greenwayEdges, pavilionGreenwayEnd, walkEnd, walkStart, walkStops, walkZ, walkingDistance } from './walk-layout.js';
 
 function greenway(shore,mats,{strip,walkGround}) {
-  const materialBands=[[-5.65,-2.38,mats.cycle],[-2.38,-2.14,mats.divide],[-2.14,2.42,mats.pavers],[2.42,2.62,mats.divide]];
-  for(const [left,right,material] of materialBands) {
-    strip(shore,material,walkEnd-14,walkStart+18,x=>[left,right].map(offset=>{
+  const drawBand=(left,right,material,start,end)=>{
+    strip(shore,material,start,end,x=>[left,right].map(offset=>{
       const z=walkZ(x)+offset;
       return [walkGround(x,z),z];
     }),2.8,(x,y,z)=>[x*.39,(z-walkZ(x))*.39]);
-  }
-  for(const [a,b] of [[-6.72,-5.65],[2.62,4.38]]) {
+  };
+  drawBand(greenwayEdges.inland,-2.38,mats.cycle,walkEnd-14,walkStart+18);
+  drawBand(-2.38,-2.14,mats.divide,walkEnd-14,walkStart+18);
+  drawBand(-2.14,2.42,mats.pavilionPath,walkEnd-14,pavilionGreenwayEnd);
+  drawBand(-2.14,2.42,mats.pavers,pavilionGreenwayEnd,walkStart+18);
+  drawBand(2.42,greenwayEdges.river,mats.divide,walkEnd-14,walkStart+18);
+  for(const [a,b] of [[-6.72,greenwayEdges.inland],[greenwayEdges.river,4.38]]) {
     strip(shore,mats.riser,walkEnd-14,walkStart+18,x=>[a,b].map(offset=>{
       const z=walkZ(x)+offset;
       return [walkGround(x,z)-.008,z];
@@ -56,7 +60,7 @@ function parkEntries(shore,mats,{road,walkGround}) {
 function pathLights(shore,mats,lamps,{walkGround}) {
   const pools=[];
   for(let x=95;x<walkStart+8;x+=35.2) {
-    if((x>2646&&x<2758)||(x>1040&&x<1135)||(x>=51&&x<97)||(x>1795&&x<1831)) continue;
+    if(atPavilionGreenway(x)||(x>2646&&x<2758)||(x>1040&&x<1135)||(x>1795&&x<1831)) continue;
     const z=walkZ(x)-6.02, base=walkGround(x,z);
     cylinder(shore,mats.metal,x,base+.06,z,.136,.18,.17,10);
     cylinder(shore,mats.metal,x,base+1.85,z,.051,.087,3.72,10);
@@ -78,7 +82,7 @@ function bench(node,mats,x,y,z) {
   for(const dy of [.62,.73,.84]) box(node,mats.wood,x,y+dy,z+.214,1.78,.079,.066);
 }
 
-function pathFurniture(shore,mats,lamps,{walkGround}) {
+function pathFurniture(shore,mats,lamps,{park,walkGround}) {
   const random=randomFrom(71890);
   for(let x=188;x<3660;x+=63+random()*20) {
     if(x>995&&x<1160) continue;
@@ -87,7 +91,9 @@ function pathFurniture(shore,mats,lamps,{walkGround}) {
     box(shore,mats.metal,x+2.63,y+.41,z-.17,.41,.83,.44);
   }
   for(const stop of walkStops) {
-    const x=stop.x-7.1, z=walkZ(x)+3.35, grade=walkGround(x,z);
+    const x=stop.x-7.1;
+    const z=atPavilionGreenway(x)?park(x)+3.1:walkZ(x)+3.35;
+    const grade=walkGround(x,z);
     const sign=group(shore,'滨江步道里程与方向');
     sign.position.set(x,grade,z);
     sign.rotation.y=.43;
@@ -135,6 +141,7 @@ export function buildWalkingShore(parent,mat,context) {
   };
   const mats={
     pavers:mat('滨江绿道灰花岗岩','#8c9597',{surface:'pavers',roughness:.88,side:THREE.DoubleSide}),
+    pavilionPath:mat('镇江阁段墨绿步道','#628476',{surface:'asphalt',roughness:.91,side:THREE.DoubleSide}),
     divide:mat('绿道浅石分隔条','#b3af9f',{surface:'concrete',side:THREE.DoubleSide}),
     edge:mat('滨江公园花岗岩镶边','#b8ada0',{surface:'ashlar',side:THREE.DoubleSide}),
     cycle:mat('滨江绿道暗砖红铺面','#75564f',{surface:'asphalt',roughness:.88,side:THREE.DoubleSide}),

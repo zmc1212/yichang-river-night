@@ -4,7 +4,7 @@ import { batchStatic, beam, box, cylinder, group, instances, mesh, texture, tube
 import { buildPromenade, lampHalo, riverStairs } from './promenade.js';
 import { buildVegetation } from './vegetation.js';
 import { buildTerrain } from './terrain.js';
-import { walkEnd, walkStart, walkZ } from './walk-layout.js';
+import { atPavilionGreenway, greenwayEdges, pavilionLookout, walkEnd, walkStart, walkZ } from './walk-layout.js';
 import { buildWalkingShore } from './walking-shore.js';
 import { wujiaAvenueLimits } from './wujia-street.js';
 import map from './map.json';
@@ -169,7 +169,17 @@ function waterfront(parent, mat) {
   const bankUv=(x,y,z)=>[x/5.3,(z-park(x)+y*.37)/3.66];
   for(let i=1;i<revetmentProfile.length;i++){
     const points=x=>[revetmentPoint(x,i),revetmentPoint(x,i-1)];
-    if(i===6||i===8) {
+    if(i===1) {
+      const {start,end,drop}=pavilionLookout;
+      const recessed=x=>{
+        const [low,high]=points(x);
+        const weight=THREE.MathUtils.smoothstep(x,start-1,start)*(1-THREE.MathUtils.smoothstep(x,end,end+1));
+        return [low,[THREE.MathUtils.lerp(high[0],pathY-drop-.056,weight),high[1]]];
+      };
+      strip(shore,stone,left,start-1,points,4,bankUv);
+      strip(shore,stone,start-1,end+1,recessed,.5,bankUv);
+      strip(shore,stone,end+1,max,points,4,bankUv);
+    } else if(i===6||i===8) {
       strip(shore,stone,left,2620,points,4,bankUv);
       strip(shore,walk,2620,2793,points,2.5);
       strip(shore,stone,2793,max,points,4,bankUv);
@@ -215,29 +225,45 @@ function waterfront(parent, mat) {
     blending:THREE.AdditiveBlending,depthWrite:false});
   const glowInstances=[];
   const range=center=>center<300?3.75:4.92;
+  const stoneRail=mat('镇江阁滨江石栏','#aea99e',{surface:'ashlar',roughness:.88});
+  const lookoutEntrance=x=>x>pavilionLookout.start&&x<pavilionLookout.end;
   for(let x=left+9;x<max-10;x+=4.0){
     const z=park(x)+4.25;
-    if(!hasAccess(x)&&!pathCrossesRail(x)&&!riverStairs.some(center=>Math.abs(x-center)<range(center))) {
-      balusters.push({pos:[x,pathY+.44,z],scale:[.10,1.08,.10]});
+    if(!lookoutEntrance(x)&&!hasAccess(x)&&!pathCrossesRail(x)&&!riverStairs.some(center=>Math.abs(x-center)<range(center))) {
+      if(atPavilionGreenway(x)) {
+        box(shore,stoneRail,x,pathY+.32,z,.30,.90,.31);
+        box(shore,stoneRail,x,pathY+.79,z,.375,.12,.37);
+      } else balusters.push({pos:[x,pathY+.44,z],scale:[.10,1.08,.10]});
     }
-    if (!hasAccess(x+2)&&!pathCrossesRail(x+2)&&!riverStairs.some(center=>Math.abs(x+2-center)<range(center)+2.0)) {
-      beam(shore,rim,[x,pathY+.97,z],[x+4,pathY+.97,park(x+4)+4.25],.055,.07);
-      beam(shore,rail,[x,pathY+.27,z],[x+4,pathY+.27,park(x+4)+4.25],.040,.06);
+    if(!lookoutEntrance(x+2)&&!hasAccess(x+2)&&!pathCrossesRail(x+2)&&!riverStairs.some(center=>Math.abs(x+2-center)<range(center)+2.0)) {
+      const end=park(x+4)+4.25;
+      if(atPavilionGreenway(x+2)) {
+        beam(shore,stoneRail,[x,pathY+.68,z],[x+4,pathY+.68,end],.19,.19);
+        beam(shore,stoneRail,[x,pathY+.18,z],[x+4,pathY+.18,end],.19,.18);
+      } else {
+        beam(shore,rim,[x,pathY+.97,z],[x+4,pathY+.97,end],.055,.07);
+        beam(shore,rail,[x,pathY+.27,z],[x+4,pathY+.27,end],.040,.06);
+      }
     }
   }
   const shade=mat('滨江灯铸铝灯罩','#4a4b48',{metalness:.37,roughness:.51});
   for(let x=left+15;x<max-15;x+=23.5) {
-    const z=park(x)-3.9;
-    const architectural=x>-153&&x<183;
+    const pavilion=atPavilionGreenway(x);
+    const riverSide=pavilion&&!lookoutEntrance(x);
+    const side=riverSide?-1:1;
+    const walk=walkZ(x);
+    const z=riverSide?park(x)+3.40:pavilion?walk+greenwayEdges.inland-1.4:park(x)-3.9;
+    const base=pavilion?bankHeight(x,z)+.01:pathY;
+    const architectural=x>-153&&x<183||pavilion;
     if(architectural) {
-      cylinder(shore,rail,x,pathY+2.06,z,.040,.075,4.18,11);
-      cylinder(shore,rail,x,pathY+.18,z,.124,.155,.36,12);
-      const arm=[[x,pathY+4.0,z],[x,pathY+4.30,z+.137],[x,pathY+4.44,z+.47],[x,pathY+4.41,z+.85]];
+      cylinder(shore,rail,x,base+2.06,z,.040,.075,4.18,11);
+      cylinder(shore,rail,x,base+.18,z,.124,.155,.36,12);
+      const arm=[[x,base+4.0,z],[x,base+4.30,z+side*.137],[x,base+4.44,z+side*.47],[x,base+4.41,z+side*.85]];
       tube(shore,rail,arm,.037);
-      box(shore,shade,x,pathY+4.404,z+.86,.19,.085,.36);
-      box(shore,warm,x,pathY+4.347,z+.87,.12,.018,.28);
+      box(shore,shade,x,base+4.404,z+side*.86,.19,.085,.36);
+      box(shore,warm,x,base+4.347,z+side*.87,.12,.018,.28);
       const glow=new THREE.Sprite(lanternGlow);
-      glow.position.set(x,pathY+4.344,z+.88);
+      glow.position.set(x,base+4.344,z+side*.88);
       const size=1.27+Math.cos(x*.09)*.21;
       glow.scale.set(size,size,1);
       shore.add(glow);
@@ -247,8 +273,8 @@ function waterfront(parent, mat) {
     }
     if(x>=-61&&x<=115){
       const pool=new THREE.SpotLight('#ffdaac',x>20&&x<40?190:119,23,.88,.91,2);
-      pool.position.set(x,pathY+4.32,z+.86);
-      pool.target.position.set(x+.38,pathY-.08,z+3.11);
+      pool.position.set(x,base+4.32,z+side*.86);
+      pool.target.position.set(x+.38,pathY-.08,pavilion?walk+.30:z+3.11);
       if(x>20&&x<40){
         pool.castShadow=true;
         pool.shadow.mapSize.set(1536,1536);
@@ -265,7 +291,11 @@ function waterfront(parent, mat) {
     }
     const edge=park(x)+4.88;
     markers.push({pos:[x,pathY-.06,edge],scale:[1.1,.075,.063]});
-    if((x<-45||x>61)&&(x<1034||x>1137))glowInstances.push({pos:[x,pathY-.103,z+1.4],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
+    if((x<-45||x>61)&&(x<1034||x>1137)) {
+      const poolZ=pavilion?walk+.30:z+1.4;
+      const y=pavilion?walkGround(x,poolZ)+.022:pathY-.103;
+      glowInstances.push({pos:[x,y,poolZ],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
+    }
   }
   for(let x=3331;x<4240;x+=28.7) {
     const z=road(x)+(x<3555?-13.1:12.9), y=pathY+7.1;
@@ -312,7 +342,7 @@ function waterfront(parent, mat) {
   shore.traverse(node=>{
     if(!node.isMesh||node.material.transparent)return;
     node.receiveShadow=true;
-    node.castShadow=node.material===rail||node.material===shade;
+    node.castShadow=node.material===rail||node.material===shade||node.material===stoneRail;
   });
 }
 
