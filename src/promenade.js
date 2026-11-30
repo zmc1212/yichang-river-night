@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { batchStatic, beam, box, cylinder, footprintTop, grid, group, instances, lettering, randomFrom, texture } from './geometry.js';
-import { atPavilionGreenway, greenwayEdges, pavilionLookout, walkZ } from './walk-layout.js';
+import { batchStatic, beam, box, cylinder, grid, group, instances, lettering, randomFrom, texture } from './geometry.js';
+import { bankGranite, buildPavilionLookout, buildQuyuanChairs } from './pavilion-landscape.js';
+import { atPavilionGreenway, greenwayEdges, walkZ } from './walk-layout.js';
 
 export const riverStairs = [-132,2454,2653];
 const flowerBeds = [[-70,-8,7.5,3.0],[83,-9.5,8.0,3.0],[109,-10.9,10.4,3.5],[147,-9.6,7.1,2.8]];
@@ -40,67 +41,6 @@ function bench(parent,mats,x,y,z){
   }
   for(const dz of [-.19,-.065,.06,.185]) box(parent,mats.wood,x,y+.48,z+dz,2.03,.073,.107);
   for(const dy of [.66,.795,.93]) box(parent,mats.wood,x,y+dy,z-.235,2.03,.094,.077);
-}
-
-function lookoutSeat(parent,mats,[x,z],grade,yaw) {
-  const seat=group(parent,'镇江阁观景台木座椅');
-  seat.position.set(x,grade,z);
-  seat.rotation.y=yaw;
-  for(const dx of [-.54,.54]) box(seat,mats.iron,dx,.22,-.062,.10,.44,.40);
-  for(let i=0;i<13;i++) {
-    const a=(i-6)*.097;
-    box(seat,mats.wood,a,.48,-.03,.084,.061,.50);
-    beam(seat,mats.wood,[a,.47,.21],[a,.055,.42],.084,.063);
-  }
-}
-
-function pavilionSeating(parent,mats,{park,pathY,bankHeight}) {
-  const deck=group(parent,'镇江阁旁临江休憩观景台');
-  const {start,end,drop}=pavilionLookout;
-  // The landward corners meet the crest of the bank beneath the steps.
-  const a=[start,park(start)+5.02], b=[end,park(end)+5.02];
-  const c=[67,73.0], d=[52.5,65.8];
-  const grade=pathY-drop;
-  const interpolate=(from,to,t)=>from.map((value,i)=>THREE.MathUtils.lerp(value,to[i],t));
-  const point=(u,v)=>interpolate(interpolate(a,b,u),interpolate(d,c,u),v);
-  const panel=(material,u0,v0,u1,v1,y)=>footprintTop(deck,[point(u0,v0),point(u1,v0),point(u1,v1),point(u0,v1)],y,material);
-  footprintTop(deck,[a,b,c,d],grade,mats.deck);
-  panel(mats.grass,.17,.30,.83,.73,grade+.018);
-  for(const [u,w] of [[0,.35],[.65,1]]) {
-    for(let step=0;step<3;step++) {
-      const from=-.14+step*.115,to=from+.116,top=pathY-.115-step*.13;
-      panel(mats.stone,u,from,w,to,top);
-      grid(deck,mats.stone,1,1,(s,t)=>{
-        const [x,z]=point(THREE.MathUtils.lerp(u,w,s),to);
-        return [x,top-(1-t)*.131,z];
-      });
-    }
-  }
-  panel(mats.stone,.35,-.14,.65,.22,pathY-.091);
-  panel(mats.grass,.37,-.105,.63,.18,pathY-.075);
-  grid(deck,mats.stone,1,1,(u,v)=>{
-    const [x,z]=point(THREE.MathUtils.lerp(.35,.65,u),.22);
-    return [x,THREE.MathUtils.lerp(grade,pathY-.091,v),z];
-  });
-  for(const [from,to] of [[a,d],[d,c],[c,b]]) {
-    const length=Math.hypot(to[0]-from[0],to[1]-from[1]);
-    const [x,z]=interpolate(from,to,.5);
-    const bottom=Math.min(bankHeight(...from),bankHeight(...to))-.14;
-    const wall=box(deck,mats.stone,x,(grade+bottom)*.5,z,length,.03+grade-bottom,.38);
-    wall.rotation.y=-Math.atan2(to[1]-from[1],to[0]-from[0]);
-    for(const y of [grade+.22,grade+.76]) beam(deck,mats.stone,[from[0],y,from[1]],[to[0],y,to[1]],.20,.20);
-    const count=Math.ceil(length/2.6);
-    for(let i=0;i<count;i++) {
-      const [px,pz]=interpolate(from,to,i/count);
-      box(deck,mats.stone,px,grade+.42,pz,.34,.91,.35);
-    }
-  }
-  const yaw=-Math.atan2(c[1]-d[1],c[0]-d[0]);
-  for(const u of [.19,.39,.60,.81]) lookoutSeat(deck,mats,point(u,.84),grade,yaw);
-  for(const v of [.41,.67]) {
-    lookoutSeat(deck,mats,point(.08,v),grade,yaw-Math.PI*.5);
-    lookoutSeat(deck,mats,point(.92,v),grade,yaw+Math.PI*.5);
-  }
 }
 
 function shelter(parent,mat,mats,base,x,z) {
@@ -224,7 +164,6 @@ export function buildPromenade(parent,mat,maps,context) {
     iron:mat('步道设施黑铁','#414748',{metalness:.26,roughness:.66}),
     railing:mat('步道扶手磨亮边','#636263',{metalness:.38,roughness:.40}),
     wood:mat('观景座椅与驿亭格栅','#7a5a3c',{surface:'wood',roughness:.71}),
-    deck:mat('镇江阁观景台木铺面','#805f4b',{surface:'wood',roughness:.88}),
     grass:mat('镇江阁观景台草地','#777d4f',{surface:'grass',roughness:.94}),
     led:mat('步道阶灯与檐下灯','#e9bd81',{emissive:'#ffc07b',emissiveIntensity:2.55}),
   };
@@ -232,15 +171,17 @@ export function buildPromenade(parent,mat,maps,context) {
   const shelterX=103;
   shelter(layer,mat,mats,pathY-.11,shelterX,walkZ(shelterX-5)+greenwayEdges.inland-4.0);
   for(const x of [2432,2580]) bench(layer,mats,x,pathY-.12,park(x)+1.15);
-  pavilionSeating(layer,mats,context);
+  buildPavilionLookout(layer,mat,maps,mats,context);
+  buildQuyuanChairs(layer,mat,maps,context);
   planting(layer,mat,maps,mats,context);
   riverstones(layer,mat,context);
   bankInscription(layer,context);
   batchStatic(layer);
+  const granite=bankGranite(mat);
   layer.traverse(node=>{
     if(!node.isMesh) return;
     node.receiveShadow=true;
-    if(node.material===mats.wood || node.material===mats.iron) node.castShadow=true;
+    if(node.material===mats.wood||node.material===mats.iron||node.material===granite) node.castShadow=true;
   });
 }
 

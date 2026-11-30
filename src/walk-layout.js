@@ -5,6 +5,7 @@ export const walkEnd=48;
 export const greenwayEdges={inland:-5.65,river:2.62};
 export const pavilionGreenwayEnd=210;
 export const pavilionLookout={start:52,end:77,drop:.51};
+export const quyuanChairRow={start:83,end:110};
 export const atPavilionGreenway=x=>x>=28&&x<pavilionGreenwayEnd;
 export const orangeSite=[1016,78];
 export const teaSite=[516,112.5];

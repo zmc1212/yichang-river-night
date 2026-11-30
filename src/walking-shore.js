@@ -21,8 +21,12 @@ function greenway(shore,mats,{strip,walkGround}) {
   drawBand(-2.14,2.42,mats.pavilionPath,walkEnd-14,pavilionGreenwayEnd);
   drawBand(-2.14,2.42,mats.pavers,pavilionGreenwayEnd,walkStart+18);
   drawBand(2.42,greenwayEdges.river,mats.divide,walkEnd-14,walkStart+18);
-  for(const [a,b] of [[-6.72,greenwayEdges.inland],[greenwayEdges.river,4.38]]) {
-    strip(shore,mats.riser,walkEnd-14,walkStart+18,x=>[a,b].map(offset=>{
+  for(const [a,b,from,to,material] of [
+    [-6.72,greenwayEdges.inland,walkEnd-14,walkStart+18,mats.riser],
+    [greenwayEdges.river,4.38,walkEnd-14,pavilionGreenwayEnd,mats.pavilionVerge],
+    [greenwayEdges.river,4.38,pavilionGreenwayEnd,walkStart+18,mats.riser],
+  ]) {
+    strip(shore,material,from,to,x=>[a,b].map(offset=>{
       const z=walkZ(x)+offset;
       return [walkGround(x,z)-.008,z];
     }),2.8,(x,y,z)=>[x*.41,(z-walkZ(x))*.65]);
@@ -142,6 +146,7 @@ export function buildWalkingShore(parent,mat,context) {
   const mats={
     pavers:mat('滨江绿道灰花岗岩','#8c9597',{surface:'pavers',roughness:.88,side:THREE.DoubleSide}),
     pavilionPath:mat('镇江阁段墨绿步道','#628476',{surface:'asphalt',roughness:.91,side:THREE.DoubleSide}),
+    pavilionVerge:mat('镇江阁段花岗岩步道收边','#a29888',{surface:'pavers',roughness:.88,side:THREE.DoubleSide}),
     divide:mat('绿道浅石分隔条','#b3af9f',{surface:'concrete',side:THREE.DoubleSide}),
     edge:mat('滨江公园花岗岩镶边','#b8ada0',{surface:'ashlar',side:THREE.DoubleSide}),
     cycle:mat('滨江绿道暗砖红铺面','#75564f',{surface:'asphalt',roughness:.88,side:THREE.DoubleSide}),

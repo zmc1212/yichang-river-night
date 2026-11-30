@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { buildSkyline } from './architecture.js';
 import { batchStatic, beam, box, cylinder, group, instances, mesh, texture, tube } from './geometry.js';
 import { buildPromenade, lampHalo, riverStairs } from './promenade.js';
+import { bankGranite, granitePanel, granitePost } from './pavilion-landscape.js';
 import { buildVegetation } from './vegetation.js';
 import { buildTerrain } from './terrain.js';
-import { atPavilionGreenway, greenwayEdges, pavilionLookout, walkEnd, walkStart, walkZ } from './walk-layout.js';
+import { atPavilionGreenway, greenwayEdges, pavilionLookout, quyuanChairRow, walkEnd, walkStart, walkZ } from './walk-layout.js';
 import { buildWalkingShore } from './walking-shore.js';
 import { wujiaAvenueLimits } from './wujia-street.js';
 import map from './map.json';
@@ -225,22 +226,18 @@ function waterfront(parent, mat) {
     blending:THREE.AdditiveBlending,depthWrite:false});
   const glowInstances=[];
   const range=center=>center<300?3.75:4.92;
-  const stoneRail=mat('镇江阁滨江石栏','#aea99e',{surface:'ashlar',roughness:.88});
+  const stoneRail=bankGranite(mat);
   const lookoutEntrance=x=>x>pavilionLookout.start&&x<pavilionLookout.end;
   for(let x=left+9;x<max-10;x+=4.0){
     const z=park(x)+4.25;
     if(!lookoutEntrance(x)&&!hasAccess(x)&&!pathCrossesRail(x)&&!riverStairs.some(center=>Math.abs(x-center)<range(center))) {
-      if(atPavilionGreenway(x)) {
-        box(shore,stoneRail,x,pathY+.32,z,.30,.90,.31);
-        box(shore,stoneRail,x,pathY+.79,z,.375,.12,.37);
-      } else balusters.push({pos:[x,pathY+.44,z],scale:[.10,1.08,.10]});
+      if(atPavilionGreenway(x)) granitePost(shore,stoneRail,x,pathY-.129,z);
+      else balusters.push({pos:[x,pathY+.44,z],scale:[.10,1.08,.10]});
     }
     if(!lookoutEntrance(x+2)&&!hasAccess(x+2)&&!pathCrossesRail(x+2)&&!riverStairs.some(center=>Math.abs(x+2-center)<range(center)+2.0)) {
       const end=park(x+4)+4.25;
-      if(atPavilionGreenway(x+2)) {
-        beam(shore,stoneRail,[x,pathY+.68,z],[x+4,pathY+.68,end],.19,.19);
-        beam(shore,stoneRail,[x,pathY+.18,z],[x+4,pathY+.18,end],.19,.18);
-      } else {
+      if(atPavilionGreenway(x+2)) granitePanel(shore,stoneRail,[x,z],[x+4,end],pathY-.129);
+      else {
         beam(shore,rim,[x,pathY+.97,z],[x+4,pathY+.97,end],.055,.07);
         beam(shore,rail,[x,pathY+.27,z],[x+4,pathY+.27,end],.040,.06);
       }
@@ -249,7 +246,8 @@ function waterfront(parent, mat) {
   const shade=mat('滨江灯铸铝灯罩','#4a4b48',{metalness:.37,roughness:.51});
   for(let x=left+15;x<max-15;x+=23.5) {
     const pavilion=atPavilionGreenway(x);
-    const riverSide=pavilion&&!lookoutEntrance(x);
+    const chairs=x>=quyuanChairRow.start&&x<=quyuanChairRow.end;
+    const riverSide=pavilion&&!lookoutEntrance(x)&&!chairs;
     const side=riverSide?-1:1;
     const walk=walkZ(x);
     const z=riverSide?park(x)+3.40:pavilion?walk+greenwayEdges.inland-1.4:park(x)-3.9;

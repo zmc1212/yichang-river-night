@@ -217,6 +217,14 @@ def check_pavilion_greenway(page):
     blocked = page.evaluate("""async () => {
         const {Raycaster, Vector3} = await import('./node_modules/three/build/three.module.js');
         const world = qaScenes.find(s => s.getObjectByName('镇江阁旁临江休憩观景台'));
+        const terrace = world.getObjectByName('镇江阁旁临江休憩观景台');
+        const chairs = world.getObjectByName('屈原广场石座官帽椅');
+        const fixtures = [
+          [terrace,'临江木趴台',4], [terrace,'临江木趴凳',12], [chairs,'石座上的四出头官帽椅',7],
+        ];
+        for (const [root,name,count] of fixtures) {
+          if (root.getObjectsByProperty('name',name).length !== count) return [['场景设施数量',name,count]];
+        }
         const surfaces = [];
         for (const name of ['滨江公园防洪岸线和沿江大道','万达至镇江阁滨江绿道','滨江步道与下江台阶']) {
           world.getObjectByName(name).traverse(m => {
@@ -231,7 +239,8 @@ def check_pavilion_greenway(page):
         };
         const green = '镇江阁段墨绿步道', red = '滨江绿道暗砖红铺面';
         const samples = [[33,40.82,'滨江广场'], [38,43.6,green], [56.5,51.5,green],
-          [80,61.9,red], [91,71.55,green], [103.5,72.56,'绿道浅石分隔条'], [127,83.3,green],
+          [80,61.9,red], [88,70.8,green], [91,71.55,green], [95,73.3,green],
+          [103.5,72.56,'绿道浅石分隔条'], [127,83.3,green],
           [147,85.65,red], [155,92.7,green], [197,99.2,red]];
         return samples.map(([x,z,expected]) => [x,z,expected,firstHit(x,z)])
           .filter(([, , expected, actual]) => expected !== actual);
