@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildDianjun } from './dianjun.js';
 import { facadeMaterials } from './facade-materials.js';
-import { batchStatic, footprintTop, group, mesh, randomFrom } from './geometry.js';
+import { batchStatic, box, footprintTop, group, mesh, randomFrom } from './geometry.js';
 import { buildRiverfrontTowers } from './riverfront-towers.js';
 import { replacesFootprint, waterfrontHeight } from './riverfront-layout.js';
 import { buildWalkBuildings, replacesWalkFootprint } from './walk-buildings.js';
@@ -69,10 +69,8 @@ function backgroundWalls(parent, poly, base, floors, style, seed, material) {
   mesh(parent,geometry,material);
 }
 
-export function buildSkyline(parent,mat,maps,context) {
-  const {north,pathY,ground}=context;
-  const blocks=group(parent,'滨江后街与远岸楼群');
-  const materials=styles.map(style=>{
+function blockMaterials(maps) {
+  return styles.map(style=>{
     const material=new THREE.MeshStandardMaterial({
       map:maps.facade,emissiveMap:maps.windows,emissive:style.lamp,emissiveIntensity:1.28,
       color:style.color,roughness:.75,side:THREE.DoubleSide,
@@ -87,6 +85,58 @@ export function buildSkyline(parent,mat,maps,context) {
     };
     return material;
   });
+}
+
+export function buildAvenueBlocks(parent,mat,maps,records,heightAt) {
+  const materials=blockMaterials(maps);
+  const roofs=mat('延伸段建筑屋面','#626364',{roughness:.91});
+  const limestone=mat('宜港对岸住宅浅色阳台边梁','#b1ada2',{roughness:.77});
+  const railing=mat('宜港住宅阳台蓝灰玻璃','#566d76',{roughness:.29,metalness:.32});
+  const mullion=mat('宜港弧楼竖梃','#8397a1',{roughness:.44,metalness:.45});
+  const districts=new Map();
+  for(const [id,height,outline] of records) {
+    const [x,z]=outline[0];
+    const sector=Math.floor(x/760);
+    if(!districts.has(sector)) districts.set(sector,group(parent,'沿江建筑街区'));
+    const block=districts.get(sector),curved=id===1391849039;
+    const frontage=id>=1391849040&&id<=1391849045;
+    const style=curved?2:frontage?0:id%4;
+    const random=randomFrom(id);
+    const estimated=x>15000?2+random()*5:3+(random()**2)*19;
+    const floors=Math.max(1,Math.round(height?height/styles[style].course:estimated));
+    const base=heightAt(x,z)-.05;
+    backgroundWalls(block,outline,base,floors,style,id,materials[style]);
+    footprintTop(block,outline,base+floors*styles[style].course,roofs);
+    if(frontage||curved)for(let i=0;i<outline.length;i++){
+      const [ax,az]=outline[i],[bx,bz]=outline[(i+1)%outline.length];
+      const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),theta=-Math.atan2(dz,dx);
+      const midX=(ax+bx)*.5,midZ=(az+bz)*.5,top=base+floors*styles[style].course;
+      if(curved){
+        for(let j=0;j<Math.ceil(len/2.7);j++){
+          const u=j/Math.ceil(len/2.7);
+          box(block,mullion,ax+dx*u,(base+top)*.5,az+dz*u,.14,top-base,.14);
+        }
+      }
+      if(!curved&&len<18)continue;
+      for(let f=curved?4:2;f<=floors;f+=curved?4:1){
+        const level=base+f*styles[style].course,slab=box(block,curved?mullion:limestone,midX,level,midZ,
+          len+.22,curved?.22:.28,curved?.27:1.62);
+        slab.rotation.y=theta;
+        if(frontage){
+          const glass=box(block,railing,midX,level+.56,midZ,len-.42,.87,1.26);
+          glass.rotation.y=theta;
+        }
+      }
+    }
+  }
+  for(const block of districts.values()) batchStatic(block);
+  return dusk=>materials.forEach(m=>m.emissiveIntensity=1.12-.85*dusk);
+}
+
+export function buildSkyline(parent,mat,maps,context) {
+  const {north,pathY,ground}=context;
+  const blocks=group(parent,'滨江后街与远岸楼群');
+  const materials=blockMaterials(maps);
   const roofMat=mat('沿江背景屋面','#51565a',{roughness:.88});
   for (const [outline,height,type,id] of data.buildings) {
     const [x,z]=outline.reduce(([a,b],[px,pz])=>[a+px/outline.length,b+pz/outline.length],[0,0]);

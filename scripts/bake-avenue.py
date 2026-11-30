@@ -1,0 +1,254 @@
+"""Bake the two carriageways, riverbanks, surrounding blocks and relief for the avenue tour."""
+
+import base64
+import importlib.util
+import json
+import math
+import struct
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import requests
+from shapely import constrained_delaunay_triangles, prepare
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import linemerge, nearest_points, substring, unary_union
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT / "qa/avenue"
+API = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+AREA = "(30.54,111.25,30.75,111.425)"
+
+
+def elements(name, query):
+    path = CACHE / (name + ".json")
+    if not path.exists():
+        response = requests.get(API, params={"data": "[out:json][timeout:90];" + query}, timeout=120)
+        response.raise_for_status()
+        data = response.json()
+        if not data.get("elements") or data.get("remark"):
+            raise ValueError(f"Incomplete map response for {name}")
+        path.write_bytes(response.content)
+    return json.loads(path.read_text("utf-8"))["elements"]
+
+
+def project(p):
+    east = (p["lon"] - 111.27095) * 95680
+    north = (p["lat"] - 30.70334) * 110860
+    return (.66 * east - .7513 * north, -.7513 * east - .66 * north)
+
+
+def points(feature):
+    return [project(p) for p in feature["geometry"]]
+
+
+def joined(ways, ids):
+    lines = [LineString(points(ways[i])) for i in ids]
+    line = linemerge(lines)
+    if line.geom_type != "LineString":
+        raise ValueError(f"Unconnected route: {ids}")
+    coords = list(line.coords)
+    if Point(coords[0]).distance(Point(points(ways[ids[0]])[0])) > 800:
+        coords.reverse()
+    return LineString(coords)
+
+
+def compact(point):
+    return [round(v, 1) for v in point]
+
+
+def corridor(ways):
+    downstream = joined(ways, [1543968649,1543968652,397144818,1543968653,724326274,724326273,
+                               1067671953,968948654,1067671955,1067677634,985158503,985158500])
+    upstream = joined(ways, [1543968650,1543968651,724326275,1543968654,724326276,39725551,
+                             1067671952,968948653,1067671954,1067677635,985158505,985158501])
+    # On the lower reach the through carriageway shares the alignment mapped as Wulin Road.
+    tail = joined(ways, [397144806,779351947,1284903671,1284903669])
+    opposite = joined(ways, [779351948,145546096,1284903670,1284903668])
+    junction = tail.project(Point(downstream.coords[-1]))
+    # End underneath the G50 bridge, at its northern approach.
+    bridge = next(w for w in ways.values() if w.get("tags", {}).get("ref") == "G50"
+                  and w.get("tags", {}).get("bridge") and LineString(points(w)).distance(tail) < 12)
+    end = tail.project(nearest_points(tail, LineString(points(bridge)))[0])
+
+    def middle(line, other, distances):
+        for d in distances:
+            p = line.interpolate(d)
+            q = other.interpolate(other.project(p))
+            yield ((p.x + q.x) / 2, (p.y + q.y) / 2)
+
+    route = list(middle(downstream, upstream, [*range(0, int(downstream.length), 12), downstream.length]))
+    route.extend(middle(tail, opposite, [*range(math.ceil(junction) + 9, int(end), 12), end]))
+    return LineString(route).simplify(.65)
+
+
+def water_polygon(records):
+    shapes = []
+    for rel in records:
+        if rel["type"] != "relation":
+            continue
+        outer = [LineString(points(m)) for m in rel["members"] if m["role"] == "outer"]
+        shell = linemerge(outer) if len(outer) > 1 else outer[0]
+        holes = [points(m) for m in rel["members"] if m["role"] == "inner" and m["geometry"][0] == m["geometry"][-1]]
+        shapes.append(Polygon(shell.coords, holes).buffer(0))
+    return unary_union(shapes)
+
+
+def relief(line, water):
+    spec = importlib.util.spec_from_file_location("relief", ROOT / "scripts/bake-terrain.py")
+    dem = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dem)
+    x0, z0, x1, z1 = line.bounds
+    step = 105
+    x0, z0 = math.floor(x0 / step) * step - 3675, math.floor(z0 / step) * step - 4200
+    cols = math.ceil((x1 + 3100 - x0) / step) + 1
+    rows = math.ceil((z1 + 5200 - z0) / step) + 1
+    sites = [(x0 + i * step, z0 + j * step) for j in range(rows) for i in range(cols)]
+    pixels = [dem.global_pixel(x, z) for x, z in sites]
+    tiles = {(xx // 256, yy // 256) for x,y in pixels for xx in (math.floor(x),math.floor(x)+1)
+             for yy in (math.floor(y),math.floor(y)+1)}
+    dem.CACHE.mkdir(exist_ok=True, parents=True)
+    with ThreadPoolExecutor(max_workers=5) as workers:
+        images = dict(workers.map(dem.download, sorted(tiles)))
+    water = water.simplify(1.8, preserve_topology=True)
+    edge = water.boundary
+    bands = [water.buffer(m, quad_segs=2) for m in (6, 25)]
+    near = edge.buffer(30, quad_segs=2)
+    prepare(water); prepare(near)
+    values = []
+    inland = []
+    for pixel, xy in zip(pixels, sites):
+        pt = Point(xy)
+        ground = max(.4, dem.elevation(images,pixel) - 45.5)
+        blend = max(0, min(1, (line.distance(pt) - 210) / 350))
+        ground = 6.4 * (1-blend) + ground * blend
+        inland.append(ground)
+        h = -7 if water.contains(pt) else min(ground, -.12+edge.distance(pt)*.225)
+        values.append(round(h * 2))
+    # Replace only shore cells with a triangulation that follows the mapped waterline.
+    # This keeps river bends, the dam approach and the tributary mouth smooth at eye level.
+    cut, shore = [], []
+    for j in range(rows-1):
+        for i in range(cols-1):
+            x,z = x0+i*step,z0+j*step
+            cell = box(x,z,x+step,z+step)
+            if not near.intersects(cell):
+                continue
+            cut.append(j*(cols-1)+i)
+            piece = cell.difference(water)
+            pieces = []
+            for band in bands:
+                pieces.append(piece.intersection(band))
+                piece = piece.difference(band)
+            pieces.append(piece)
+            for ring in pieces:
+                for tri in constrained_delaunay_triangles(ring).geoms:
+                    for a,b in list(tri.exterior.coords)[:3]:
+                        u,v=(a-x)/step,(b-z)/step
+                        sample=lambda row: inland[row*cols+i]*(1-u)+inland[row*cols+i+1]*u
+                        h=min(sample(j)*(1-v)+sample(j+1)*v,-.12+edge.distance(Point(a,b))*.225)
+                        shore.extend((round(a,1),round(h,2),round(b,1)))
+    pack=lambda code,items:base64.b64encode(struct.pack(f"<{len(items)}{code}",*items)).decode("ascii")
+    return [x0,z0,step,cols,rows,pack("h",values),pack("H",cut),pack("f",shore)]
+
+
+def main():
+    CACHE.mkdir(exist_ok=True, parents=True)
+    named = elements("road-ways", 'way[highway][name~"沿江大道"]' + AREA + ';out geom;')
+    roads = elements("allroads", '(way[highway~"^(primary|secondary|tertiary|trunk|primary_link|secondary_link|trunk_link)$"](30.55,111.334,30.65,111.43);way[tunnel=yes](30.55,111.334,30.65,111.43););out geom;')
+    spans = elements("spans", '(way[bridge][name~"至喜|长江|宜万|葛洲坝"]'+AREA+';way[railway][bridge]'+AREA+';way[waterway=dam]'+AREA+';);out geom;')
+    ends = elements("ends", '(way[ref=G50][bridge](30.556,111.373,30.58,111.412);way[waterway=dam](30.73,111.255,30.751,111.286);way[man_made=crane](30.669,111.304,30.684,111.319);way[bridge=yes][highway](30.624,111.352,30.631,111.367);way[highway~"primary|secondary|tertiary"](30.7265,111.278,30.740,111.294););out geom;')
+    ways = {w["id"]:w for w in [*named,*roads,*spans,*ends]}
+    line = corridor(ways)
+    waters = elements("riverways", '(way[waterway~"riverbank|river|dam"]'+AREA+';rel[natural=water][water=river]'+AREA+';);out geom;')
+    water = water_polygon(waters)
+    bailin = next(w for w in waters if w["id"] == 145546285)
+    creek = LineString(points(bailin))
+    floodplain = water.union(creek.buffer(36))
+    context = elements("context", 'way[highway][name~"沿江大道"]'+AREA+'->.a;(way(around.a:400)[building];way(around.a:390)[highway~"^(primary|secondary|tertiary|residential|cycleway)$"];way(around.a:700)[bridge=yes][railway];way(around.a:650)[leisure=park];);out geom;')
+    buildings = elements("east-buildings", 'way[building](30.561,111.33,30.663,111.42);out geom;')
+    buildings += elements("wharf-buildings", 'way[building](30.653,111.305,30.679,111.344);out geom;')
+    buildings += elements("upper-buildings", 'way[building](30.719,111.258,30.746,111.295);out geom;')
+
+    rows = []
+    boundary = water.boundary
+    for i in range(math.ceil(line.length / 20) + 1):
+        s = min(i * 20, line.length)
+        p = line.interpolate(s)
+        a,b = line.interpolate(max(0,s-28)), line.interpolate(min(line.length,s+28))
+        nx,nz = -(b.y-a.y)/a.distance(b), (b.x-a.x)/a.distance(b)
+        cross = LineString([(p.x,p.y),(p.x+nx*4300,p.y+nz*4300)])
+        hits = cross.intersection(boundary)
+        hits = list(hits.geoms) if hasattr(hits,"geoms") else [hits]
+        distances = sorted(p.distance(hit) for hit in hits if not hit.is_empty and hit.geom_type=="Point")
+        bank = distances[0] if distances else boundary.distance(p)
+        channel=cross.intersection(water)
+        reaches=list(channel.geoms) if hasattr(channel,"geoms") else [channel]
+        spans=sorted((p.distance(reach),reach.length) for reach in reaches if reach.length>8)
+        start,width=next((span for span in spans if span[1]>95),max(spans,key=lambda span:span[1]))
+        offshore=start+min(180,max(18,width*.31))
+        rows.append([*compact(p.coords[0]), round(bank,1),*compact((p.x+nx*offshore,p.y+nz*offshore))])
+    track=[Point(row[3:]) for row in rows]
+    for i,row in enumerate(rows):
+        sample=track[max(0,i-4):min(len(track),i+5)]
+        smoothed=Point(sum(pt.x for pt in sample)/len(sample),sum(pt.y for pt in sample)/len(sample))
+        if water.contains(smoothed) and boundary.distance(smoothed)>12:
+            row[3:]=compact(smoothed.coords[0])
+
+    block_data = []
+    for w in {w["id"]:w for w in [*context,*buildings]}.values():
+        tags = w.get("tags",{})
+        if "building" not in tags or len(w["geometry"])<4 or tags.get("building")=="pagoda":
+            continue
+        poly = Polygon(points(w)).buffer(0)
+        reach=1550 if poly.centroid.x<-1200 else 730
+        if poly.geom_type!="Polygon" or poly.area<100 or poly.distance(line)>reach or water.contains(poly.representative_point()):
+            continue
+        c=poly.centroid
+        if -500 < c.x < 4200 and c.y>-1700:
+            continue
+        try:
+            height = float(tags.get("height",0)) or float(tags.get("building:levels",0))*3.2
+        except ValueError:
+            height=0
+        block_data.append([w["id"], round(height,1),[compact(xy) for xy in list(poly.simplify(.8).exterior.coords)[:-1]]])
+    marks = {str(e["id"]):compact(project(e.get("center", e))) for e in elements("points",
+        '(nwr[name~"天然塔|灯塔广场|江豚广场|葛洲坝公园|江豚乐园|杨岔路|王家河公园|至喜长江大桥|伍家岗长江大桥|三峡力量"]'+AREA+';);out center tags;')}
+    axes = {}
+    for key, wid in [("zhixi",431940516),("rail",749353977),("wujia",971204464)]:
+        axes[key] = [compact(xy) for xy in points(ways[wid])]
+    g50 = max((w for w in ends if w["tags"].get("ref")=="G50" and w["tags"].get("bridge")), key=lambda w:LineString(points(w)).length)
+    axes["g50"]=[compact(xy) for xy in points(g50)]
+    dam = max((w for w in ends if w["tags"].get("waterway")=="dam"),key=lambda w:LineString(points(w)).length)
+    axes["dam"]=[compact(xy) for xy in points(dam)]
+    locks=elements("lock-geometry",'way(id:452417462,452419067);out geom;')
+    axes["locks"]=[[compact(p) for p in points(w)] for w in locks]
+    junctions=[]
+    nearby={w["id"]:w for w in [*context,*roads]}
+    for w in nearby.values():
+        tags=w.get("tags",{})
+        if (not tags.get("highway") or tags.get("bridge") or tags.get("tunnel") or
+                not tags.get("name") or any(c in tags["name"] for c in ["沿江","伍临","猇亭大道","隧道"])):
+            continue
+        branch=LineString(points(w))
+        start,finish=Point(branch.coords[0]),Point(branch.coords[-1])
+        end=min((start,finish),key=line.distance)
+        if line.distance(end)>20 or branch.length<42:
+            continue
+        d=line.project(end)
+        part=substring(branch,0,150) if end==start else substring(branch,branch.length,max(branch.length-150,0))
+        if part.geom_type!="LineString" or line.distance(Point(part.coords[-1]))<40:
+            continue
+        junctions.append([round(d),tags["name"],[compact(p) for p in part.simplify(.65).coords]])
+    tunnel = sorted([round(line.project(Point(p))) for p in (points(ways[968948654])[0],points(ways[968948654])[-1])])
+    out = {"step":20, "length":round(line.length,1), "route":rows, "marks":marks, "axes":axes,
+           "tunnel":tunnel, "junctions":sorted(junctions), "creek":[compact(p) for p in points(bailin)[-12:]],
+           "blocks":block_data, "relief":relief(line,floodplain)}
+    (ROOT/"src/avenue.json").write_text(json.dumps(out,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
+    print(f"{line.length:.0f} m, {len(rows)} shore sections, {len(block_data)} footprints; tunnel {tunnel}")
+    for key in (973022445,9725574459,9724076072,10010275756,1058306288,9776555283):
+        p=Point(marks[str(key)]); print(key,round(line.project(p)),compact(p.coords[0]),round(line.distance(p)))
+
+
+if __name__ == "__main__":
+    main()

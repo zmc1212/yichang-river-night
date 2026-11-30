@@ -3,6 +3,7 @@ import { batchStatic, box, cylinder, grid, group, instances, lettering, randomFr
 import { buildOldCityEntries } from './old-city.js';
 import { buildOldCityPark } from './old-city-park.js';
 import { buildPeacePark } from './peace-park.js';
+import { buildAvenueGardens } from './avenue-gardens.js';
 import { buildQuyuanSquare } from './quyuan-square.js';
 import { buildRetreatMemorial } from './retreat-memorial.js';
 import { buildTwinSquare } from './twin-pavilions.js';
@@ -167,6 +168,7 @@ export function buildWalkingShore(parent,mat,context) {
   pathFurniture(shore,mats,lamps,context);
   plantedBorders(shore,mats,context);
   buildPeacePark(shore,mat,mats,lamps,context);
+  buildAvenueGardens(shore,mat,mats,lamps,context);
   buildRetreatMemorial(shore,mat,mats,lamps,context);
   buildOldCityEntries(shore,mat,mats,lamps,context);
   const setOldCityDusk=buildOldCityPark(shore,mat,mats,lamps,context);

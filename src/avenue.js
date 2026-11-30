@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import { buildAvenueBlocks } from './architecture.js';
+import { across, avenueLength, avenueSection, coreEnd, coreStart, fromWater } from './avenue-layout.js';
+import { buildAvenueLandmarks } from './avenue-landmarks.js';
+import { buildAvenueBridges } from './avenue-bridges.js';
+import { buildRiverside } from './avenue-riverside.js';
+import { batchStatic, beam, box, group, instances, mesh, randomFrom, texture } from './geometry.js';
+import data from './avenue.json';
+
+const grade=9.35;
+const {clamp,lerp,smoothstep}=THREE.MathUtils;
+const riverMouth=[15100,15190];
+const courtsAt=16043;
+
+function roadLevel(s) {
+  const [start,end]=data.tunnel;
+  return grade-3.44*smoothstep(s,start-66,start)*(1-smoothstep(s,end,end+66));
+}
+
+function hills(parent,mat) {
+  const [x0,z0,step,cols,rows,packed,cut,shore]=data.relief;
+  const decode=bytes=>Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)).buffer;
+  const dem=new DataView(decode(packed));
+  const read=(i,j)=>dem.getInt16((i+j*cols)*2,true)*.5;
+  const terrain=group(parent,'延伸段地形');
+  const surface=mat('全线沿江山地与滩岸','#bcc0b1',{vertexColors:true,roughness:.96,side:THREE.DoubleSide});
+  const heights=new THREE.PlaneGeometry(1,1,cols-1,rows-1),pos=heights.attributes.position;
+  const colors=[];
+  const earth=new THREE.Color('#877e69'),trees=new THREE.Color('#526551');
+  const groundColor=(x,h,z)=>{
+    const woodland=.5+.16*Math.sin(x*.009+z*.008)+.14*Math.sin(x*.026-z*.011)+.12*Math.sin(h*.083);
+    return earth.clone().lerp(trees,clamp(woodland+(h-24)*.003,0,1));
+  };
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++) {
+    const h=read(i,j),x=x0+i*step,z=z0+j*step;
+    pos.setXYZ(i+j*cols,x,h,z);
+    const color=groundColor(x,h,z);
+    colors.push(color.r,color.g,color.b);
+  }
+  heights.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const clipped=new Set(new Uint16Array(decode(cut))),triangles=heights.index.array;
+  heights.setIndex(Array.from(triangles).filter((_,i)=>!clipped.has(Math.floor(i/6))));
+  heights.computeVertexNormals();mesh(terrain,heights,surface);
+  const points=new Float32Array(decode(shore)),bank=new THREE.BufferGeometry(),bankColors=[];
+  // Keep the land normals upwards regardless of GEOS ring winding.
+  for(let i=0;i<points.length;i+=9){
+    const winding=(points[i+5]-points[i+2])*(points[i+6]-points[i])-(points[i+3]-points[i])*(points[i+8]-points[i+2]);
+    if(winding<0)for(let j=0;j<3;j++)[points[i+3+j],points[i+6+j]]=[points[i+6+j],points[i+3+j]];
+    for(let j=i;j<i+9;j+=3)bankColors.push(...groundColor(points[j],points[j+1],points[j+2]).toArray());
+  }
+  bank.setAttribute('position',new THREE.BufferAttribute(points,3));
+  bank.setAttribute('color',new THREE.Float32BufferAttribute(bankColors,3));
+  bank.computeVertexNormals();mesh(terrain,bank,surface);
+  const heightAt=(x,z)=>{
+    const u=clamp((x-x0)/step,0,cols-1),v=clamp((z-z0)/step,0,rows-1);
+    const i=Math.min(cols-2,Math.floor(u)),j=Math.min(rows-2,Math.floor(v));
+    return lerp(lerp(read(i,j),read(i+1,j),u-i),lerp(read(i,j+1),read(i+1,j+1),u-i),v-j)-.64;
+  };
+  return {terrain,heightAt};
+}
+
+function avenueMaterials(mat,maps) {
+  const top=(label,color,surface)=>mat(label,color,{surface,side:THREE.DoubleSide,roughness:.90});
+  const pool=texture(64,64,(c,w,h)=>{
+    const glow=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+    glow.addColorStop(0,'rgba(249,208,141,.66)');glow.addColorStop(.55,'rgba(210,157,97,.21)');glow.addColorStop(1,'rgba(210,157,97,0)');
+    c.fillStyle=glow;c.fillRect(0,0,w,h);
+  });
+  return {
+    road:top('全线机动车道','#7b8085','asphalt'),paving:top('沿江人行道灰石','#a5a8a5','pavers'),
+    curb:top('沿江路缘与带石','#ada89a','concrete'), grass:top('江岸林地','#7c8863','grass'),
+    bank:top('全线消落带块石','#e0d7b9','riverStone'),lower:top('近水卵石带','#867d67','riverStone'),
+    cycle:top('绿道砖红骑行铺面','#91695d','asphalt'),white:mat('大道车道旧白漆','#c9c5b7',{roughness:.89}),
+    yellow:mat('大道中央黄色标线','#d6a95c',{roughness:.89}),metal:mat('滨江深灰灯杆','#4e5959',{roughness:.60,metalness:.40}),
+    bark:mat('延伸段乔木树皮','#736954',{roughness:.92}),lime:mat('行道树白灰根部','#c1bca9',{roughness:.98}),
+    sprigs:new THREE.MeshStandardMaterial({map:maps.sprig,color:'#fff',side:THREE.DoubleSide,roughness:.95,alphaTest:.40,
+      emissive:'#2c3729',emissiveIntensity:.22}),
+    lamp:mat('沿江路灯光源','#f4e5c5',{emissive:'#ffdfa4',emissiveIntensity:2.75}),
+    pool:new THREE.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.65}),
+  };
+}
+
+function ribbon(node,material,rows,edge) {
+  const geometry=new THREE.BufferGeometry(),xyz=[],uv=[],indices=[];
+  for(let i=0;i<rows.length;i++) {
+    const [s,section]=rows[i];
+    for(const [offset,y] of edge(s,section)) {
+      xyz.push(...across(section,offset,y));
+      uv.push(s*.37,offset*.37);
+    }
+    if(i) {const n=i*2;indices.push(n-2,n-1,n,n,n-1,n+1);}
+  }
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geometry.setIndex(indices);geometry.computeVertexNormals();mesh(node,geometry,material);
+}
+
+function boulevard(node,m,rows,inlet) {
+  const h=grade;
+  const band=(material,a,b,y)=>ribbon(node,material,rows,()=>[[a,y],[b,y]]);
+  const tunnel=rows[0][0]>=data.tunnel[0]&&rows.at(-1)[0]<=data.tunnel[1];
+  if(tunnel) {
+    band(m.grass,-13,13,h-.03);
+    band(m.road,-18,-13,h+.02);
+  } else {
+    const roadBand=(material,a,b,height)=>ribbon(node,material,rows,s=>[[a,roadLevel(s)+height],[b,roadLevel(s)+height]]);
+    roadBand(m.road,-12.6,12.6,0);
+    for(const edge of [-12.33,12.33])roadBand(m.white,edge-.06,edge+.06,.026);
+    for(const edge of [-.20,.20])roadBand(m.yellow,edge-.075,edge+.075,.030);
+    for(const side of [-1,1])ribbon(node,m.curb,rows,s=>[[12.6*side,roadLevel(s)],[12.7*side,h+.12]]);
+  }
+  for(const side of [-1,1]){
+    band(m.paving,13.0*side,18.25*side,h+.12);
+    band(m.curb,12.60*side,13.00*side,h+.16);
+  }
+  if(inlet)return;
+  ribbon(node,m.grass,rows,(s,sec)=>[[18.23,h+.03],[fromWater(sec,20),h-.04]]);
+  band(m.grass,-100,-18.25,h-.08);
+  const terrace=(material,from,high,to,low)=>ribbon(node,material,rows,(s,sec)=>[[fromWater(sec,from),high],[fromWater(sec,to),low]]);
+  terrace(m.cycle,23.8,h+.015,20.9,h+.015);
+  terrace(m.paving,20.9,h+.014,16,h+.012);
+  terrace(m.curb,16,h+.016,15.4,h-.36);
+  terrace(m.bank,15.4,h-.36,8.2,4.64);
+  terrace(m.paving,8.2,4.64,5.9,4.62);
+  terrace(m.bank,5.9,4.62,.4,1.00);
+  terrace(m.lower,.4,1.00,-3.6,-.65);
+}
+
+function streetscape(node,m,start,end,inlet) {
+  const trunks=[],bases=[],limbs=[],leaves=[],white=[],posts=[],heads=[],pools=[],rails=[];
+  const rnd=randomFrom(1429+Math.round(start)),cube=new THREE.BoxGeometry();
+  const pose=(s,n,y,scale,color)=>({pos:across(s,n,y),scale,rotation:[0,-Math.atan2(s.tz,s.tx),0],color});
+  const noGarden=s=>[7891,9609,16043,20528].some(center=>Math.abs(s-center)<61);
+  for(let s=Math.ceil(start/12)*12;s<end;s+=12){
+    const p=avenueSection(s);
+    if(s<data.tunnel[0]||s>data.tunnel[1])for(const n of [-8.35,-4.16,4.16,8.35])white.push(pose(p,n,roadLevel(s)+.02,[4.7,.025,.12]));
+    if(s%36===0){
+      for(const side of [-1,1]) {
+        const n=side*13.56,y=grade;
+        posts.push(pose(p,n,y+3.93,[.17,7.84,.18]));
+        posts.push(pose(p,n-side*1.02,y+7.81,[.094,.11,2.14]));
+        heads.push(pose(p,n-side*2.12,y+7.77,[.23,.10,.62]));
+        pools.push({pos:across(p,n-side*3.25,y+.19),scale:[18,11,1],rotation:[-Math.PI/2,0,-Math.atan2(p.tz,p.tx)]});
+      }
+    }
+    if(inlet){
+      for(const n of [-18.36,18.36]) {
+        rails.push(pose(p,n,grade+.87,[12,.087,.093]));
+        rails.push(pose(p,n,grade+.46,[.09,.91,.09]));
+      }
+      continue;
+    }
+    if(s%48===0&&p.bank>29&&p.bank<260){
+      const n=fromWater(p,16.6);
+      posts.push(pose(p,n,grade+1.98,[.13,3.93,.13]));
+      posts.push(pose(p,n-.43,grade+3.91,[.14,.12,1.02]));
+      heads.push(pose(p,n-.88,grade+3.81,[.28,.16,.39]));
+      pools.push({pos:across(p,n-1.78,grade+.095),scale:[8.4,6.2,1],rotation:[-Math.PI/2,0,-Math.atan2(p.tz,p.tx)]});
+    }
+    for(const [row,n] of [[0,-21-rnd()*2.8],[1,21.1+rnd()*2.5],[2,fromWater(p,27)-rnd()*2.3]]){
+      if((row>0&&noGarden(s))||(row===2&&(p.bank<55||rnd()<.23)))continue;
+      const x=p.x-p.tz*n,z=p.z+p.tx*n,height=5.6+rnd()*3.15,base=grade+.045;
+      trunks.push({pos:[x,base+height*.29,z],scale:[.17,height*.58,.17]});
+      bases.push({pos:[x,base+.48,z],scale:[.18,.97,.18]});
+      const tint=new THREE.Color().setHSL(.19+rnd()*.085,.19+rnd()*.13,.67+rnd()*.14);
+      for(let k=0;k<8;k++){
+        const a=k*2.40+rnd()*.75,level=k/8,rad=height*(.31-.18*level)*(.65+rnd()*.35);
+        const tip=new THREE.Vector3(x+Math.cos(a)*rad,base+height*(.59+.36*level),z+Math.sin(a)*rad);
+        const root=new THREE.Vector3(x,base+height*(.31+.16*level),z),arm=tip.clone().sub(root);
+        limbs.push({pos:root.lerp(tip,.5).toArray(),scale:[.073,arm.length(),.073],
+          quaternion:new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),arm.normalize())});
+        const w=height*(.17+rnd()*.06);
+        for(let j=0;j<12;j++){
+          const b=j*2.40+a,vertical=rnd()*2-1,ring=Math.sqrt(1-vertical*vertical);
+          leaves.push({pos:[tip.x+Math.cos(b)*w*ring,tip.y+vertical*w*.74,tip.z+Math.sin(b)*w*ring],
+            scale:[w*(.83+rnd()*.53),w*(.83+rnd()*.50),1],color:tint,
+            rotation:[(rnd()-.5)*1.8,-b+Math.PI*.5,(rnd()-.5)*1.04]});
+        }
+      }
+    }
+  }
+  for(const [material,items] of [[m.white,white],[m.metal,posts],[m.metal,rails],[m.lamp,heads]])instances(node,cube,material,items);
+  const stem=new THREE.CylinderGeometry(.77,1,1,7);
+  instances(node,stem,m.bark,trunks);instances(node,stem,m.bark,limbs);instances(node,stem,m.lime,bases);
+  instances(node,new THREE.PlaneGeometry(),m.sprigs,leaves);
+  instances(node,new THREE.PlaneGeometry(),m.pool,pools);
+}
+
+function sportsCourt(parent,mat,m) {
+  const s=avenueSection(courtsAt),node=group(parent,'伍家岗桥下球场');
+  node.position.set(...across(s,48,grade+.13));
+  node.rotation.y=-Math.atan2(s.tz,s.tx);
+  const playing=mat('桥下球场青绿色弹性铺面','#54867e',{roughness:.95});
+  const key=mat('桥下球场陶红色禁区','#a57561',{roughness:.95});
+  for(const court of [-16.5,16.5]){
+    box(node,playing,court,0,0,29,.10,16);
+    for(const side of [-1,1]){
+      box(node,m.white,court,.067,side*7.55,28.1,.018,.075);
+      box(node,m.white,court+side*14,.067,0,.082,.018,15.1);
+      box(node,key,court+side*11.69,.064,0,4.44,.018,4.77);
+      const bx=court+side*12.86;
+      beam(node,m.metal,[bx+side*2.54,.02,0],[bx+side*2.54,2.01,0],.13,.14);
+      beam(node,m.metal,[bx+side*2.54,2.01,0],[bx,3.21,0],.12);
+      box(node,m.curb,bx,3.33,0,.09,1.02,1.73);
+      const hoop=mesh(node,new THREE.TorusGeometry(.23,.022,6,18),key,bx-side*.25,3.05,0);
+      hoop.rotation.x=Math.PI/2;
+    }
+    box(node,m.white,court,.067,0,.08,.018,15.1);
+    const rim=mesh(node,new THREE.TorusGeometry(1.82,.042,6,40),m.white,court,.078,0);
+    rim.rotation.x=Math.PI/2;
+  }
+  batchStatic(node);
+}
+
+function tunnelEnds(parent,m) {
+  for(const [i,d] of data.tunnel.entries()){
+    const s=avenueSection(d),node=group(parent,'沿江隧道洞口');
+    node.position.set(...across(s,0,grade+.025));node.rotation.y=-Math.atan2(s.tz,s.tx)+(i?Math.PI:0);
+    for(const side of [-1,1]) {
+      box(node,m.curb,5,-1.0,side*12.72,12.4,4.85,.41);
+      beam(node,m.curb,[-29,.15,side*12.72],[-1.25,1.30,side*12.72],.31,.33);
+    }
+    box(node,m.curb,3.3,1.40,0,9.0,.34,25.85);
+    box(node,m.road,5.3,-3.45,0,14,.17,25);
+    box(node,m.metal,11.2,-1.1,0,.24,4.53,25);
+    for(const offset of [-8,-4,4,8])box(node,m.lamp,-1.24,1.19,offset,.12,.063,.58);
+    batchStatic(node);
+  }
+}
+
+export function buildAvenue(parent,mat,maps,addTraffic) {
+  const root=group(parent,'沿江大道 · 葛洲坝至宜昌长江公路大桥');
+  const {terrain,heightAt}=hills(root,mat),m=avenueMaterials(mat,maps),chunks=[];
+  m.bank.emissiveMap=m.bank.map;m.bank.emissive.set('#ad9b7d');
+  const updateBlocks=buildAvenueBlocks(root,mat,maps,data.blocks,heightAt);
+  const updateBridges=buildAvenueBridges(root,mat),updateLandmarks=buildAvenueLandmarks(root,mat);
+  const animated=addTraffic(root,mat,136,(fraction,time,lane,index)=>{
+    const sign=lane<2?1:-1;
+    // The downtown traffic is already part of the detailed scene.
+    const outer=avenueLength-(coreEnd-coreStart);
+    const travel=THREE.MathUtils.euclideanModulo(fraction*outer+sign*time*(8.8+(index%6)*.52),outer);
+    const s=travel<coreStart?travel:travel+coreEnd-coreStart;
+    const section=avenueSection(s),offset=sign*(lane%2?6.15:9.93);
+    const pos=across(section,offset,s>=data.tunnel[0]&&s<=data.tunnel[1]?grade-4.55:roadLevel(s)+.035);
+    return [...pos,-Math.atan2(section.tz,section.tx)+(sign<0?Math.PI:0)];
+  });
+  const cuts=[0,coreStart,coreEnd,...riverMouth,...data.tunnel,avenueLength];
+  for(let s=650;s<avenueLength;s+=650)cuts.push(s);
+  cuts.sort((a,b)=>a-b);
+  for(let i=1;i<cuts.length;i++){
+    const a=cuts[i-1],b=cuts[i];
+    if(a>=coreStart&&b<=coreEnd)continue;
+    const piece=group(root,'道路、岸坡和林带'),rows=[];
+    for(let s=a;s<b;s+=9)rows.push([s,avenueSection(s)]);
+    rows.push([b,avenueSection(b)]);
+    const inlet=a>=riverMouth[0]&&b<=riverMouth[1];
+    boulevard(piece,m,rows,inlet);
+    streetscape(piece,m,a,b,inlet);
+    chunks.push({piece,a,b});
+  }
+  sportsCourt(root,mat,m);tunnelEnds(root,m);
+  const animateBoats=buildRiverside(root,mat,m);
+  return {root,update(distance,dusk,time) {
+    terrain.visible=distance<coreStart||distance>coreEnd;
+    for(const {piece,a,b} of chunks) piece.visible=distance>a-3600&&distance<b+3600;
+    animated(time);animateBoats(time);updateBlocks(dusk);updateBridges(dusk);updateLandmarks(dusk,distance);
+    m.bank.emissiveIntensity=.49-.40*dusk;
+    m.pool.opacity=.75*(1-.93*dusk);m.lamp.emissiveIntensity=2.75*(1-.90*dusk);
+  }};
+}

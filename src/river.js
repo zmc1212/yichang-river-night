@@ -44,6 +44,7 @@ export function addSky(scene, photograph) {
       varying vec3 skyPoint;
       void main() {
         vec4 p = modelMatrix * vec4(position, 1.0);
+        p.xz += cameraPosition.xz * smoothstep(4500.,7600.,length(cameraPosition.xz));
         skyPoint = p.xyz;
         vec4 clip = projectionMatrix * viewMatrix * p;
         // The sky fills the far plane even when the camera sits off-centre.
@@ -293,7 +294,7 @@ export function addRiver(scene, renderer) {
       }
     `,
   });
-  const surface = new THREE.Mesh(new THREE.PlaneGeometry(20500, 20200), material);
+  const surface = new THREE.Mesh(new THREE.PlaneGeometry(56000, 36000), material);
   surface.rotation.x = -Math.PI / 2;
   surface.position.x = 1350;
   scene.add(surface);

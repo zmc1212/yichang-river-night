@@ -3,6 +3,7 @@
 - 双击本目录的 `index.html` 即可打开。也可以从 Sites 工作区运行 `python -m http.server 8080 --bind 127.0.0.1`，再访问 `http://127.0.0.1:8080/yichang-river-night/index.html`。两种入口共用 `assets/night.js`，无需外部请求即可进入主场景。
 - 改动 JS 后运行 `npm ci`、`npm run check` 和 `npm run build`。主要入口是 `src/main.js`，路线上四个站点和成片机位在 `src/tour.js`。在网页中切镇江阁、滨江步道、长江夜航和夷陵长江大桥，再点「江边走」「船上看」「航拍」。拖动画面转头。在步行模式，按 W/S 或触屏方向键移动。
 - 从本站目录运行 `python scripts/verify.py`，使用 Chrome 和 Python Playwright 实测 `file://`、HTTP 和 390px 手机宽度。本开放场景使用 WebGL 2。加入 `--film` 可同时核验总览和本站的成片播放。
+- 「沿江大道全线」用 `index.html?view=avenue` 直达，`stop=crane`、`stop=tower`、`stop=lighthouse` 可直达三处地标。附加 `&from=river` 从江上看岸，从「两岸」点「沿江大道」也会进入江上视角。验收时核对 12 站、任意里程与两端、同一里程切换岸上与江面、手机前进键、黄昏和返回后切换万达步行。地理数据已随站点打包，需要重新取样时运行 `python scripts/bake-avenue.py`（Python、requests、Shapely 2.1、Pillow），再运行 `npm run build`。首次取样需访问 OpenStreetMap 及 Terrarium 高程，缓存放在 `qa/`。
 - 运行 `python ../tools/render_ep78_yichang_night.py --preview` 抽取各镜的首、中、尾帧，去掉 `--preview` 重建 1080p、24 fps 成片。依赖 Chrome、Python 的 `playwright`、`edge-tts`、`numpy`、`scipy` 和 FFmpeg。全片由网页逐帧录制，配音用云希 `+10%`。验收时检查镇江阁四层檐口、船尾 V 形水纹随船移动、三塔同框以及桥下过渡。
 - 场景以镇江阁为坐标原点，沿江方向为 X，水位为 Y=0。`src/map.json` 保留岸线和楼体轮廓，来源见 [场景资料](README.md)；`scripts/bake-map.py` 可从相邻宜昌词云站的数据重新生成。
 - 镇江阁沿江楼座和建筑编号在 `src/riverfront-layout.js`，体量与幕墙在 `src/riverfront-towers.js`，窗内材质与黄昏亮度在 `src/facade-materials.js`。屋前街巷的坐标在 `src/riverfront-streets.js`。背景楼体沿用 `src/architecture.js` 的材质图集。更新该图集时运行 `python scripts/bake-facades.py scripts/material-source/riverfront-facade-v2.png`，再运行 `npm run build`。树冠在 `src/vegetation.js`，河面镜像、波纹和尾流在 `src/river.js`。

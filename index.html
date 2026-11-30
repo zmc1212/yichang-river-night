@@ -32,6 +32,7 @@
       <p>从镇江阁到夷陵大桥，沿着江灯走一程。</p>
       <div class="intro-links">
         <button type="button" data-open-walk>从万达步行</button>
+        <button type="button" data-open-avenue>沿江大道全线</button>
         <button id="watch" type="button" data-local-film>▶ 看这一集</button>
         <button id="sources" type="button">场景资料</button>
       </div>
@@ -43,9 +44,14 @@
         <div aria-live="polite"><strong id="place">镇江阁</strong><p id="place-note">从江面看四层飞檐和沿江灯火。</p></div>
         <button id="open-north-walk" class="walk-link" type="button" data-open-walk hidden>从万达步行</button>
         <button id="walk-detail" class="walk-link" type="button" hidden>看近处</button>
+        <div id="avenue-views" class="bank-selector" role="group" aria-label="沿江大道观察位置" hidden>
+          <button type="button" data-avenue-side="land" aria-pressed="true">岸上步行</button>
+          <button type="button" data-avenue-side="river" aria-pressed="false">江上看岸</button>
+        </div>
         <div id="riverbanks" class="bank-selector" role="group" aria-label="江心朝向" hidden>
           <button type="button" data-bank="north" aria-pressed="true">看北岸</button>
           <button type="button" data-bank="south" aria-pressed="false">看南岸</button>
+          <button type="button" data-open-avenue>沿江大道</button>
         </div>
         <div id="moji-colors" class="moji-colors" role="group" aria-label="磨基山灯光配色" hidden>
           <span aria-hidden="true">灯光</span>
@@ -91,7 +97,7 @@
     <section class="dock walk-dock" id="walk-dock" aria-label="万达至镇江阁步行路线" hidden>
       <div class="route">
         <div class="route-head">
-          <span class="route-title">万达 → 镇江阁</span>
+          <span class="route-title" id="walk-title">万达 → 镇江阁</span>
           <span class="route-hint">W / S 移动 · 拖动转头</span>
           <output class="km" id="walk-distance" for="walk-progress" aria-live="off"></output>
         </div>
@@ -126,6 +132,7 @@
       <li>江北隔江视角 <a href="https://www.sina.cn/news/detail/5214178501199046.html" target="_blank" rel="noopener">万达江边夜拍</a> · <a href="https://dp.pconline.com.cn/dphoto/list_3453511.html" target="_blank" rel="noopener">北岸三塔夜景</a></li>
       <li>伍家岗江北岸 <a href="https://www.ctdsb.net/c1676_202605/2741758.html" target="_blank" rel="noopener">九码头夜景</a> · <a href="https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail" target="_blank" rel="noopener">皇冠假日与万达</a> · <a href="http://www.archina.com/index.php?a=show&amp;g=works&amp;id=9183&amp;m=index" target="_blank" rel="noopener">宜昌国际广场</a></li>
       <li>滨江步行路线 <a href="https://ylj.yichang.gov.cn/content-43955-959687-1.html" target="_blank" rel="noopener">滨江绿道工程</a> · <a href="https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html" target="_blank" rel="noopener">沿线实拍</a> · <a href="https://www.krzzjn.com/show-917-146251.html" target="_blank" rel="noopener">大撤退纪念园</a> · <a href="https://you.ctrip.com/sight/yichang313/51550.html" target="_blank" rel="noopener">双亭广场</a></li>
+      <li>沿江大道全线 <a href="https://daj.yichang.gov.cn/content-62300-974474-1.html" target="_blank" rel="noopener">道路沿革</a> · <a href="https://mzj.yichang.gov.cn/content-63849-997288-1.html" target="_blank" rel="noopener">天然塔</a> · <a href="https://ylj.yichang.gov.cn/content-43970-961427-1.html" target="_blank" rel="noopener">灯塔广场</a></li>
       <li>胜利四路的宜昌国际大酒店 <a href="https://international.hotelyichang.cn/picture-1.html" target="_blank" rel="noopener">楼体与门厅实拍</a> · <a href="https://blog.creaders.net/u/6080/201806/323205.html" target="_blank" rel="noopener">历史夜景实拍</a></li>
       <li>滨江楼群与立面照明 <a href="https://hb.people.com.cn/n2/2026/1018/c194063-41725141.html" target="_blank" rel="noopener">人民网湖北频道</a> · <a href="https://m.thepaper.cn/newsDetail_forward_14212228" target="_blank" rel="noopener">国际广场媒体立面实拍</a></li>
       <li>镇江阁沿江楼座 <a href="https://www.bilibili.com/video/BV16L4y1K7yM" target="_blank" rel="noopener">建行大厦航拍</a> · <a href="https://yc.newhouse.fang.com/2019-05-27/32478061.htm" target="_blank" rel="noopener">美岸观邸施工航拍</a></li>

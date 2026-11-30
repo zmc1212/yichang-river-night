@@ -4,6 +4,8 @@
 
 打开 [万达至镇江阁步行路线](index.html?view=walk)，可从九码头一路经过桥头和老城。点击沿途地标或拖动底部里程条切换位置，按 W/S 或屏幕箭头前进、后退。
 
+首页的「沿江大道全线」从葛洲坝走到宜昌长江公路大桥。拖动里程条可停在两站之间，点下方地名可直接到现场。左上角能在同一里程切换「岸上步行」和「江上看岸」，从江面可看沿岸楼群、码头和灯影。 [全线起点](index.html?view=avenue) · [江上看宜港老码头](index.html?view=avenue&stop=crane&from=river) · [古塔公园](index.html?view=avenue&stop=tower) · [磨盘溪灯塔](index.html?view=avenue&stop=lighthouse)
+
 在镇江阁点「阁灯」，可从江上看金色檐口、楼体光纹和水面倒影。步行抵达终点后点「进广场看阁灯」，可从牌楼旁看回廊、格扇和台阶。 [江上看阁灯](index.html?view=pavilion) · [广场近看](index.html?view=walk&stop=pavilion&detail=show)
 
 在「长江夜航」点「两岸」，可以从距水面约 13 米的同一个江心位置转头。北岸能看到游船经过九码头，南岸可以沿磨基山山脊找国华锦都的楼冠。点右上角「夜景」可切到黄昏，在同一角度比较岸灯和倒影。[江心看北岸](index.html?view=banks) · [江心看南岸](index.html?view=banks&bank=south)
@@ -82,6 +84,13 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 - 「夷陵大桥 → 北岸」从长江下游看向伍家岗。九码头按实拍还原玻璃大厅、出挑木肋屋面和钟楼照明，后方住宅用挑出的楼板和玻璃栏板表现转角阳台。 [极目新闻九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html) · [三峡旅游集团港站资料](https://www.sxykzxgw.cn/stxh/3.html)
 - 万达临江面以银灰竖框、暖白收边和分组亮窗建立三栋写字楼的轮廓，裙房的入口、影城招牌和受光石材按外景照片分布。皇冠假日酒店用较深的石材窗套、零散客房暖光和吊杆雨棚区分。宜昌国际广场主塔在弧形幕墙上布置缓慢流动的冷色竖灯，设备层保留狭长格栅，裙房退台和两座住宅的阳台保留横向灯线，灯光随江面实时反射。楼座轮廓和沿江大道双向车道来自 OpenStreetMap，局部构造、亮窗位置和灯光编排按实拍估算。 [皇冠假日外景照片](https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail/photos-tours) · [宜昌国际广场设计方资料](http://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [国际广场媒体立面实拍](https://m.thepaper.cn/newsDetail_forward_14212228)
 - [隔江看江北主城](index.html?view=north)能看到三组不同疏密的写字楼亮窗、宜昌国际广场玻璃反光与沿江大道商铺檐下的暖灯。路面补了分隔线、铺装和港站到商场的分段街灯。江面按近岸风浪变化重新采样场景反射，低处街灯和高处冷光有不同的碎亮与暗带。 [九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html)
+
+## 沿江大道全线
+
+- 网页按道路中心线量得约 22.82 公里，经过老城、万达、原宜港码头、古塔公园、柏临河口、伍家岗大桥和磨盘溪。下游接入地图标作「伍临路」的路段，再到公路大桥北端。市里公布的约 25 公里是滨江绿道的工程口径。转弯、江岸、河口和沿线楼座采用公开地图，背景地形采自公开高程。 [宜昌市档案馆·沿江大道沿革](https://daj.yichang.gov.cn/content-62300-974474-1.html) · [滨江绿道全线实拍](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html) · [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)
+- 老城段补了西陵一路观江台的两架望远镜、林下灰绿步道、树池和和平公园两翼的十八株友谊树。原宜港集装箱码头保留黄色门架、轮轨和蓝色江豚，临街一侧按实拍区分弧形玻璃楼和成排浅色阳台。 [西陵一路观江台](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0714/1043364.html) · [湖北日报·滨江公园走访](https://news.hubeidaily.net/mobile/c_1613460.html) · [宜港旧吊机与滨江住宅合影](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html)
+- 天然塔按公布的 43.35 米总高和七层八棱形制调整逐层收分、错层拱券、叠涩出檐和塔刹。磨盘溪灯塔采用约 30 米高的白色塔身，塔顶设深色灯室，旧传送架延向码头。点击「夜景」可切到黄昏查看砖纹、塔窗和钢架。 [宜昌市民政局·天然塔](https://mzj.yichang.gov.cn/content-63849-997288-1.html) · [市园林中心·灯塔广场](https://ylj.yichang.gov.cn/content-43970-961427-1.html)
+- 至喜桥分开三江与大江两段，宜万铁路桥可看两跨钢管拱，伍家岗和宜昌长江公路大桥可看主缆和吊杆。延伸段未标注的楼高、铺面、花境、桥灯和船只按照片与取景估算。 [湖北省公共资源交易中心·沿江桥梁资料](https://www.hbbidcloud.cn/shengbenji/jyxx/004001/004001003/20240716/19fe53bc-3d2a-4920-8662-e325de050014.html) · [中国科学院力学研究所·宜昌长江上的桥梁](https://www.imech.ac.cn/science/lxyd/jctp/202405/t20240513_7159019.html)
 
 ## 万达至镇江阁步行实景
 

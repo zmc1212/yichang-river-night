@@ -45,7 +45,7 @@ export const walkingDistance=x=>sample(xToDistance,x);
 export const walkStops=[
   {key:'wanda',x:walkStart,title:'万达广场',short:'万达',note:'从万达对面的江边出发，向上游走。',look:[3608,31,-645]},
   {key:'wharf',x:3584,title:'九码头',short:'九码头',note:'沿游客中心木构挑檐下的步道，可经台阶和引桥走到浮趸。',look:[3505,14,-544]},
-  {key:'peace',x:3095,title:'世界和平公园',short:'和平公园',note:'沿临江草坡、休憩平台和绿道走向桥头。',look:[3041,11,-434]},
+  {key:'peace',x:3095,title:'世界和平公园',short:'和平公园',note:'十八株友谊树分列草坡两翼，园路从树间通向临江平台。',look:[3041,11,-434]},
   {key:'bridge',x:2643,title:'夷陵大桥北桥头',short:'夷陵桥',note:'沿江穿过桥底，石砌护坡上的步道逐层下到江边。',look:[2690,9.3,-296],narrowLook:[2662,9.3,-310]},
   {key:'memorial',x:2615,title:'宜昌大撤退纪念园',short:'纪念园',note:'石壁上的镂刻日期、船队浮雕与蓝色船锚。',look:[2586,13.5,-330]},
   {key:'hotel',x:2282,title:'宜昌国际大酒店',short:'胜利四路',note:'从江边看国酒的折面幕墙和圆形旋转餐厅。',look:[2253,48,-328],

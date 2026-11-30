@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { group, instances, randomFrom, texture } from './geometry.js';
 import { mojiLightingGLSL } from './moji-lighting.js';
 import { walkEnd, walkStart, walkZ } from './walk-layout.js';
+import { gardenReaches, gardenZ } from './avenue-gardens.js';
 
 const UP=new THREE.Vector3(0,1,0);
 const TURN=Math.PI*(3-Math.sqrt(5));
@@ -181,6 +182,20 @@ export function buildVegetation(parent, mat, maps, land) {
   }
   instances(parkway,new THREE.PlaneGeometry(1,1),leaves,woodland);
 
+  const paleBases=[];
+  for(const [start,end] of gardenReaches) for(let x=start+25;x<end-22;x+=12.4+random()*3.5) {
+    const z=gardenZ(x,road)-3.1-random()*.95,y=bankHeight(x,z);
+    const height=6.5+random()*2.4;
+    tree(x,z,y,height,false,index++);
+    paleBases.push({pos:[x,y+.47,z],scale:[height*.031,.95,height*.031]});
+  }
+  for(const wing of [-1,1]) for(let i=0;i<9;i++) {
+    const x=3034+wing*(10+i*6.55),z=walkZ(x)-12.2-3*Math.sin((i+1)*.33),y=bankHeight(x,z);
+    tree(x,z,y,7.9+random()*1.9,true,index++);
+    paleBases.push({pos:[x,y+.50,z],scale:[.27,1.02,.27]});
+  }
+  instances(parkway,new THREE.CylinderGeometry(.81,1,1,8),
+    mat('林荫道树干下部石灰白','#bdb9a8',{roughness:.96}),paleBases);
   const stemGeo=new THREE.CylinderGeometry(.48,1,1,9,1);
   const limbGeo=new THREE.CylinderGeometry(.44,1,1,6,1);
   for(const stand of [instances(parkway,stemGeo,bark,stems),instances(parkway,limbGeo,bark,limbs),

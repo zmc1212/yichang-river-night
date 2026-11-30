@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { buildBridgeStructure } from './bridge-structure.js';
+import { buildAvenue } from './avenue.js';
+import { coreStart,coreEnd } from './avenue-layout.js';
 import { buildCity, north, pathY, park, road } from './city.js';
 import { buildPavilion } from './pavilion.js';
 import { buildBoat, boatPose } from './boat.js';
@@ -220,9 +222,11 @@ export function makeWorld(scene, maps) {
   const moon=new THREE.DirectionalLight('#b0bcd2',1.21);
   moon.position.set(-120,125,110);
   scene.add(ambient,moon);
-  const city=group(scene,'宜昌两岸与磨基山');
-  const {breeze,setDusk}=buildCity(city,mat,maps);
-  const pavilion=group(scene,'镇江阁');
+  const centre=group(scene,'宜昌主城夜游');
+  let avenue;
+  const city=group(centre,'宜昌两岸与磨基山');
+  const {breeze,setDusk,centralPark}=buildCity(city,mat,maps);
+  const pavilion=group(centre,'镇江阁');
   pavilion.position.set(-3,pathY,7);
   pavilion.rotation.y=Math.PI-.48;
   const lightPavilion=buildPavilion(pavilion,mat);
@@ -246,7 +250,7 @@ export function makeWorld(scene, maps) {
     return light;
   });
 
-  const {bridge,info}=bridgeModel(scene,mat);
+  const {bridge,info}=bridgeModel(centre,mat);
   const bridgeCars=group(bridge,'过桥车流');
   const animateBridge=addTraffic(bridgeCars,mat,46,(t,time,lane)=>{
     const sign=lane<2?-1:1;
@@ -254,13 +258,13 @@ export function makeWorld(scene, maps) {
     const z=sign*(3.44+(lane%2)*3.63);
     return [travel,info.deckHeightAt(travel,z)+.034,z,sign<0?Math.PI:0];
   });
-  const animateStreet=addTraffic(scene,mat,86,(t,time,lane,i)=>{
+  const animateStreet=addTraffic(centre,mat,86,(t,time,lane,i)=>{
     const sign=lane<2?-1:1;
     const x=THREE.MathUtils.euclideanModulo(t*5980+sign*time*(8.8+((i%9)*.33)),5980)-1270;
     return [x,pathY-.08,road(x)+sign*(3.1+(lane%2)*4.0),-Math.atan2(road(x+2)-road(x-2),4)+(sign<0?Math.PI:0)];
   });
-  const animatePeople=walkers(scene,mat);
-  const boat=buildBoat(scene,mat);
+  const animatePeople=walkers(centre,mat);
+  const boat=buildBoat(centre,mat);
   const moored=buildBoat(city,mat);
   moored.name='九码头靠泊游船';
   const secondMooring=moored.clone();
@@ -272,14 +276,22 @@ export function makeWorld(scene, maps) {
     vessel.rotation.y=direction-Math.atan2(north(x+22)-north(x-22),44);
     vessel.scale.set(scale,scale*.94,scale*.93);
   }
-  const beacon=group(scene,'航道浮标');
+  const beacon=group(centre,'航道浮标');
   for(const x of [425,1048,2370,2530,3150]){
     const z=north(x)+85;
     cylinder(beacon,mat('浮标红色漆','#6e2824'),x,.39,z,.34,.51,.82,8);
     box(beacon,mat('航标灯','#c23e2e',{emissive:'#ff6038',emissiveIntensity:3.0}),x,.92,z,.13,.21,.13);
   }
 
-  function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime}, river) {
+  function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime, avenueDistance}, river) {
+    const touring=avenueDistance!==undefined;
+    if(touring&&!avenue)avenue=buildAvenue(scene,mat,maps,addTraffic);
+    if(avenue) {
+      avenue.root.visible=touring;
+      if(touring) avenue.update(avenueDistance,dusk,time);
+    }
+    centre.visible=!touring||(avenueDistance>1100&&avenueDistance<9650);
+    centralPark.visible=!touring||(avenueDistance>coreStart-55&&avenueDistance<coreEnd+55);
     const pose=boatPose(boatX,time,channel);
     boat.position.set(pose.x,pose.y,pose.z);
     boat.rotation.set(.016*Math.sin(time*.74),-pose.angle,.008*Math.sin(time*1.14));

@@ -152,6 +152,71 @@ def check_waterfront_walk(page, name):
     assert shore_frame(page, "walktour")["walkDistance"] == 0
 
 
+def check_avenue(page, address, name, touch=False):
+    page.goto(address + ("?view=banks" if touch else ""), wait_until="load")
+    launch = page.locator(("#riverbanks" if touch else ".intro") + " [data-open-avenue]")
+    launch.tap() if touch else launch.click()
+    start = shore_frame(page, "walktour")
+    assert start["avenue"] and start["walkDistance"] == 0 and start["avenueRiver"] == touch, start
+    slider = page.locator("#walk-progress")
+    stops = page.locator("#walk-stops button")
+    assert stops.all_text_contents() == ["葛洲坝", "至喜桥", "西陵一路", "和平公园", "九码头", "宜港吊机",
+                                         "天然塔", "铁路桥", "柏临河口", "伍家岗桥", "灯塔广场", "公路大桥"]
+    length = float(slider.get_attribute("max"))
+    assert 22800 < length < 22860 and "22.82" in page.locator("#walk-distance").inner_text()
+    if touch:
+        page.locator("#forward").tap()
+        page.wait_for_function("riverNight.frame().walkDistance>.15")
+        assert page.locator("#walk-dock").bounding_box()["width"] < 390
+        assert page.evaluate("document.documentElement.scrollWidth") == 390
+    else:
+        page.keyboard.press("ArrowRight")
+        assert shore_frame(page, "walktour")["walkDistance"] == 1600
+        page.keyboard.down("w")
+        page.wait_for_function("riverNight.frame().walkDistance>1600.15")
+        page.keyboard.up("w")
+    marks = json.loads((BASE / "src/avenue.json").read_text(encoding="utf-8"))["marks"]
+    page.locator('[data-avenue-side="land"]').click()
+    for label, key, height in [("宜港吊机", "10010275756", 19), ("天然塔", "1058306288", 29),
+                               ("灯塔广场", "9776555283", 22)]:
+        landmark = stops.get_by_text(label, exact=True)
+        landmark.tap() if touch else landmark.click()
+        frame = shore_frame(page, "walktour")
+        x, z = marks[key]
+        left, top = screen_point(frame, page.viewport_size, (x, height, z))
+        assert .35 < left < .65 and .34 < top < .66, (label, frame, left, top)
+        assert page.locator("#walk-stops [aria-current=location]").inner_text() == label
+    page.locator('[data-avenue-side="river"]').click()
+    river = shore_frame(page, "walktour")
+    assert river["avenueRiver"] and river["walkDistance"] == frame["walkDistance"]
+    assert math.dist(river["camera"], frame["camera"]) > 95 and river["camera"][1] < 9
+    assert page.locator('[data-avenue-side="river"]').get_attribute("aria-pressed") == "true"
+    slider.fill("7836")
+    river = shore_frame(page, "walktour")
+    assert river["avenueRiver"] and river["walkDistance"] == 7836
+    x,z = marks["10010275756"]
+    left,top = screen_point(river,page.viewport_size,(x,19,z))
+    assert .38 < left < .62 and .36 < top < .64
+    page.screenshot(path=QA / f"{name}-avenue-crane-river.jpg",type="jpeg",quality=93)
+    page.locator('[data-avenue-side="land"]').click()
+    stops.get_by_text("灯塔广场", exact=True).click()
+    page.locator("#lights").click()
+    assert page.locator("#lights").inner_text() == "黄昏"
+    page.screenshot(path=QA / f"{name}-avenue-lighthouse-dusk.jpg", type="jpeg", quality=92)
+    for distance in [13480, 15144, length, 0]:
+        slider.fill(str(distance))
+        frame = shore_frame(page, "walktour")
+        assert abs(frame["walkDistance"] - distance) < .02
+        assert all(math.isfinite(v) for v in frame["camera"] + frame["direction"])
+    page.locator("#leave-walk").click()
+    assert not shore_frame(page, "route")["avenue"]
+    page.locator(".intro [data-open-walk]").click()
+    assert not shore_frame(page, "walktour")["avenue"] and float(slider.get_attribute("max")) < 3850
+    page.goto(address + "?view=avenue&stop=tower&from=river", wait_until="load")
+    direct = shore_frame(page, "walktour")
+    assert direct["avenueRiver"] and direct["walkDistance"] == 9569 and "天然塔" in page.locator("#place").inner_text()
+
+
 def check_pavilion_view(page):
     frame = shore_frame(page, "pavilion")
     assert page.get_by_role("button", name="阁灯", exact=True).get_attribute("aria-pressed") == "true"
@@ -436,6 +501,7 @@ def check_desktop(browser, address, name, play_film):
         assert direct["reduced"] and direct["direction"][2] > .598
         page.locator('#riverbanks [data-bank="north"]').click()
         assert shore_frame(page, "banks")["direction"][2] < -.96
+    check_avenue(page, address, name)
     assert not issues, issues
     page.close()
     return name
@@ -514,6 +580,7 @@ def check_mobile(browser, address):
     page.get_by_role("button", name="回到江边").tap()
     back = shore_frame(page,"walktour")
     assert back["camera"][0] == 48 and back["walkDetail"] is None
+    check_avenue(page, address, "mobile", touch=True)
     assert not issues, issues
     page.close()
 

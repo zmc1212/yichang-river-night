@@ -317,16 +317,17 @@ function waterfront(parent, mat) {
 }
 
 export function buildCity(root, mat, maps) {
-  const {ground,setTerrainDusk,mojiLighting}=buildTerrain(root,{left,max,north,south,pathY});
-  waterfront(root, mat);
-  buildPromenade(root,mat,maps,{left,max,north,park,pathY,bankHeight});
-  const setWalkDusk=buildWalkingShore(root,mat,{pathY,road,north,park,bankHeight,walkGround,strip});
+  const centralPark=group(root,'主城精细地形与滨江公园');
+  const {ground,setTerrainDusk,mojiLighting}=buildTerrain(centralPark,{left,max,north,south,pathY});
+  waterfront(centralPark, mat);
+  buildPromenade(centralPark,mat,maps,{left,max,north,park,pathY,bankHeight});
+  const setWalkDusk=buildWalkingShore(centralPark,mat,{pathY,road,north,park,bankHeight,walkGround,strip});
   const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight,walkGround,road});
-  const breeze=buildVegetation(root,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
+  const breeze=buildVegetation(centralPark,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
   const setDusk=(dusk,time,mojiColors)=>{
     setTerrainDusk(dusk,time,mojiColors);
     setSkylineDusk(dusk,time);
     setWalkDusk(dusk);
   };
-  return {breeze,setDusk};
+  return {breeze,setDusk,centralPark};
 }
