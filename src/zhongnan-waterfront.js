@@ -187,7 +187,16 @@ function grovePlazas(node,m){
     }
   }
   const circle=(parent,material,x,y,z,rx,rz,h=.09)=>{
-    const disk=cylinder(parent,material,x,y-h*.5,z,1,1,h,64);disk.scale.set(rx,1,rz);return disk;
+    const disk=cylinder(parent,material,x,y-h*.5,z,1,1,h,64);
+    disk.scale.set(rx,1,rz);
+    if(material.map){
+      // Match the stone modules on the adjoining paths across disks of different diameters.
+      const {position,normal,uv}=disk.geometry.attributes;
+      for(let i=0;i<uv.count;i++)if(normal.getY(i)>.9){
+        uv.setXY(i,(x+position.getX(i)*rx)*.27,(z+position.getZ(i)*rz)*.27);
+      }
+    }
+    return disk;
   };
   for(const [x,z,rx,rz,grove] of [[5272,-793,24.5,25.6,true],[5895,-802,13.8,9,false]]){
     circle(node,m.stone,x,9.57,z,rx,rz,.15);
