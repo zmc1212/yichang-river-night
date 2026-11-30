@@ -6,6 +6,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { addRiverHaze } from './atmosphere.js';
 import { addRiver, addSky } from './river.js';
 import { loadSurfaces } from './surfaces.js';
+import {nextPaint,sceneLoader} from './loading.js';
+import {prepareRenderer,waitForFrame} from './prepare-renderer.js';
 import { makeWorld } from './world.js';
 import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pavilionView, pierView, riverbanksView, routeState, southBankView, station, stops, tourView, waterfrontWalkView } from './tour.js';
 import { walkLength, walkStation, walkStops } from './walk-layout.js';
@@ -14,6 +16,7 @@ import {reachStart,reachEnd,reachStops} from './zhongnan-layout.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
+const loading=sceneLoader(stage);
 const query=new URLSearchParams(location.search);
 const recording=query.has('film');
 const stationViews={
@@ -50,11 +53,24 @@ const state={
 };
 
 async function setup() {
+  loading.open();
+  await loading.step(1,'启动三维渲染');
   const scene=new THREE.Scene();
   scene.fog=new THREE.FogExp2('#48556c',.00048);
   const defaultNear=.18;
   const camera=new THREE.PerspectiveCamera(45,1,defaultNear,12000);
   const renderer=new THREE.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false,antialias:false});
+  let generation=0,ready=false,initialized=false;
+  function checkContext(ticket) {
+    if(ticket!==generation||renderer.getContext().isContextLost()) throw new DOMException('WebGL context lost','AbortError');
+  }
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    generation++;
+    ready=false;
+    delete document.body.dataset.ready;
+    loading.fail('图形设备已暂停，可重新加载场景。');
+  });
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.16;
   const target=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:true});
@@ -65,16 +81,37 @@ async function setup() {
   composer.addPass(beauty);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  const maps=await loadSurfaces();
-  const sky=addSky(scene,maps.sky);
-  const pmrem=new THREE.PMREMGenerator(renderer);
-  scene.environment=pmrem.fromScene(scene,.032,.1,18000).texture;
+  await loading.step(3,'读取江岸纹理');
+  const maps=await loadSurfaces((done,total)=>loading.update(3+17*done/total,'读取江岸纹理',`${done} / ${total} 张`));
+  checkContext(0);
+  await loading.step(20,'准备夜空与江面环境光');
+  const {dusk:sky,mesh:skyMesh}=addSky(scene,maps.sky);
+  const skyScene=new THREE.Scene();
+  skyScene.add(skyMesh.clone());
+  let environment;
+  function prepareEnvironment() {
+    const previousDusk=sky.value;
+    sky.value=0;
+    const pmrem=new THREE.PMREMGenerator(renderer);
+    try {
+      environment?.dispose();
+      environment=pmrem.fromScene(skyScene,.032,.1,18000);
+      scene.environment=environment.texture;
+    } finally {
+      pmrem.dispose();
+      sky.value=previousDusk;
+    }
+  }
+  prepareEnvironment();
   scene.environmentIntensity=.64;
-  pmrem.dispose();
   const river=addRiver(scene,renderer);
-  const world=makeWorld(scene,maps,recording?null:renderer);
+  const world=await makeWorld(scene,maps,recording?null:renderer,async(index,label)=>{
+    checkContext(0);
+    await loading.step(24+index*4,label);
+  });
   addRiverHaze(scene);
   // The main view and the planar reflection share one update of the world transforms.
+  scene.matrixAutoUpdate=false;
   scene.matrixWorldAutoUpdate=false;
   const direction=new THREE.Vector3(), forward=new THREE.Vector3(), euler=new THREE.Euler(0,0,0,'YXZ');
   const nightHaze=new THREE.Color('#313b50'), duskHaze=new THREE.Color('#606d82');
@@ -112,7 +149,7 @@ async function setup() {
     $('walk-stops').replaceChildren(...walkButtons);
   }
   setWalkControls();
-  let currentView, ready=false, previous=performance.now(), pointer=null, toastTimer;
+  let currentView, previous=performance.now(), pointer=null, toastTimer;
 
   function resize() {
     const width=stage.clientWidth, height=stage.clientHeight;
@@ -154,7 +191,7 @@ async function setup() {
     world.update({...view,dusk,mojiColors:state.mode==='moji'?mojiColor:null,pavilionShow,
       pavilionTime:reduced?0:view.time},river);
     scene.updateMatrixWorld();
-    world.selectLights?.(camera.position);
+    world.selectLights?.(camera.position,view.avenueDistance,dusk,pavilionShow);
   }
 
   function draw(view,options,forceReflection=recording) {
@@ -163,10 +200,19 @@ async function setup() {
     composer.render();
   }
 
+  let avenueCamera;
   function getView() {
     const route=routeState(state.progress,state.time);
     if(state.mode==='walktour') {
-      if(state.avenue)return {...route,...avenueView(state.walkDistance,camera.aspect,state.avenueRiver,state.reach),avenueDistance:state.walkDistance};
+      if(state.avenue) {
+        const {walkDistance:distance,avenueRiver:river,reach}=state;
+        const aspect=camera.aspect;
+        if(!avenueCamera||avenueCamera.distance!==distance||avenueCamera.river!==river||
+            avenueCamera.reach!==reach||avenueCamera.aspect!==aspect) {
+          avenueCamera={distance,river,reach,aspect,view:avenueView(distance,aspect,river,reach)};
+        }
+        return {...route,...avenueCamera.view,avenueDistance:distance};
+      }
       const detail=state.walkDetail;
       if(detail) {
         const wide=THREE.MathUtils.smoothstep(camera.aspect,.48,1.70);
@@ -314,7 +360,7 @@ async function setup() {
     const elapsed=Math.max(0,(now-previous)/1000);
     const dt=Math.min(.050,elapsed);
     previous=now;
-    if(!document.hidden&&!document.querySelector('dialog[open]')) {
+    if(ready&&!document.hidden&&!document.querySelector('dialog[open]')) {
       state.time+=dt;
       if(state.mode==='banks') {
         const target=state.bank==='south'?1:0;
@@ -498,6 +544,7 @@ async function setup() {
   }
   const keys={w:'forward',s:'back',a:'left',d:'right'};
   addEventListener('keydown',event=>{
+    if(!ready)return;
     const active=document.activeElement.tagName;
     if(document.querySelector('dialog[open]')||event.altKey||event.ctrlKey||event.metaKey||
         active==='INPUT')return;
@@ -530,41 +577,77 @@ async function setup() {
     resize();
     if(recording&&ready)draw(currentView);
   });
-  canvas.addEventListener('webglcontextlost',event=>{
-    event.preventDefault();
-    $('loadStatus').textContent='三维渲染已暂停。可刷新页面恢复场景。';
-    $('loading').hidden=false;
-  });
-  canvas.addEventListener('webglcontextrestored',()=>{
+  async function warmAvenueViews(check) {
+    const tile=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:target.samples});
+    const route=routeState(state.progress,state.time);
+    const total=2*(avenueStops.length+reachStops.length);
+    let done=0;
+    try {
+      for(const local of [false,true]) for(const stop of local?reachStops:avenueStops) {
+        check();
+        const previousTarget=renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(tile);
+          for(const fromRiver of [false,true]) {
+            const view=avenueView(stop.distance,camera.aspect,fromRiver,local);
+            prepareView({...route,...view,avenueDistance:stop.distance});
+            // An expanded view also prepares the facades exposed by the first drag.
+            camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(1.12)/camera.aspect));
+            camera.updateProjectionMatrix();
+            renderer.render(scene,camera);
+            done++;
+          }
+        } finally { renderer.setRenderTarget(previousTarget); }
+        await loading.step(83+14*done/total,'准备沿江机位',`${stop.short} · ${done} / ${total} 个视角`);
+      }
+    } finally { tile.dispose(); }
+  }
+
+  async function present(ticket,restore=false) {
+    const check=()=>checkContext(ticket);
+    check();
     resize();
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate=false;
     renderer.shadowMap.needsUpdate=true;
-    draw(currentView);
-    $('loading').hidden=true;
+    const view=recording&&restore?currentView:getView();
+    const look=recording?undefined:state;
+    if(!recording) {
+      await loading.step(54,'整理街区模型');
+      check();
+      prepareView(view,look);
+      await prepareRenderer(renderer,scene,camera,composer.renderTarget1,maps,loading,check);
+      await warmAvenueViews(check);
+    }
+    await loading.step(98,'绘制当前机位');
+    check();
+    draw(view,look,true);
+    refresh();
+    await waitForFrame(renderer,check);
+    check();
+    loading.update(100,'场景已就绪');
+    await nextPaint();
+    check();
+    ready=true;
+    previous=performance.now();
+    document.body.dataset.ready='true';
+    loading.hide();
+  }
+  canvas.addEventListener('webglcontextrestored',async()=>{
+    if(!initialized) return;
+    const ticket=generation;
+    loading.open();
+    try {
+      await loading.step(20,'恢复江面与环境光');
+      checkContext(ticket);
+      prepareEnvironment();
+      await present(ticket,true);
+    } catch(error) { handleLoadError(error); }
   });
 
-  resize();
-  renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate=false;
-  renderer.shadowMap.needsUpdate=true;
-  const opening=getView();
-  if(!recording) {
-    prepareView(opening);
-    // Both world passes render to linear HDR targets. Warm the same variants they use.
-    renderer.setRenderTarget(composer.renderTarget1);
-    const compiling=renderer.compileAsync(scene,camera);
-    renderer.setRenderTarget(null);
-    for(const texture of Object.values(maps)) renderer.initTexture(texture);
-    await compiling;
-    // Three queries locations and link diagnostics on first use, even after compilation.
-    // Doing this before a turn avoids synchronous GPU reads during pointer handling.
-    for(const program of renderer.info.programs) program.getUniforms();
-  }
-  draw(opening);
-  refresh();
-  ready=true;
-  $('loading').hidden=true;
-  document.body.dataset.ready='true';
+  await present(0);
+  initialized=true;
 
   if(!recording) requestAnimationFrame(animate);
   window.riverNight={
@@ -619,9 +702,10 @@ function createAudio() {
   return audio;
 }
 
-requestAnimationFrame(()=>{
-  setup().catch(error=>{
-    console.error(error);
-    $('loadStatus').textContent='无法启动三维场景。请用支持 WebGL 2 的浏览器打开，并检查硬件加速。';
-  });
-});
+function handleLoadError(error) {
+  if(error.name==='AbortError') return;
+  console.error(error);
+  loading.fail('场景加载失败。请检查场景文件，并确认浏览器已启用 WebGL 2。');
+}
+
+setup().catch(handleLoadError);

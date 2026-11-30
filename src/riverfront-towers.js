@@ -402,7 +402,7 @@ function meianOffice(parent,draft,mats,base) {
 export function buildRiverfrontTowers(parent, mat, base, mats) {
   const buildings = group(parent,'镇江阁沿江首排楼群');
   const solids = group(buildings,'裙房与屋面设备');
-  const draft = facadeMesh(buildings);
+  const draft = facadeMesh(buildings,240);
   buildRiverfrontStreets(solids,mat,base);
   podium(solids,draft,sharedPodium,base,5.85,mats,7203,true);
   bankTower(solids,draft,mats,base);

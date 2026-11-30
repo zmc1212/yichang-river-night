@@ -100,9 +100,23 @@ h1 {
 .attribution { position: absolute; right: 4vw; bottom: 6px; color: #d2d9de; font: 10px/1.2 Consolas,monospace; text-decoration: none; }
 .attribution:hover { text-decoration: underline; }
 .toast { position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%); background: #131e2de8; padding: 8px 13px; border: 1px solid var(--edge); border-radius: 5px; font-size: 13px; }
-.loading { display: grid; place-content: center; gap: 21px; position: fixed; inset: 0; background: #111a27; z-index: 10; text-align: center; font-size: 13px; letter-spacing: .10em; }
-.load-line { width: 155px; height: 2px; margin: auto; background: linear-gradient(90deg,transparent,#e9c381,transparent); animation: pulse 1.4s infinite alternate; }
-@keyframes pulse { from {opacity:.25;} to {opacity:1;} }
+.loading { display: grid; place-items: center; position: fixed; inset: 0; z-index: 10; background: radial-gradient(ellipse at 50% 45%,#1b2938,#101825 65%); }
+.load-panel { width: min(340px,calc(100vw - 64px)); }
+.load-title { display: flex; align-items: center; gap: 12px; margin-bottom: 35px; font: 600 23px/1.35 "Songti SC",SimSun,serif; letter-spacing: .08em; }
+.load-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+#loadValue { color: var(--gold); font: 15px/1 Consolas,monospace; font-variant-numeric: tabular-nums; }
+#loadProgress { display: block; width: 100%; height: 4px; margin: 12px 0 9px; border: 0; border-radius: 2px; overflow: hidden; appearance: none; background: #354252; color: var(--gold); }
+#loadProgress::-webkit-progress-bar { background: #354252; }
+#loadProgress::-webkit-progress-value { background: var(--gold); }
+#loadProgress::-moz-progress-bar { background: var(--gold); }
+#loadProgress:indeterminate { background: linear-gradient(90deg, #354252 30%, var(--gold) 50%, #354252 70%) 100% 0 / 220% 100%; animation: load-stream 1.4s ease-in-out infinite alternate; }
+#loadProgress:indeterminate::-webkit-progress-bar { background: transparent; }
+@keyframes load-stream { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { #loadProgress:indeterminate { animation: none; background-position: 50% 0; } }
+.load-detail { min-height: 1.5em; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.load-retry { display: none; margin-top: 16px; padding: 7px 15px; border-color: var(--edge); }
+.loading[data-state="error"] :is(#loadProgress,#loadValue,.load-detail) { display: none; }
+.loading[data-state="error"] .load-retry { display: inline-block; }
 .modal { width: min(540px,91vw); padding: 24px; border: 1px solid var(--edge); border-radius: 9px; background: #142030; color: var(--paper); }
 .modal::backdrop { background: #07090dc2; }
 .modal h2 { font-size: 25px; margin: 0 35px 12px 0; }
@@ -167,7 +181,4 @@ h1 {
   .actions .play { padding-inline: 8px; white-space: nowrap; }
   .modes { gap: 0; }
   .modes button { padding-inline: 5px; white-space: nowrap; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .load-line { animation: none; }
 }

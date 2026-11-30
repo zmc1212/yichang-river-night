@@ -5,7 +5,7 @@ import { coreStart,coreEnd } from './avenue-layout.js';
 import { buildCity, north, pathY, park, road } from './city.js';
 import { buildPavilion } from './pavilion.js';
 import { buildBoat, boatPose } from './boat.js';
-import { batchStatic, beam, box, cylinder, group, instances, mesh, randomFrom, texture } from './geometry.js';
+import { batchStatic, beam, box, cylinder, fixLocalTransforms, group, instances, mesh, randomFrom, texture } from './geometry.js';
 import map from './map.json';
 
 function surface(kind) {
@@ -140,19 +140,22 @@ function addTraffic(parent, mat, count, roadPose) {
     instances(parent,geom,mat('车尾灯','#c62924',{emissive:'#ff3025',emissiveIntensity:2.0}),tail),
   ];
   all.forEach(node=>{node.frustumCulled=false;node.instanceMatrix.setUsage(THREE.DynamicDrawUsage);});
-  const dummy=new THREE.Object3D();
+  const partScales=[bodies,glazing,headlights,tail].map(items=>items.map(item=>new THREE.Vector3(...item.scale)));
+  const rotation=new THREE.Matrix4(), transform=new THREE.Matrix4();
+  let previousTime;
   return time=>{
+    if(time===previousTime) return;
+    previousTime=time;
     for(let i=0;i<count;i++){
       const item=bodies[i], lane=i%4;
       const [x,y,z,yaw]=roadPose(item.t,time,lane,i);
-      dummy.rotation.y=yaw;
+      rotation.makeRotationY(yaw);
+      const cosine=rotation.elements[0], sine=rotation.elements[8];
       for(let j=0;j<all.length;j++){
         const dx=j===2?item.length*.503:j===3?-item.length*.503:0;
         const dy=j===0?item.height*.40:j===1?item.height*.81:item.height*.43;
-        dummy.position.set(x+dx*Math.cos(yaw),y+dy,z-dx*Math.sin(yaw));
-        dummy.scale.set(...[bodies,glazing,headlights,tail][j][i].scale);
-        dummy.updateMatrix();
-        all[j].setMatrixAt(i,dummy.matrix);
+        transform.copy(rotation).scale(partScales[j][i]).setPosition(x+dx*cosine,y+dy,z-dx*sine);
+        all[j].setMatrixAt(i,transform);
       }
     }
     for(const node of all)node.instanceMatrix.needsUpdate=true;
@@ -221,43 +224,56 @@ function walkers(parent, mat) {
 function prepareTourLights(scene, renderer) {
   const budget=10, lamps=[], shadows=[], fillers=[];
   const position=new THREE.Vector3();
+  const lastEye=new THREE.Vector3(Infinity,Infinity,Infinity);
+  let lastDistance,lastDusk,lastShow;
   function visible(node) {
     for(let p=node;p;p=p.parent) if(!p.visible) return false;
     return true;
   }
   scene.traverse(node=>{
     if(!node.isSpotLight)return;
-    if(node.castShadow) shadows.push({light:node,parent:node.parent,intensity:node.intensity,active:false});
+    if(node.castShadow) shadows.push({light:node,parent:node.parent,intensity:node.intensity,baked:false,pending:false});
     else lamps.push({light:node,weight:0});
   });
   for(const {light} of shadows) scene.attach(light);
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    for(const entry of shadows) entry.baked=entry.pending=false;
+  });
   for(let i=0;i<budget;i++) {
     const fill=new THREE.SpotLight(0x000000,0);
     scene.add(fill,fill.target);
     fillers.push(fill);
   }
-  return eye=>{
-    for(const entry of lamps) {
-      const light=entry.light;
-      light.layers.disable(0);
-      entry.weight=visible(light)?light.intensity/(1+position.setFromMatrixPosition(light.matrixWorld).distanceToSquared(eye)):0;
+  return (eye,distance,dusk,show)=>{
+    if(!lastEye.equals(eye)||distance!==lastDistance||dusk!==lastDusk||show!==lastShow) {
+      for(const entry of lamps) {
+        const light=entry.light;
+        light.layers.disable(0);
+        entry.weight=visible(light)?light.intensity/(1+position.setFromMatrixPosition(light.matrixWorld).distanceToSquared(eye)):0;
+      }
+      lamps.sort((a,b)=>b.weight-a.weight||a.light.id-b.light.id);
+      for(let i=0;i<budget;i++) {
+        const selected=lamps[i]?.weight>0;
+        if(selected) lamps[i].light.layers.enable(0);
+        fillers[i].visible=!selected;
+      }
+      lastEye.copy(eye);
+      lastDistance=distance;lastDusk=dusk;lastShow=show;
     }
-    lamps.sort((a,b)=>b.weight-a.weight||a.light.id-b.light.id);
-    for(let i=0;i<budget;i++) {
-      const selected=lamps[i]?.weight>0;
-      if(selected) lamps[i].light.layers.enable(0);
-      fillers[i].visible=!selected;
-    }
+    // A preparation-only call hasn't drawn the shadow yet. Cache it only after
+    // Three has consumed the dirty flag with the actual park geometry visible.
+    const rendered=!renderer.shadowMap.needsUpdate;
     for(const entry of shadows) {
       const active=visible(entry.parent);
       entry.light.intensity=active?entry.intensity:0;
-      if(active&&!entry.active) renderer.shadowMap.needsUpdate=true;
-      entry.active=active;
+      if(entry.pending&&rendered) entry.baked=true;
+      entry.pending=active&&!entry.baked;
+      if(entry.pending) renderer.shadowMap.needsUpdate=true;
     }
   };
 }
 
-export function makeWorld(scene, maps, interactiveRenderer) {
+export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=>{}) {
   const mat=materials(maps);
   const ambient=new THREE.HemisphereLight('#9baccc','#786352',1.06);
   const moon=new THREE.DirectionalLight('#b0bcd2',1.21);
@@ -266,7 +282,8 @@ export function makeWorld(scene, maps, interactiveRenderer) {
   const centre=group(scene,'宜昌主城夜游');
   let avenue;
   const city=group(centre,'宜昌两岸与磨基山');
-  const {breeze,setDusk,centralPark}=buildCity(city,mat,maps);
+  const {breeze,setDusk,centralPark}=await buildCity(city,mat,maps,checkpoint);
+  await checkpoint(4,'搭建镇江阁与夷陵长江大桥');
   const pavilion=group(centre,'镇江阁');
   pavilion.position.set(-3,pathY,7);
   pavilion.rotation.y=Math.PI-.48;
@@ -304,6 +321,7 @@ export function makeWorld(scene, maps, interactiveRenderer) {
     const x=THREE.MathUtils.euclideanModulo(t*5980+sign*time*(8.8+((i%9)*.33)),5980)-1270;
     return [x,pathY-.08,road(x)+sign*(3.1+(lane%2)*4.0),-Math.atan2(road(x+2)-road(x-2),4)+(sign<0?Math.PI:0)];
   });
+  await checkpoint(5,'布置游船和街道车流');
   const animatePeople=walkers(centre,mat);
   const boat=buildBoat(centre,mat);
   const moored=buildBoat(city,mat);
@@ -327,8 +345,11 @@ export function makeWorld(scene, maps, interactiveRenderer) {
   // Interactive visitors can jump from the landing page to any avenue stop.
   // Construct that geometry once while the opening view is being prepared.
   if(interactiveRenderer) {
+    await checkpoint(6,'连接沿江大道十二站');
     avenue=buildAvenue(scene,mat,maps,addTraffic);
     avenue.root.visible=false;
+    centre.matrixAutoUpdate=false;
+    for(const fixed of [city,bridge,pavilion]) fixLocalTransforms(fixed);
   }
   const selectLights=interactiveRenderer?prepareTourLights(scene,interactiveRenderer):null;
   function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime, avenueDistance}, river) {

@@ -316,13 +316,17 @@ function waterfront(parent, mat) {
   });
 }
 
-export function buildCity(root, mat, maps) {
+export async function buildCity(root, mat, maps, checkpoint) {
   const centralPark=group(root,'主城精细地形与滨江公园');
+  await checkpoint(0,'建立两岸地形');
   const {ground,setTerrainDusk,mojiLighting}=buildTerrain(centralPark,{left,max,north,south,pathY});
   waterfront(centralPark, mat);
+  await checkpoint(1,'铺设滨江公园和步道');
   buildPromenade(centralPark,mat,maps,{left,max,north,park,pathY,bankHeight});
   const setWalkDusk=buildWalkingShore(centralPark,mat,{pathY,road,north,park,bankHeight,walkGround,strip});
+  await checkpoint(2,'搭建两岸楼群和窗灯');
   const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight,walkGround,road});
+  await checkpoint(3,'布置沿岸林带');
   const breeze=buildVegetation(centralPark,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
   const setDusk=(dusk,time,mojiColors)=>{
     setTerrainDusk(dusk,time,mojiColors);

@@ -69,7 +69,7 @@ export function addSky(scene, photograph) {
   sky.renderOrder = -100;
   sky.frustumCulled = false;
   scene.add(sky);
-  return material.uniforms.dusk;
+  return {dusk:material.uniforms.dusk,mesh:sky};
 }
 
 export function addRiver(scene, renderer) {

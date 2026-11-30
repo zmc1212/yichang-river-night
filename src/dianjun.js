@@ -348,7 +348,7 @@ function parkLandmarks(parent,mat,mats,ground,railLight) {
 export function buildDianjun(parent,mat,mats,ground) {
   const town=group(parent,'点军南岸 · 磨基山与五陇');
   const solid=group(town,'住宅屋面、街道与转播塔');
-  const meshDraft=facadeMesh(town);
+  const meshDraft=facadeMesh(town,300);
   const roof=mat('点军屋檐暖白灯','#e9b17b',{emissive:'#ffbf74',emissiveIntensity:2.65});
   const coolRoof=mat('点军檐口白光','#e1ceb0',{emissive:'#ffedd0',emissiveIntensity:.96});
   const limestone=mats.limestone.clone();

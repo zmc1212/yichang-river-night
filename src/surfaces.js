@@ -27,7 +27,7 @@ import asphaltNormalUrl from '../assets/materials/asphalt-n.jpg';
 import asphaltRoughnessUrl from '../assets/materials/asphalt-r.jpg';
 import skyUrl from '../assets/materials/sky.hdr';
 
-export async function loadSurfaces() {
+export async function loadSurfaces(onDecoded=()=>{}) {
   const loader = new THREE.TextureLoader();
   const sources = {
     facade: [facadeUrl, true, false],
@@ -56,17 +56,20 @@ export async function loadSurfaces() {
     asphaltNormal: [asphaltNormalUrl, false, true],
     asphaltRoughness: [asphaltRoughnessUrl, false, true],
   };
+  const total=Object.keys(sources).length+1;
+  let decoded=0;
+  const complete=pair=>{ onDecoded(++decoded,total); return pair; };
   const textures = Object.entries(sources).map(async ([name, [uri, color, wraps]]) => {
     const map = await loader.loadAsync(uri);
     map.name = name;
     if (color) map.colorSpace = THREE.SRGBColorSpace;
     if (wraps) map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.anisotropy = 8;
-    return [name, map];
+    return complete([name, map]);
   });
   const sky = new RGBELoader().loadAsync(skyUrl).then(map=>{
     map.wrapS=THREE.RepeatWrapping;
-    return ['sky',map];
+    return complete(['sky',map]);
   });
   const maps=await Promise.all([...textures,sky]);
   return Object.fromEntries(maps);

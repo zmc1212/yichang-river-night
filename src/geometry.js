@@ -20,6 +20,15 @@ export function group(parent, name) {
   return result;
 }
 
+// Static architecture can keep its local matrices while its materials animate.
+// Three still propagates changes to a parent transform.
+export function fixLocalTransforms(root) {
+  root.traverse(node=>{
+    node.updateMatrix();
+    node.matrixAutoUpdate=false;
+  });
+}
+
 export function texture(width, height, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = width;

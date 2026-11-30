@@ -4,6 +4,11 @@ import {craneSite,reachView} from './zhongnan-layout.js';
 
 export const avenueLength=data.length;
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
+const tangents=data.route.map((_,index)=>{
+  const before=data.route[Math.max(0,index-1)], after=data.route[Math.min(data.route.length-1,index+1)];
+  const dx=after[0]-before[0], dz=after[1]-before[1], length=Math.hypot(dx,dz);
+  return [dx/length,dz/length];
+});
 
 // Distance is measured along the road. The positive normal always faces the Yangtze,
 // including the upstream bend where longitude alone would reverse the route.
@@ -12,12 +17,7 @@ export function avenueSection(distance) {
   const i=Math.min(Math.floor(s/data.step),data.route.length-2);
   const a=data.route[i],b=data.route[i+1];
   const fraction=(s-i*data.step)/Math.min(data.step,avenueLength-i*data.step);
-  const tangent=index=>{
-    const before=data.route[Math.max(0,index-1)],after=data.route[Math.min(data.route.length-1,index+1)];
-    const dx=after[0]-before[0],dz=after[1]-before[1],length=Math.hypot(dx,dz);
-    return [dx/length,dz/length];
-  };
-  const ta=tangent(i),tb=tangent(i+1);
+  const ta=tangents[i],tb=tangents[i+1];
   const dx=lerp(ta[0],tb[0],fraction),dz=lerp(ta[1],tb[1],fraction),length=Math.hypot(dx,dz);
   return {x:lerp(a[0],b[0],fraction),z:lerp(a[1],b[1],fraction),tx:dx/length,tz:dz/length,
     bank:lerp(a[2],b[2],fraction),riverX:lerp(a[3],b[3],fraction),riverZ:lerp(a[4],b[4],fraction)};

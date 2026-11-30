@@ -21,12 +21,19 @@ export function walls(outline, riverSide = 1) {
   });
 }
 
-export function facadeMesh(parent) {
-  const batches = new Map();
+export function facadeMesh(parent,cellSize=0) {
+  const active = new Map(), batches = [];
 
   function quad(material, a, b, c, d, [u0,v0,u1,v1]=fullUV) {
-    if (!batches.has(material)) batches.set(material,{positions:[], indices:[], uv:[]});
-    const {positions,indices,uv} = batches.get(material);
+    const key=cellSize?`${material.id}/${Math.floor(a[0]/cellSize)}/${Math.floor(a[2]/cellSize)}`:material.id;
+    let batch=active.get(key);
+    // Keep one facade sector within 16-bit indices, even for dense balcony reveals.
+    if(!batch||batch.positions.length>=65532*3) {
+      batch={material,positions:[],indices:[],uv:[]};
+      active.set(key,batch);
+      batches.push(batch);
+    }
+    const {positions,indices,uv} = batch;
     const first = positions.length/3;
     positions.push(...a,...b,...c,...d);
     uv.push(u0,v0,u1,v0,u1,v1,u0,v1);
@@ -53,7 +60,7 @@ export function facadeMesh(parent) {
   }
 
   function flush() {
-    for (const [material,{positions,indices,uv}] of batches) {
+    for (const {material,positions,indices,uv} of batches) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
       geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));

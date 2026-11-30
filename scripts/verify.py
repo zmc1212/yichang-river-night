@@ -37,9 +37,61 @@ def ready(page, address):
     page.on("console", lambda message: issues.append(message.text) if message.type == "error" else None)
     page.on("requestfailed", lambda request: issues.append(f"{request.url}: {request.failure}")
             if request.resource_type != "media" else None)
+    page.add_init_script("""(() => {
+      const samples = window.loadSamples = [];
+      function paint() {
+        const bar = document.getElementById('loadProgress');
+        if (bar && !document.getElementById('loading').hidden) {
+          const sample = [bar.getAttribute('value'), document.getElementById('loadStatus').textContent,
+                          document.getElementById('loadDetail').textContent];
+          samples.push(sample);
+        }
+        if (!document.body?.dataset.ready) requestAnimationFrame(paint);
+      }
+      requestAnimationFrame(paint);
+    })()""")
     page.goto(address, wait_until="load")
-    page.wait_for_function("window.riverNight?.frame().ready")
+    page.wait_for_function("window.riverNight?.frame().ready", timeout=90000)
+    samples = page.evaluate("loadSamples")
+    values = [int(value) for value, _, _ in samples if value is not None]
+    assert values == sorted(values) and len(set(values)) >= 10 and values[-1] == 100, samples
+    assert any(label == "搭建两岸楼群和窗灯" for _, label, _ in samples)
+    assert any("38 / 38 个视角" in detail for _, _, detail in samples), samples[-10:]
+    assert page.locator("#loading").is_hidden()
+    assert page.locator("#stage").get_attribute("aria-busy") == "false"
+    assert not page.locator("#stage").evaluate("stage => stage.inert")
     return issues
+
+
+def check_load_recovery(browser, address):
+    page = browser.new_page(viewport={"width": 1100, "height": 720})
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    bundle = "**/assets/night.js"
+    page.route(bundle, lambda route: route.abort())
+    page.goto(address + "?view=avenue&stop=xiling&from=river")
+    retry = page.get_by_role("button", name="重新加载")
+    retry.wait_for()
+    assert page.locator("#loadProgress").is_hidden()
+    page.unroute(bundle)
+    retry.click()
+    page.wait_for_function("window.riverNight?.frame().ready", timeout=90000)
+    before = page.evaluate("riverNight.frame()")
+    assert before["avenueRiver"] and before["walkDistance"] == 2948
+    page.evaluate("""() => {
+      window.testDevice = document.getElementById('view').getContext('webgl2').getExtension('WEBGL_lose_context');
+      testDevice.loseContext();
+    }""")
+    retry.wait_for()
+    assert not page.evaluate("riverNight.frame().ready")
+    page.evaluate("testDevice.restoreContext()")
+    page.wait_for_function("riverNight.frame().ready", timeout=90000)
+    after = page.evaluate("riverNight.frame()")
+    assert after["avenueRiver"] and after["walkDistance"] == before["walkDistance"]
+    assert math.dist(before["camera"], after["camera"]) < .02 and page.locator("#loading").is_hidden()
+    assert page.locator("#loadProgress").get_attribute("value") == "100"
+    assert not errors, errors
+    page.close()
 
 
 def screen_point(frame, viewport, point):
@@ -162,6 +214,7 @@ def check_avenue(page, address, name, touch=False):
     stops = page.locator("#walk-stops button")
     assert stops.all_text_contents() == ["葛洲坝", "至喜桥", "西陵一路", "和平公园", "九码头", "宜港吊机",
                                          "天然塔", "铁路桥", "柏临河口", "伍家岗桥", "灯塔广场", "公路大桥"]
+    track_shader_links(page)
     length = float(slider.get_attribute("max"))
     assert 22800 < length < 22860 and "22.82" in page.locator("#walk-distance").inner_text()
     if touch:
@@ -176,6 +229,11 @@ def check_avenue(page, address, name, touch=False):
         page.wait_for_function("riverNight.frame().walkDistance>1600.15")
         page.keyboard.up("w")
     marks = json.loads((BASE / "src/avenue.json").read_text(encoding="utf-8"))["marks"]
+    for label in ("公路大桥", "西陵一路", "葛洲坝", "西陵一路"):
+        button = stops.get_by_text(label, exact=True)
+        button.tap() if touch else button.click()
+    assert shore_frame(page, "walktour")["walkDistance"] == 2948
+    assert page.evaluate("window.stationShaderLinks") == 0
     page.locator('[data-avenue-side="land"]').click()
     for label, (x,z), height in [("宜港吊机", (4833,-803), 20), ("天然塔", marks["1058306288"], 29),
                                  ("灯塔广场", marks["9776555283"], 22)]:
@@ -266,14 +324,17 @@ def check_zhongnan(page,address,touch):
     check_yangcha_interaction(page,touch)
 
 
-def check_yangcha_interaction(page, touch):
-    # Linking a new lighting variant on the first click used to stall the whole page.
+def track_shader_links(page):
     page.evaluate("""() => {
         const gl = document.querySelector('#view').getContext('webgl2');
         const link = gl.linkProgram.bind(gl);
         window.stationShaderLinks = 0;
         gl.linkProgram = program => { window.stationShaderLinks++; return link(program); };
     }""")
+
+
+def check_yangcha_interaction(page, touch):
+    track_shader_links(page)
     stops = page.locator("#walk-stops")
     for label in ("江豚乐园", "杨岔路"):
         button = stops.get_by_role("button", name=label, exact=True)
@@ -685,6 +746,8 @@ def main():
                        check_desktop(browser, entry, "http", "--film" in sys.argv)]
             check_mobile(browser, entry)
             results.append("mobile-390")
+            check_load_recovery(browser, entry)
+            results.append("loading-retry-and-restore")
             if "--film" in sys.argv:
                 for address in (web, (ROOT / "index.html").as_uri()):
                     hub = browser.new_page()

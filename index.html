@@ -8,10 +8,9 @@
   <title>宜昌 · 长江夜航</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
-  <script defer src="assets/night.js" onerror="document.getElementById('loadStatus').textContent='入口文件加载失败。请保留 assets 目录，或运行 npm run build。'"></script>
 </head>
 <body>
-  <main id="stage" aria-label="宜昌长江夜游三维场景">
+  <main id="stage" aria-label="宜昌长江夜游三维场景" aria-busy="true" inert>
     <canvas id="view" aria-label="可拖动转向的三维视野"></canvas>
     <div class="veil" aria-hidden="true"></div>
 
@@ -117,7 +116,15 @@
     <p id="toast" class="toast" role="status" hidden></p>
   </main>
 
-  <div id="loading" class="loading"><div class="load-line" aria-hidden="true"></div><span id="loadStatus" role="status">正在载入江岸与灯光…</span></div>
+  <div id="loading" class="loading">
+    <div class="load-panel">
+      <div class="load-title"><span class="route-icon" aria-hidden="true"><i></i></span>宜昌 · 长江夜航</div>
+      <div class="load-row"><span id="loadStatus" role="status">正在读取场景程序</span><span id="loadValue" aria-hidden="true"></span></div>
+      <progress id="loadProgress" max="100" aria-label="场景加载进度"></progress>
+      <div id="loadDetail" class="load-detail" aria-hidden="true"></div>
+      <button type="button" class="load-retry" onclick="location.reload()">重新加载</button>
+    </div>
+  </div>
   <noscript><p class="loading">请启用 JavaScript，再打开夜游场景。</p></noscript>
 
   <dialog id="source-dialog" class="modal">
@@ -151,5 +158,6 @@
     <video id="film-player" controls playsinline preload="metadata"></video>
     <p id="film-status" role="status" hidden>无法读取成片。请确认工作区的 video-series 目录中有本集 MP4。</p>
   </dialog>
+  <script defer src="assets/night.js" onerror="document.getElementById('loading').dataset.state='error';document.getElementById('stage').setAttribute('aria-busy','false');document.getElementById('loadStatus').textContent='场景程序加载失败，请检查 assets/night.js 后重试。'"></script>
 </body>
 </html>

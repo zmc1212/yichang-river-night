@@ -6,7 +6,7 @@ import { buildAvenueBridges } from './avenue-bridges.js';
 import { buildRiverside } from './avenue-riverside.js';
 import {canalGap,craneSite} from './zhongnan-layout.js';
 import {buildZhongnan} from './zhongnan-waterfront.js';
-import { batchStatic, beam, box, group, instances, instancesByCell, mesh, randomFrom, texture } from './geometry.js';
+import { batchStatic, beam, box, fixLocalTransforms, group, instances, instancesByCell, mesh, randomFrom, texture } from './geometry.js';
 import data from './avenue.json';
 
 const grade=9.35;
@@ -259,17 +259,28 @@ export function buildAvenue(parent,mat,maps,addTraffic) {
     boulevard(piece,m,rows,inlet);
     batchStatic(piece);
     streetscape(piece,m,a,b,inlet);
+    fixLocalTransforms(piece);
     chunks.push({piece,a,b});
   }
   sportsCourt(root,mat,m);tunnelEnds(root,m);
   const animateBoats=buildRiverside(root,mat,m);
   const updateZhongnan=buildZhongnan(root,mat,m);
+  root.matrixAutoUpdate=false;
+  fixLocalTransforms(terrain);
+  let lastDistance,lastDusk;
   return {root,update(distance,dusk,time) {
-    terrain.visible=distance<coreStart||distance>coreEnd;
-    for(const {piece,a,b} of chunks) piece.visible=distance>a-3600&&distance<b+3600;
-    animated(time);animateBoats(time);updateBlocks(dusk);updateBridges(dusk);updateLandmarks(dusk,distance);
+    if(distance!==lastDistance) {
+      terrain.visible=distance<coreStart||distance>coreEnd;
+      for(const {piece,a,b} of chunks) piece.visible=distance>a-3600&&distance<b+3600;
+    }
+    if(dusk!==lastDusk) {
+      updateBlocks(dusk);updateBridges(dusk);
+      m.bank.emissiveIntensity=.49-.40*dusk;
+      m.pool.opacity=.75*(1-.93*dusk);m.lamp.emissiveIntensity=2.75*(1-.90*dusk);
+    }
+    if(distance!==lastDistance||dusk!==lastDusk) updateLandmarks(dusk,distance);
+    lastDistance=distance;lastDusk=dusk;
+    animated(time);animateBoats(time);
     updateZhongnan(distance,dusk,time);
-    m.bank.emissiveIntensity=.49-.40*dusk;
-    m.pool.opacity=.75*(1-.93*dusk);m.lamp.emissiveIntensity=2.75*(1-.90*dusk);
   }};
 }

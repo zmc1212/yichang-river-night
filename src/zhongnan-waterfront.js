@@ -3,7 +3,7 @@ import data from './avenue.json';
 import {across,avenueSection,fromWater} from './avenue-layout.js';
 import {canalGap,reachStart,reachEnd} from './zhongnan-layout.js';
 import {buildPlayground} from './zhongnan-playground.js';
-import {batchStatic,beam,box,cylinder,grid,group,instances,lettering,mesh,orb,randomFrom,TAU,texture,tube} from './geometry.js';
+import {batchStatic,beam,box,cylinder,fixLocalTransforms,grid,group,instances,lettering,mesh,orb,randomFrom,TAU,texture,tube} from './geometry.js';
 
 const {clamp,lerp}=THREE.MathUtils;
 const floor=9.35;
@@ -365,6 +365,7 @@ export function buildZhongnan(parent,mat,avenue) {
   const playLight=new THREE.SpotLight('#fae8c5',398,43,.80,.90,2);
   playLight.position.set(4725,18.4,-765);playLight.target.position.set(4720,12.8,-779);
   node.add(playLight,playLight.target);
+  fixLocalTransforms(node);
   return (distance,dusk,time)=>{
     node.visible=distance>reachStart-850&&distance<reachEnd+1100;
     m.led.emissiveIntensity=1.85-1.51*dusk;m.ivory.emissiveIntensity=.30-.22*dusk;
