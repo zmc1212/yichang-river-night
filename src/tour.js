@@ -117,10 +117,10 @@ export function pavilionView(aspect) {
 
 export function southBankView(aspect) {
   const wide=clamp((aspect-.82)/.89,0,1);
-  const halfWidth=Math.tan(THREE.MathUtils.degToRad(lerp(23.4,23.1,wide))*.5);
+  const halfWidth=Math.tan(THREE.MathUtils.degToRad(lerp(23.4,42.78,wide))*.5);
   return {
-    eye:[3480,274,-1285],
-    target:[2861,lerp(111,104,wide),-222],
+    eye:vector([3480,274,-1285],[3630,278,-940],wide),
+    target:vector([2861,111,-222],[2762,118,-127],wide),
     horizontalFov:THREE.MathUtils.radToDeg(2*Math.atan(halfWidth*Math.max(1,aspect/(16/9)))),
     fogDensity:.000164,
   };

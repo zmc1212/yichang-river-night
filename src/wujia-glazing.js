@@ -125,10 +125,13 @@ export function officeWindows(count, levels, random, usage, hotelFloor=Infinity)
   });
 }
 
-function ifcFacadeLights(dusk,clock) {
+function mediaFacade(dusk,clock,{
+  name, strips=1, stripWidth=.22, strength=1, cyan=[.026,.095,.64], bright=[.087,.35,.91],
+}) {
   return new ShaderMaterial({
-    name:'宜昌国际广场竖向媒体灯带',transparent:true,depthWrite:false,blending:AdditiveBlending,
-    uniforms:{dusk,clock,stripsAround:{value:1}},
+    name,transparent:true,depthWrite:false,blending:AdditiveBlending,
+    uniforms:{dusk,clock,stripsAround:{value:strips},stripWidth:{value:stripWidth},strength:{value:strength},
+      deepColor:{value:new Color(...cyan)},brightColor:{value:new Color(...bright)}},
     vertexShader:`
       varying vec2 led;
       varying vec3 worldPoint;
@@ -143,10 +146,14 @@ function ifcFacadeLights(dusk,clock) {
       uniform float dusk;
       uniform float clock;
       uniform float stripsAround;
+      uniform float stripWidth;
+      uniform float strength;
+      uniform vec3 deepColor;
+      uniform vec3 brightColor;
       varying vec2 led;
       varying vec3 worldPoint;
       float litWidth(float x) {
-        return floor(x)*.22+clamp(fract(x)-.39,0.,.22);
+        return floor(x)*stripWidth+clamp(fract(x)-(.5-stripWidth*.5),0.,stripWidth);
       }
       void main() {
         // Average each strip over the pixel footprint to keep far-off strips from sparkling.
@@ -161,10 +168,10 @@ function ifcFacadeLights(dusk,clock) {
         float lane=.73+.27*cos(floor(led.x)*1.798+.47);
         float throat=.35+.65*smoothstep(.015,.16,led.y);
         float falloff=exp(-length(worldPoint-cameraPosition)*.00018);
-        vec3 cool=mix(vec3(.026,.095,.64),vec3(.087,.35,.91),current);
+        vec3 cool=mix(deepColor,brightColor,current);
         cool+=vec3(.30,.38,.20)*crest*(.27+.73*second);
         float outputLevel=(.53+.76*current+.23*crest)*coverage*lane*throat*falloff*(1.-.985*dusk);
-        gl_FragColor=vec4(cool*1.65,outputLevel);
+        gl_FragColor=vec4(cool*1.65,outputLevel*strength);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -270,8 +277,8 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
   }
 
   return {
-    wanda:pane('万达银灰自洁玻璃','#293741','#879ba7',.33,2.28,1.20),
-    wandaSide:pane('万达烟灰侧向玻璃','#1e2a33','#738795',.37,1.53,1.08),
+    wanda:pane('万达银灰自洁玻璃','#354551','#879ba7',.33,2.28,1.42),
+    wandaSide:pane('万达烟灰侧向玻璃','#293b47','#738795',.37,1.53,1.23),
     wandaSpandrel:pane('万达背漆层间玻璃','#202d34','#5c7485',.46,.75,1.20),
     wandaSash:pane('万达开启扇玻璃','#304049','#8c9e9f',.28,1.13,1.57),
     hotel:pane('皇冠假日客房玻璃','#222c32','#75828a',.32,2.58,.98),
@@ -280,7 +287,9 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
     ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#597b97',.25,1.48,1.00),
     ifcSpandrel:pane('国际广场深蓝层间玻璃','#152632','#577a9c',.36,.80,1.08),
     ifcBalcony:pane('国际广场住宅阳台后窗','#263640','#68869e',.31,1.46,1.10),
-    ifcMedia:ifcFacadeLights(dusk,clock),
+    wandaMedia:mediaFacade(dusk,clock,{name:'万达三座写字楼竖向媒体灯带',strips:78,stripWidth:.144,strength:.69,
+      cyan:[.042,.115,.52],bright:[.17,.41,.76]}),
+    ifcMedia:mediaFacade(dusk,clock,{name:'宜昌国际广场竖向媒体灯带'}),
     update(duskValue,time) { dusk.value=duskValue; clock.value=time; },
   };
 }

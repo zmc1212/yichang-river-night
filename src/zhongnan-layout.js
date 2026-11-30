@@ -6,7 +6,7 @@ export const craneSite={x:4833,z:-803,distance:8016};
 export const canalGap=[7651,7744];
 export const reachStops=[
   {key:'wanda',short:'万达',title:'万达广场 · 临江起点',distance:6900,
-    eye:[3794,12,-616],look:[3679,38,-701],riverLook:[3740,39,-713],offshore:199,landFov:57,
+    eye:[3794,12,-616],look:[3679,38,-701],riverLook:[3709,42,-709],offshore:224,landFov:57,waterWidth:54,
     note:'从万达临江广场出发，顺长江往下游走到中南路口。'},
   {key:'gangyao',short:'港窑路',title:'港窑路口 · 运河上游',distance:7536,
     eye:[4366,11.5,-737],look:[4345,14,-767],riverLook:[4447,17,-763],offshore:101,along:-38,waterFov:35,
@@ -14,6 +14,9 @@ export const reachStops=[
   {key:'taiping',short:'太平桥',title:'太平桥 · 运河入江口',distance:7667,
     eye:[4483,11.53,-740.3],look:[4511,13.2,-752.1],riverLook:[4506,13,-752],offshore:64,along:63,waterFov:30,
     note:'沿江步道在河口分成两弯，从白色钢拱下跨过运河。大道车桥在它后方。'},
+  {key:'fujiang',short:'福江铭座',title:'福江铭座 · 廊桥水岸',distance:7760,
+    eye:[4636,11.42,-752],look:[4611,65,-869],riverLook:[4725,65,-870],offshore:252,along:67,landFov:59,waterWidth:65,
+    note:'江上能看到福江铭座的弧形幕墙，以及下游廊桥水岸的连排阳台。'},
   {key:'playground',short:'江豚乐园',title:'宜港滨江公园 · 江豚乐园',distance:7906,
     eye:[4718.5,11.43,-756.8],look:[4721.4,12.63,-779],riverLook:[4722,13.5,-780],offshore:18,along:13,waterFov:25,
     note:'水帘从蓝色尾鳍落进浅池，江豚头部的开口接着银色滑梯。草坡后是环形连廊。'},
@@ -21,11 +24,11 @@ export const reachStops=[
     eye:[4799,12.3,-768],look:[craneSite.x,20,craneSite.z],riverLook:[4831,22,-803],offshore:57,along:56,waterFov:31,
     note:'过乐园后，黄色龙门吊立在草坪边。两道钢轨、驾驶室和吊梁是旧码头留下的轮廓。'},
   {key:'yangcha',short:'杨岔路',title:'杨岔路 · 滨江林荫广场',distance:8476,
-    eye:[5277.5,11.45,-815.4],look:[5270,10.28,-790],riverLook:[5079,11,-704],offshore:179,along:-138,waterFov:40,landFov:56,
+    eye:[5277.5,11.45,-815.4],look:[5270,10.28,-790],riverLook:[5079,11,-704],offshore:179,along:-138,waterFov:40,landFov:56,waterWidth:66,
     note:'在街口看圆形广场的放射状石带，树阵向路口敞开。切到江上，两条引桥分头接上游的长趸台。'},
   {key:'zhongnan',short:'中南路',title:'中南路口 · 滨江花坡',distance:9092,
-    eye:[5918.5,11.35,-773],look:[5871,10.5,-766],riverLook:[5821,28,-835],offshore:172,landFov:54,
-    note:'粉黛乱子草沿护坡铺开，临水踏步正对中南路口的小广场，三栋临街高楼映在江面。'},
+    eye:[5918.5,11.35,-773],look:[5871,10.5,-766],riverLook:[5821,28,-835],offshore:172,landFov:54,waterWidth:56,
+    note:'粉黛花坡对面，从上游到下游依次是首信财富中心、泰江金悦府和九州方园。'},
 ];
 export const reachStart=reachStops[0].distance,reachEnd=reachStops.at(-1).distance;
 
@@ -58,7 +61,7 @@ export function reachView(distance,section,fromRiver,aspect) {
     const along=(near.along??0)*w;
     const eye=[x-section.tz*offset+section.tx*along,7.6,section.z+section.tx*offset+section.tz*along];
     const target=[x+section.tz*33,25,section.z-section.tx*33];
-    const fov=lerp(43,near.waterFov??39,w),width=near.key==='zhongnan'?56:near.key==='wanda'?54:near.key==='yangcha'?66:41;
+    const fov=lerp(43,near.waterFov??39,w),width=near.waterWidth??41;
     return {eye,target:target.map((v,k)=>lerp(v,near.riverLook[k],w)),fov,
       horizontalFov:waterfrontFov(aspect,fov,lerp(38,width,w)),near:.36,fogDensity:.00038};
   }

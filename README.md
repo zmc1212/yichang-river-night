@@ -1,10 +1,12 @@
 # 宜昌 · 长江夜航
 
-通过 [index.html](index.html) 进入夜游，拖动画面转头。站点可以在镇江阁、滨江步道、长江夜航、夷陵长江大桥之间跳转，也能沿江步行、坐船或切换航拍。点右上角可切黄昏、开关环境声和保存照片。
+[打开 GitHub Pages 线上版](https://zmc1212.github.io/yichang-river-night/)。推送 `main` 后，GitHub Actions 会重新构建并发布网页。
+
+通过 [index.html](index.html) 打开首页，可在右上直接选机位或收起缩略图。进景时默认全屏观景，拖动画面转头。移动鼠标、按 Tab 或触屏点画面可唤醒操作，空闲约 3 秒淡出。页顶可切长江夜游、沿江大道全线、万达至镇江阁和万达至中南路，也可切黄昏、开关环境声和保存照片。底部可播放夜游、跳到沿途站点，或打开「机位直达」。
 
 打开 [万达至镇江阁步行路线](index.html?view=walk)，可从九码头一路经过桥头和老城。点击沿途地标或拖动底部里程条切换位置，按 W/S 或屏幕箭头前进、后退。
 
-首页的「沿江大道全线」从葛洲坝走到宜昌长江公路大桥。拖动里程条可停在两站之间，点下方地名可直接到现场。左上角能在同一里程切换「岸上步行」和「江上看岸」，从江面可看沿岸楼群、码头和灯影。 [全线起点](index.html?view=avenue) · [江上看宜港老码头](index.html?view=avenue&stop=crane&from=river) · [古塔公园](index.html?view=avenue&stop=tower) · [磨盘溪灯塔](index.html?view=avenue&stop=lighthouse)
+「沿江大道全线」从葛洲坝走到宜昌长江公路大桥。拖动里程条可停在两站之间，点下方地名可直接到现场。左上角能在同一里程切换「岸上步行」和「江上看岸」，从江面可看沿岸楼群、码头和灯影。在同一页面内切回全线，会接着上次的里程和岸上或江上视角。 [全线起点](index.html?view=avenue) · [江上看宜港老码头](index.html?view=avenue&stop=crane&from=river) · [古塔公园](index.html?view=avenue&stop=tower) · [磨盘溪灯塔](index.html?view=avenue&stop=lighthouse)
 
 在镇江阁点「阁灯」，可从江上看金色檐口、楼体光纹和水面倒影。步行抵达终点后点「进广场看阁灯」，可从牌楼旁看回廊、格扇和台阶。 [江上看阁灯](index.html?view=pavilion) · [广场近看](index.html?view=walk&stop=pavilion&detail=show)
 
@@ -82,7 +84,9 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 ## 江北主城
 
 - 「夷陵大桥 → 北岸」从长江下游看向伍家岗。九码头按实拍还原玻璃大厅、出挑木肋屋面和钟楼照明，后方住宅用挑出的楼板和玻璃栏板表现转角阳台。 [极目新闻九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html) · [三峡旅游集团港站资料](https://www.sxykzxgw.cn/stxh/3.html)
-- 万达临江面以银灰竖框、暖白收边和分组亮窗建立三栋写字楼的轮廓，裙房的入口、影城招牌和受光石材按外景照片分布。皇冠假日酒店用较深的石材窗套、零散客房暖光和吊杆雨棚区分。宜昌国际广场主塔在弧形幕墙上布置缓慢流动的冷色竖灯，设备层保留狭长格栅，裙房退台和两座住宅的阳台保留横向灯线，灯光随江面实时反射。楼座轮廓和沿江大道双向车道来自 OpenStreetMap，局部构造、亮窗位置和灯光编排按实拍估算。 [皇冠假日外景照片](https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail/photos-tours) · [宜昌国际广场设计方资料](http://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [国际广场媒体立面实拍](https://m.thepaper.cn/newsDetail_forward_14212228)
+- 伍家岗万达 1 号门正对三峡游客中心。临江面按两处 720 云全景和伍家岗商务楼宇导图核对，西端为石阶和双层门框，中段是橙红横肋与深色腰带，往下游接孔雀蓝玻璃和影城段。三座写字楼按全景中的浅色转角和分组竖框细化。720 云作品的平台更新时间为 2021 年 11 月 12 日，拍摄日期未标注。 [720 云沿江空中机位](https://www.720yun.com/t/29vktw29g2l?scene_id=72407837) · [720 云地面机位](https://www.720yun.com/t/29vktw29g2l?scene_id=72407834) · [伍家岗商务楼宇导图](https://df21wknb5.wasee.com/wt/df21wknb5) · [宜昌文旅门位资料](https://www.sina.cn/news/detail/5230012687191932.html)
+- 三座写字楼媒体灯的颜色和竖线依据 2026 年 10 月 20 日刊发的隔江夜景，灯光编排和立面尺寸按画面估算。2026 年 9 月底原沃尔玛所在的负一层改造为江屿集与盒马，现有模型已更新旧招牌。后续核对项包括换新后的外部店招、背街立面和未入镜的细部。 [看临江 1 号门](index.html?view=walk&stop=wanda&detail=front) · [江上看万达全景](index.html?view=avenue&section=wanda-zhongnan&stop=wanda&from=river) · [中新网·伍家岗夜景](https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm) · [项目方改造记录](https://m.winshang.com/news742540.html) · [影城运营方资料](https://www.ruyifilm.com/gywm/yclb/hzdq/hbs/0d92bb70965d11e982dc005056835733.html)
+- 皇冠假日酒店用石材窗套、客房暖光和吊杆雨棚区分。宜昌国际广场主塔在弧形幕墙上布置冷色竖灯，设备层有狭长格栅，两座住宅的阳台有横向灯线。楼座轮廓和沿江大道双向车道来自 OpenStreetMap。 [皇冠假日外景照片](https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail/photos-tours) · [宜昌国际广场设计方资料](http://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [国际广场媒体立面实拍](https://m.thepaper.cn/newsDetail_forward_14212228)
 - [隔江看江北主城](index.html?view=north)能看到三组不同疏密的写字楼亮窗、宜昌国际广场玻璃反光与沿江大道商铺檐下的暖灯。路面补了分隔线、铺装和港站到商场的分段街灯。江面按近岸风浪变化重新采样场景反射，低处街灯和高处冷光有不同的碎亮与暗带。 [九码头夜拍](https://www.ctdsb.net/c1676_202605/2741758.html)
 
 ## 沿江大道全线
@@ -96,9 +100,11 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 
 ## 万达到中南路
 
-- 从万达临江广场到沿江大道与中南路交叉口，大道中心线约 2.19 公里。可连续拖动里程，或选择万达、港窑路、太平桥、江豚乐园、宜港吊机、杨岔路、中南路七个位置。在同一里程切换岸上和江面，夜景、黄昏均可查看。[从万达出发](index.html?view=avenue&section=wanda-zhongnan) · [江上看中南路](index.html?view=avenue&section=wanda-zhongnan&stop=zhongnan&from=river)
+- 从万达临江广场到沿江大道与中南路交叉口，大道中心线约 2.19 公里。可连续拖动里程，或选择万达、港窑路、太平桥、福江铭座、江豚乐园、宜港吊机、杨岔路、中南路八个位置。在同一里程切换岸上和江面，夜景、黄昏均可查看。[从万达出发](index.html?view=avenue&section=wanda-zhongnan) · [江上看福江铭座](index.html?view=avenue&section=wanda-zhongnan&stop=fujiang&from=river) · [江上看中南路](index.html?view=avenue&section=wanda-zhongnan&stop=zhongnan&from=river)
 - 运河在万寿桥下穿过沿江大道，经太平桥汇入长江。绿道、河道和车桥位置取自公开地图，步桥的弯形桥面、白色钢拱、分叉的河口护岸和宜港旧码头平台参照俯视影像建模。江豚滑梯按现场报道补了蓝色分板外壳、银色滑道、尾部水帘和浅池提水器。吊机位于游乐场下游。[宜昌市园林中心·滨江公园改造](https://ylj.yichang.gov.cn/content-43955-959687-1.html) · [湖北日报·江豚乐园现场照片](https://news.hubeidaily.net/pc/771503.html) · [宜昌市政府·宜港滨江公园](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0714/1043364.html)
 - 杨岔路岸上按俯视影像布置圆形石铺、放射状嵌带与九个树池，街道侧留出开口。从江上能同时看到旧码头的双引桥、长趸台和岸上圆端低楼。中南路的粉黛分布在上方花带与临水护坡，临水台阶在两条花带之间。花色取秋季花期，构件尺寸、各户亮窗及倒影亮度按公开影像估算。 [江上看杨岔路](index.html?view=avenue&section=wanda-zhongnan&stop=yangcha&from=river) · [湖北日报·中南路段花坡](https://news.hubeidaily.net/mobile/c_3307942.html) · [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)
+- 福江铭座的弧形幕墙、屋顶格栅及红棕裙房，以及廊桥水岸的阳台线条和灰粉色山墙，取自福江航拍全景。福江的暖白竖线和屋顶两排暖色灯格参照三峡广电 2019 年发布的夜拍。 [福江航拍全景](https://df21wknb5.wasee.com/wt/df21wknb5?def_sid=1649129) · [三峡广电·福江铭座夜景](https://www.cnhubei.com/cmdetail/136394)
+- 中南路三栋按全景和湖北日报 2025 年 6 月发布的完工航拍校形，从上游到下游依次为首信财富中心、泰江金悦府、九州方园。全景拍摄日期未标注，画面中的泰江金悦府仍在施工。楼高、玻璃色泽和夜间亮窗为模型近似。 [首信航拍全景](https://df21wknb5.wasee.com/wt/df21wknb5?def_sid=1649136) · [九州方园航拍全景](https://df21wknb5.wasee.com/wt/df21wknb5?def_sid=1649133) · [湖北日报·泰江金悦府完工航拍](https://news.hubeidaily.net/mobile/c_3922601.html)
 
 ## 万达至镇江阁步行实景
 

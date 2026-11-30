@@ -61,6 +61,14 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 async def timed_click(page, button, mobile):
+    if await page.locator("#stage").get_attribute("data-controls") == "hidden":
+        x, y = (page.viewport_size[key] // 2 for key in ("width", "height"))
+        if mobile:
+            await page.touchscreen.tap(x, y)
+        else:
+            await page.mouse.move(x - 1, y)
+            await page.mouse.move(x, y)
+        await page.locator("#walk-dock").wait_for()
     await button.evaluate("button => routeBench.armClick(button)")
     await (button.tap() if mobile else button.click())
     try:

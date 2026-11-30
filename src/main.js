@@ -13,6 +13,7 @@ import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate
 import { walkLength, walkStation, walkStops } from './walk-layout.js';
 import { avenueLength, avenueStop, avenueStops, avenueView } from './avenue-layout.js';
 import {reachStart,reachEnd,reachStops} from './zhongnan-layout.js';
+import {createImmersiveUI} from './immersive-ui.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
@@ -25,16 +26,23 @@ const stationViews={
   north:{view:northBankView, stop:3, title:'江北主城', note:'九码头、万达广场与宜昌国际广场。'},
   south:{view:southBankView, stop:3, title:'点军南岸', note:'从江北高处看夷陵长江大桥、江面倒影和国华锦都。'},
   moji:{view:mojiView, stop:2, title:'磨基山', note:'隔江看山脊点光、山顶塔灯与临江观景台。'},
+  pier:{view:pierView,stop:3,title:'夷陵桥墩',note:'从水面近看桥墩、检修平台和斜拉索。'},
 };
 const requestedView=query.get('view');
 const openStation=!recording&&Object.prototype.hasOwnProperty.call(stationViews,requestedView)?stationViews[requestedView]:null;
 const openAvenue=!recording&&requestedView==='avenue';
 const openReach=openAvenue&&query.get('section')==='wanda-zhongnan';
 const openWalk=!recording&&(requestedView==='walk'||openAvenue);
+const openHome=!recording&&!openWalk&&!openStation&&requestedView!=='route';
 const openWalkStop=openWalk?(openReach?reachStops:openAvenue?avenueStops:walkStops).find(stop=>stop.key===query.get('stop')):null;
 const requestedDetail=openWalkStop?.detail;
 const openWalkDetail=requestedDetail?.key===query.get('detail')?requestedDetail:null;
+const sceneButtons=[...document.querySelectorAll('[data-scene]')];
+const viewpointButtons=[...document.querySelectorAll('[data-viewpoint]')];
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
+const routeProgress=$('progress');
+const stopProgress=[...stops.map(stop=>stop.mark),1];
+const sliderMarks=[0,321,643,938,1000];
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const mojiColorButtons=[...document.querySelectorAll('[data-moji-color]')];
 const bankButtons=[...document.querySelectorAll('[data-bank]')];
@@ -43,9 +51,16 @@ const bankLabels={
   south:{title:'江心 · 点军南岸',note:'顺着山脊看国华锦都的金色楼冠，桥灯映在右侧江面。'},
 };
 const clamp=THREE.MathUtils.clamp;
+
+function interpolateProgress(value,from,to) {
+  const index=Math.min(from.findLastIndex(mark=>mark<=value),from.length-2);
+  const fraction=(value-from[index])/(from[index+1]-from[index]);
+  return THREE.MathUtils.lerp(to[index],to[index+1],fraction);
+}
+
 const state={
-  progress:openWalk?stops[3].mark:openStation?stops[openStation.stop].mark:0,
-  mode:openWalk?'walktour':openStation?requestedView:'route', playing:false, time:0, dusk:0,
+  progress:openHome||openWalk?stops[3].mark:openStation?stops[openStation.stop].mark:0,
+  mode:openHome?'south':openWalk?'walktour':openStation?requestedView:'route', playing:false, time:0, dusk:0,
   yaw:0, pitch:0, walkX:-47, walkDistance:openWalkStop?.distance??(openReach?reachStart:0), walkDetail:openWalkDetail, boatX:11,
   reach:openReach,
   avenue:openAvenue, avenueRiver:openAvenue&&query.get('from')==='river',
@@ -53,6 +68,7 @@ const state={
 };
 
 async function setup() {
+  const ui=createImmersiveUI(stage,{home:openHome,recording});
   loading.open();
   await loading.step(1,'启动三维渲染');
   const scene=new THREE.Scene();
@@ -68,6 +84,7 @@ async function setup() {
     event.preventDefault();
     generation++;
     ready=false;
+    ui.setReady(false);
     delete document.body.dataset.ready;
     loading.fail('图形设备已暂停，可重新加载场景。');
   });
@@ -223,7 +240,6 @@ async function setup() {
     }
     if(state.mode==='walk') return {...route,...bankView(state.walkX)};
     if(state.mode==='aerial') return {...route,...aerialView(state.progress,camera.aspect)};
-    if(state.mode==='pier') return {...route,...pierView()};
     const shore=stationViews[state.mode];
     if(shore) return {...route,...shore.view(camera.aspect,bankTurn,state.time)};
     if(state.mode==='boat') return {...route,...boatView(state.boatX,state.time,route.channel),boatX:state.boatX};
@@ -259,6 +275,14 @@ async function setup() {
     walkProgress.value=state.walkDistance;
   }
 
+  let lastAvenueView;
+  function rememberAvenueView() {
+    if(state.mode==='walktour'&&state.avenue&&!state.reach) {
+      lastAvenueView={distance:state.walkDistance,fromRiver:state.avenueRiver};
+    }
+  }
+  rememberAvenueView();
+
   function setWalkDistance(distance,resetLook=false) {
     state.walkDistance=clamp(distance,routeStart(),routeEnd());
     if(resetLook||state.walkDetail) {
@@ -266,10 +290,24 @@ async function setup() {
       river.invalidate();
     }
     state.walkDetail=null;
+    rememberAvenueView();
     refreshWalk();
   }
 
+  let previousNightView;
+  function rememberNightView() {
+    if(ui.home||state.mode==='walktour')return;
+    const {mode,progress,yaw,pitch}=state;
+    previousNightView={mode,progress,yaw,pitch};
+  }
+
+  function currentScene() {
+    if(state.mode!=='walktour') return 'night';
+    return state.reach?'reach':state.avenue?'avenue':'walk';
+  }
+
   function enterWalk(avenue=false,fromRiver=false,reach=false,at=0) {
+    rememberNightView();
     state.avenue=avenue;
     state.reach=reach;
     state.avenueRiver=fromRiver;
@@ -280,7 +318,47 @@ async function setup() {
     held.clear();
     setWalkDistance(at,true);
     refresh();
-    walkButtons[0].focus({preventScroll:true});
+  }
+
+  function enterAvenue(reach,savedView) {
+    const onAvenue=state.mode==='walktour'&&state.avenue;
+    const inReach=onAvenue&&state.walkDistance>=reachStart&&state.walkDistance<=reachEnd;
+    const distance=savedView?.distance??(inReach?state.walkDistance:reach?reachStart:0);
+    const fromRiver=savedView?.fromRiver??(onAvenue?state.avenueRiver:state.mode==='banks');
+    enterWalk(true,fromRiver,reach,distance);
+  }
+
+  function selectScene(scene) {
+    if(scene===currentScene()&&!ui.home)return;
+    if(scene==='night') {
+      held.clear();
+      if(previousNightView) {
+        Object.assign(state,previousNightView);
+        state.playing=false;
+        refresh();
+      } else {
+        setStop(0);
+      }
+    } else if(scene==='walk') {
+      enterWalk();
+    } else if(scene==='avenue') {
+      enterAvenue(false,lastAvenueView);
+    } else {
+      enterAvenue(true);
+    }
+    ui.enterScene();
+  }
+
+  function returnHome() {
+    rememberNightView();
+    held.clear();
+    state.mode='south';
+    state.progress=stops[3].mark;
+    state.playing=false;
+    state.yaw=state.pitch=0;
+    ui.showHome();
+    refresh();
+    document.querySelector('.identity').focus({preventScroll:true});
   }
 
   function refresh() {
@@ -297,13 +375,25 @@ async function setup() {
       $('place').textContent=shore?.title??stop.title;
       $('place-note').textContent=shore?.note??stop.sub;
     }
-    $('hint').textContent=state.mode==='walk'?'W / S 移动 · 拖动转头':state.mode==='boat'?'随船前进 · 拖动看两岸':'拖动画面转头 · 方向键切换机位';
-    $('progress').value=Math.round(state.progress*1000);
-    $('progress').setAttribute('aria-valuetext',stop.title);
+    updateRouteProgress();
+    routeProgress.setAttribute('aria-valuetext',stop.title);
     $('play').setAttribute('aria-pressed',String(state.playing));
-    $('play').innerHTML=state.playing?'<span aria-hidden="true">Ⅱ</span> 暂停夜游':'<span aria-hidden="true">▷</span> 自动夜游';
+    const playLabel=state.playing?'暂停夜游':'自动夜游';
+    if($('play-label').textContent!==playLabel) {
+      $('play-label').textContent=playLabel;
+      $('play-icon').setAttribute('href',state.playing?'#icon-pause':'#icon-play');
+    }
     stage.dataset.mode=state.mode;
     stage.dataset.station=String(i);
+    const scene=currentScene();
+    sceneButtons.forEach(button=>{
+      if(button.dataset.scene===scene) button.setAttribute('aria-current','true');
+      else button.removeAttribute('aria-current');
+    });
+    viewpointButtons.forEach(button=>{
+      if(button.dataset.viewpoint===state.mode) button.setAttribute('aria-current','true');
+      else button.removeAttribute('aria-current');
+    });
     $('movement').hidden=state.mode!=='walk'&&!walking;
     $('night-dock').hidden=walking;
     $('walk-dock').hidden=!walking;
@@ -313,19 +403,20 @@ async function setup() {
     $('open-north-walk').hidden=state.mode!=='north';
     $('moji-colors').hidden=state.mode!=='moji';
     $('riverbanks').hidden=state.mode!=='banks';
+    stage.querySelector('.location').classList.toggle('has-controls',walking||['north','moji','banks'].includes(state.mode));
     bankButtons.forEach(button=>button.setAttribute('aria-pressed',String(state.bank===button.dataset.bank)));
     routeButtons.forEach((button,j)=>{
       if(i===j)button.setAttribute('aria-current','location');
       else button.removeAttribute('aria-current');
     });
-    modeButtons.forEach(button=>{
-      const mode=button.dataset.mode;
-      const view=stationViews[mode];
-      if(view) button.hidden=i!==view.stop;
-      else if(mode==='pier') button.hidden=i!==3;
-      button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
-    });
-    document.body.classList.toggle('film-hide-title',state.mode!=='route'||state.progress>.15);
+    modeButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode)));
+  }
+
+  function updateRouteProgress() {
+    const mark=Math.round(interpolateProgress(state.progress,stopProgress,sliderMarks)*2)/2;
+    routeProgress.value=mark;
+    const index=sliderMarks.indexOf(mark);
+    routeProgress.parentElement.classList.toggle('at-stop',index>=0&&index<stops.length);
   }
 
   function setStop(index) {
@@ -336,8 +427,8 @@ async function setup() {
     refresh();
   }
 
-  function setMode(mode) {
-    if (state.mode===mode) {
+  function setMode(mode,force=false) {
+    if (state.mode===mode&&!force) {
       state.mode='route';
     } else {
       const i=station(state.progress);
@@ -378,7 +469,7 @@ async function setup() {
           state.yaw=state.pitch=0;
           refresh();
         } else {
-          $('progress').value=Math.round(state.progress*1000);
+          updateRouteProgress();
         }
       }
       if(state.mode==='boat') {
@@ -402,7 +493,8 @@ async function setup() {
   }
 
   function togglePlay() {
-    if(state.progress>=1) state.progress=0;
+    if(ui.home||state.progress>=1)state.progress=0;
+    if(ui.home)ui.enterScene();
     state.mode='route';
     state.playing=!state.playing;
     state.yaw=state.pitch=0;
@@ -423,7 +515,6 @@ async function setup() {
       if(pressed) await ambientAudio.suspend();
       else await ambientAudio.resume();
       $('sound').setAttribute('aria-pressed',String(!pressed));
-      $('sound').textContent=pressed?'声音 关':'声音 开';
     }catch{
       toast('当前浏览器无法播放环境声');
     }
@@ -444,29 +535,52 @@ async function setup() {
   }
 
   $('play').addEventListener('click',togglePlay);
-  $('progress').addEventListener('input',event=>{
-    state.progress=Number(event.target.value)/1000;
+  $('return-home').addEventListener('click',returnHome);
+  routeProgress.addEventListener('input',()=>{
+    state.progress=interpolateProgress(routeProgress.valueAsNumber,sliderMarks,stopProgress);
     state.mode='route';
     state.playing=false;
     state.yaw=state.pitch=0;
     refresh();
   });
-  routeButtons.forEach(button=>button.addEventListener('click',()=>setStop(Number(button.dataset.stop))));
-  modeButtons.forEach(button=>button.addEventListener('click',()=>setMode(button.dataset.mode)));
+  routeProgress.addEventListener('change',()=>{if(ui.home)ui.enterScene();});
+  for(const button of routeButtons) {
+    const index=Number(button.dataset.stop);
+    button.style.setProperty('--route-mark',`${sliderMarks[index]/10}%`);
+    button.addEventListener('click',()=>{
+      setStop(index);
+      if(ui.home)ui.enterScene();
+    });
+  }
+  modeButtons.forEach(button=>button.addEventListener('click',()=>{
+    setMode(button.dataset.mode);
+    if(ui.home)ui.enterScene();
+  }));
+  sceneButtons.forEach(button=>button.addEventListener('click',()=>selectScene(button.dataset.scene)));
+  viewpointButtons.forEach(button=>button.addEventListener('click',()=>{
+    const mode=button.dataset.viewpoint;
+    state.progress=stops[stationViews[mode].stop].mark;
+    held.clear();
+    setMode(mode,true);
+    ui.enterScene();
+  }));
   bankButtons.forEach(button=>button.addEventListener('click',()=>{
     state.bank=button.dataset.bank;
     state.yaw=state.pitch=0;
     refresh();
   }));
-  document.querySelectorAll('[data-open-walk]').forEach(button=>button.addEventListener('click',()=>enterWalk()));
-  document.querySelectorAll('[data-open-avenue]').forEach(button=>button.addEventListener('click',()=>enterWalk(true,state.mode==='banks')));
-  $('reach-link').addEventListener('click',()=>{
-    const inside=state.avenue&&state.walkDistance>=reachStart&&state.walkDistance<=reachEnd;
-    const at=inside?state.walkDistance:reachStart;
-    enterWalk(true,state.avenueRiver,!state.reach,at);
+  $('open-north-walk').addEventListener('click',()=>{
+    enterWalk();
+    walkButtons[0].focus({preventScroll:true});
   });
+  document.querySelector('[data-open-avenue]').addEventListener('click',()=>{
+    enterAvenue(false,lastAvenueView);
+    $('walk-stops').querySelector('[aria-current="location"]').focus({preventScroll:true});
+  });
+  $('reach-link').addEventListener('click',()=>enterAvenue(!state.reach));
   for(const button of document.querySelectorAll('[data-avenue-side]'))button.addEventListener('click',()=>{
     state.avenueRiver=button.dataset.avenueSide==='river';
+    rememberAvenueView();
     held.clear();state.yaw=state.pitch=0;refresh();
   });
   walkProgress.addEventListener('input',()=>setWalkDistance(Number(walkProgress.value),true));
@@ -480,7 +594,7 @@ async function setup() {
     held.clear();
     if(state.avenue) {
       setStop(0);
-      document.querySelector('.intro [data-open-avenue]').focus({preventScroll:true});
+      document.querySelector('[data-scene="avenue"]').focus({preventScroll:true});
       return;
     }
     setMode('north');
@@ -488,7 +602,7 @@ async function setup() {
   });
   function setDusk(dusk) {
     state.dusk=dusk;
-    $('lights').textContent=state.dusk?'黄昏':'夜景';
+    $('lights-label').textContent=state.dusk?'黄昏':'夜景';
     $('lights').setAttribute('aria-pressed',String(Boolean(state.dusk)));
   }
   $('lights').addEventListener('click',()=>setDusk(state.dusk?0:1));
@@ -546,8 +660,14 @@ async function setup() {
   addEventListener('keydown',event=>{
     if(!ready)return;
     const active=document.activeElement.tagName;
-    if(document.querySelector('dialog[open]')||event.altKey||event.ctrlKey||event.metaKey||
-        active==='INPUT')return;
+    if(document.querySelector('dialog[open]')||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.key==='Tab')ui.showControls();
+    if(event.key==='Escape'&&ui.pickerOpen) {
+      event.preventDefault();
+      ui.closePicker(true);
+      return;
+    }
+    if(active==='INPUT'||ui.scenePickerOpen)return;
     if(event.code==='Space'){
       if(active==='BUTTON'||active==='A'||state.mode==='walktour')return;
       event.preventDefault();
@@ -555,6 +675,8 @@ async function setup() {
     }else if(event.key==='Escape'&&state.mode==='walktour'&&state.walkDetail){
       event.preventDefault();
       setWalkDistance(state.walkDistance,true);
+    }else if(event.key==='Escape'){
+      ui.hideControls();
     }else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
       if(event.repeat)return;
       event.preventDefault();
@@ -564,11 +686,15 @@ async function setup() {
         const stops=routeStops();
         const stop=step===1?stops.find(stop=>stop.distance>distance+1):stops.filter(stop=>stop.distance<distance-1).at(-1);
         if(stop) setWalkDistance(stop.distance,true);
-      } else setStop((station(state.progress)+step+stops.length)%stops.length);
+      } else {
+        setStop((station(state.progress)+step+stops.length)%stops.length);
+        if(ui.home)ui.enterScene();
+      }
     }else if(keys[event.key.toLowerCase()]){
       held.add(keys[event.key.toLowerCase()]);
     }else if(state.mode!=='walktour'&&/^[1-4]$/.test(event.key)){
       setStop(Number(event.key)-1);
+      if(ui.home)ui.enterScene();
     }
   });
   addEventListener('keyup',event=>held.delete(keys[event.key.toLowerCase()]));
@@ -633,6 +759,7 @@ async function setup() {
     previous=performance.now();
     document.body.dataset.ready='true';
     loading.hide();
+    ui.setReady(true);
   }
   canvas.addEventListener('webglcontextrestored',async()=>{
     if(!initialized) return;

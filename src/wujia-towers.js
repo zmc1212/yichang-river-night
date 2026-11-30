@@ -101,13 +101,15 @@ function hotelEntrance(solid,draw,face,grade,mats) {
 function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false,occupancy,west,east},grade) {
   const plan=outwardOutline(footprints[id]);
   const top=grade+height;
-  const crown=top-(hotel?5.4:3.65);
+  const crown=top-(hotel?5.4:1.52);
   const base=grade+(hotel?6.35:19.33);
   const course=(crown-base)/floors;
+  let firstStrip=(id%8)*3;
   for(const [index,face] of walls(plan).entries()) {
     const count=Math.max(1,Math.round(face.length/(hotel&&face.riverFacing?4.18:hotel?2.07:1.95)));
     const span=face.length/count;
-    const rib=hotel&&face.riverFacing?.58:hotel?.22:.174;
+    const ribs=Array.from({length:count+1},(_,col)=>hotel?(face.riverFacing?.58:.22)
+      :col===0||col===count?1.22:col%5===0?.42:.174);
     const frame=hotel?mats.hotelRib:face.riverFacing?mats.officeFrame:mats.officeSideFrame;
     const pane=hotel?glazing.hotel:face.riverFacing?glazing.wanda:glazing.wandaSide;
     const rng=randomFrom(id+index*401);
@@ -118,6 +120,14 @@ function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false,occupan
     const glassDepth=hotel?-.235:-.142;
     draw.panel(face,mats.crownShadow,0,base,face.length,top,-.36);
     grille(draw,face,frame,0,crown,face.length,top,hotel?.65:1.02,.41);
+    if(!hotel) {
+      const eastFace=face.point(0,0,1)[0]-face.point(0,0,0)[0]>.55;
+      if(face.riverFacing||eastFace) {
+        draw.panel(face,glazing.wandaMedia,.46,base+.04,face.length-.46,top-.22,.35,
+          [firstStrip+.25,0,firstStrip+count-.25,1]);
+      }
+      firstStrip+=count;
+    }
     if(face.riverFacing) {
       const wash=hotel?mats.hotelWash:mats.officeCrownWash;
       draw.panel(face,wash,.17,crown+.09,face.length-.17,top-.28,-.27,
@@ -135,24 +145,25 @@ function wandaSlab(solid,draw,mats,glazing,{id,height,floors,hotel=false,occupan
 
     for(let col=0;col<=count;col++) {
       const edge=col===0||col===count;
+      const rib=ribs[col];
       const a=Math.max(0,col*span-rib*.5), b=Math.min(face.length,col*span+rib*.5);
-      const front=hotel?.39:edge?.24:.15;
-      draw.band(face,hotel?mats.hotelStone:frame,a,base,b,crown,glassDepth-.08,front);
+      const front=hotel?.39:edge?.265:.151;
+      const facing=hotel?mats.hotelStone:rib>.25?mats.officeStone:frame;
+      draw.band(face,facing,a,base,b,crown,glassDepth-.08,front);
       if (!edge&&hotel&&face.riverFacing) draw.panel(face,frame,a+.06,base,b-.09,crown,front+.03);
       if(hotel&&face.riverFacing&&!edge&&col%4!==1) {
         const reach=course*(col%3===0?5.8:3.2);
         draw.panel(face,mats.hotelWash,a+.04,crown-reach,b-.04,crown-.08,front+.043,[.22,0,.78,1]);
       }
-      if (edge&&!hotel) draw.panel(face,mats.officeEdge,a+.012,base+.33,b-.012,crown,.25);
     }
 
     for(let row=0;row<floors;row++) {
       const lower=base+row*course;
       const sill=hotel&&row<5?1.15:hotel?.86:.65;
       if(hotel) draw.band(face,mats.hotelStone,0,lower,face.length,lower+sill,-.33,.055);
-      else draw.panel(face,mats.officeSpandrel,0,lower+sill-.061,face.length,lower+sill+.044,-.079);
+      else draw.band(face,mats.officeStone,.38,lower+sill-.038,face.length-.38,lower+sill+.079,glassDepth,-.016);
       for(let col=0;col<count;col++) {
-        const a=col*span+rib*.57, b=(col+1)*span-rib*.57;
+        const a=col*span+ribs[col]*.57, b=(col+1)*span-ribs[col+1]*.57;
         const left=a+.024,right=b-.027;
         const room=rooms[row][col];
         const y=lower+sill+.037, u=lower+course-.041;

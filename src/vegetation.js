@@ -78,7 +78,7 @@ export function buildVegetation(parent, mat, maps, land) {
     }
   }
 
-  function tree(x,z,y,height,near,index) {
+  function tree(x,z,y,height,near,index,visible=true) {
     const kind=index%7;
     const lean=(random()-.5)*height*.11;
     const windward=(random()-.5)*height*.09;
@@ -90,8 +90,10 @@ export function buildVegetation(parent, mat, maps, land) {
     const fork=[x+lean*.48,y+height*.49,z+windward*.32];
     const top=[x+lean,y+height*.79,z+windward];
     const strength=height*(kind===5?.033:.026);
-    stems.push(branches(root,fork,strength));
-    limbs.push(branches(fork,top,strength*.56));
+    if(visible) {
+      stems.push(branches(root,fork,strength));
+      limbs.push(branches(fork,top,strength*.56));
+    }
     for(let branch=0;branch<(near?15:9);branch++) {
       const a=branch*TURN+random()*.73;
       const level=branch/(near?14:8);
@@ -101,14 +103,14 @@ export function buildVegetation(parent, mat, maps, land) {
       const end=[shoulder[0]+Math.cos(a)*step,y+height*(.47+.47*level)+(random()-.5)*height*.09,
         shoulder[2]+Math.sin(a)*step];
       const width=crownWidth*(.25+random()*.19)*(.64+.36*section);
-      if(near || branch<4) {
+      if(visible&&(near||branch<4)) {
         const elbow=[(shoulder[0]+end[0])*.50,shoulder[1]+(end[1]-shoulder[1])*.41,(shoulder[2]+end[2])*.50];
         limbs.push(branches(shoulder,elbow,strength*(.46-level*.24)));
         limbs.push(branches(elbow,end,strength*(.24-level*.13)));
       }
-      tuft(end,width,width*(.75+.34*random()),width*(.83+.30*random()),near?22:12,tint);
+      tuft(end,width,width*(.75+.34*random()),width*(.83+.30*random()),near?22:12,tint,visible);
     }
-    if(near&&pathSide>1&&pathSide<37) shadows.push({
+    if(visible&&near&&pathSide>1&&pathSide<37) shadows.push({
       pos:[x+.40,y+.019,z+.30],scale:[height*.97,height*.81,1],rotation:[-Math.PI/2,0,0],
     });
   }
@@ -123,8 +125,12 @@ export function buildVegetation(parent, mat, maps, land) {
       (x>1203&&x<1274)||(x>1000&&x<1133)||(x>501&&x<559)||(x>54&&x<95);
     const side=x>walkEnd-20&&x<walkStart+20&&Math.abs(upper-path)<5.1?path-8.3:upper;
     if((x<-30||x>29)&&!openSight&&!onFriendshipLawn(x,side)) tree(x,side,bankHeight(x,side)-.071,(close?5.2:4.3)+random()*5.7,close,index++);
-    const hotelForecourt=x+3.3>2242&&x+3.3<2274;
-    if((x<-34||x>41)&&random()>.11&&!hotelForecourt) tree(x+3.3,behind,pathY-.14,6.2+random()*6.5,close,index++);
+    const streetTree=x+3.3;
+    const hotelForecourt=streetTree>2242&&streetTree<2274;
+    // Leave the paved approach and stair flight in front of Wanda Gate 1 open.
+    const wandaForecourt=streetTree>3538&&streetTree<3579.3;
+    if((x<-34||x>41)&&random()>.11&&!hotelForecourt)
+      tree(streetTree,behind,pathY-.14,6.2+random()*6.5,close,index++,!wandaForecourt);
     if(random()>.39) {
       const z=park(x)+9+random()*8, y=bankHeight(x,z);
       const clear=wharfUpperStairs.every(([center,width])=>Math.abs(x-center)>width*.5+2.8);

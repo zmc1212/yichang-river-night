@@ -45,7 +45,9 @@ export const walkX=distance=>sample(distanceToX,distance);
 export const walkingDistance=x=>sample(xToDistance,x);
 
 export const walkStops=[
-  {key:'wanda',x:walkStart,title:'万达广场',short:'万达',note:'从万达对面的江边出发，向上游走。',look:[3608,31,-645]},
+  {key:'wanda',x:walkStart,title:'万达广场',short:'万达',note:'从万达对面的江边出发，向上游走。',look:[3608,31,-645],
+    detail:{key:'front',button:'看临江 1 号门',title:'万达广场 · 临江 1 号门',note:'从三峡游客中心一侧看挑高玻璃门厅、石阶和沿江裙楼。',
+      eye:[3554.6,11.02,-619.9],look:[3558.0,19.0,-683.6],width:61,narrowWidth:39}},
   {key:'wharf',x:3584,title:'九码头',short:'九码头',note:'沿游客中心木构挑檐下的步道，可经台阶和引桥走到浮趸。',look:[3505,14,-544]},
   {key:'peace',x:3095,title:'世界和平公园',short:'和平公园',note:'十八株友谊树分列草坡两翼，园路从树间通向临江平台。',look:[3041,11,-434]},
   {key:'bridge',x:2643,title:'夷陵大桥北桥头',short:'夷陵桥',note:'沿江穿过桥底，石砌护坡上的步道逐层下到江边。',look:[2690,9.3,-296],narrowLook:[2662,9.3,-310]},

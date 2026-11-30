@@ -56,7 +56,7 @@ def ready(page, address):
     values = [int(value) for value, _, _ in samples if value is not None]
     assert values == sorted(values) and len(set(values)) >= 10 and values[-1] == 100, samples
     assert any(label == "搭建两岸楼群和窗灯" for _, label, _ in samples)
-    assert any("38 / 38 个视角" in detail for _, _, detail in samples), samples[-10:]
+    assert any("40 / 40 个视角" in detail for _, _, detail in samples), samples[-10:]
     assert page.locator("#loading").is_hidden()
     assert page.locator("#stage").get_attribute("aria-busy") == "false"
     assert not page.locator("#stage").evaluate("stage => stage.inert")
@@ -67,7 +67,7 @@ def check_load_recovery(browser, address):
     page = browser.new_page(viewport={"width": 1100, "height": 720})
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    bundle = "**/assets/night.js"
+    bundle = "**/assets/night.js*"
     page.route(bundle, lambda route: route.abort())
     page.goto(address + "?view=avenue&stop=xiling&from=river")
     retry = page.get_by_role("button", name="重新加载")
@@ -121,8 +121,34 @@ def bank_z(side, x):
     return points[index][1] + (sample - index) * (points[index + 1][1] - points[index][1])
 
 
+def wake_controls(page):
+    if page.locator("#stage").get_attribute("data-controls") != "hidden":
+        return
+    width, height = (page.viewport_size[key] for key in ("width", "height"))
+    if page.evaluate("matchMedia('(pointer: coarse)').matches"):
+        page.touchscreen.tap(width // 2, height // 2)
+    else:
+        page.mouse.move(width // 2 - 1, height // 2)
+        page.mouse.move(width // 2, height // 2)
+    page.locator("#return-home").wait_for()
+
+
+def select_viewpoint(page, mode, touch=False):
+    wake_controls(page)
+
+    def activate(selector):
+        control = page.locator(selector)
+        control.tap() if touch else control.click()
+
+    if page.locator("#viewpoint-menu").is_hidden():
+        trigger = "#home-viewpoint-trigger" if page.locator("#stage").get_attribute("data-page") == "home" else "#viewpoint-trigger"
+        activate(trigger)
+    activate(f'[data-viewpoint="{mode}"]')
+
+
 def shore_frame(page, mode):
     page.wait_for_function("mode => window.riverNight?.frame().mode === mode && riverNight.frame().ready", arg=mode)
+    wake_controls(page)
     return page.evaluate("new Promise(resolve => requestAnimationFrame(() => "
                          "requestAnimationFrame(() => resolve(riverNight.frame()))))")
 
@@ -187,6 +213,22 @@ def check_wharf_steps(page):
     assert not failures, failures
 
 
+def check_wanda_gate(page, touch=False):
+    button = page.locator("#walk-detail")
+    assert button.inner_text() == "看临江 1 号门"
+    activate = button.tap if touch else button.click
+    activate()
+    front = shore_frame(page, "walktour")
+    assert front["walkDetail"] == "front" and front["walkDistance"] == 0, front
+    assert page.locator("#place").inner_text() == "万达广场 · 临江 1 号门"
+    corners = [(3539.7,24.45,-681.85),(3566.6,10.26,-685.55)]
+    projected = [screen_point(front,page.viewport_size,point) for point in corners]
+    assert all(.04<x<.96 and .18<y<.85 for x,y in projected),projected
+    activate()
+    back = shore_frame(page, "walktour")
+    assert back["walkDetail"] is None and back["walkDistance"] == 0 and back["camera"][0] == 3728
+
+
 def check_waterfront_walk(page, name):
     stage = page.locator("#walk-dock")
     slider = page.locator("#walk-progress")
@@ -198,6 +240,7 @@ def check_waterfront_walk(page, name):
     assert page.locator("#place").inner_text() == "万达广场"
     assert stops.all_text_contents() == ["万达", "九码头", "和平公园", "夷陵桥", "纪念园", "胜利四路",
                                          "一马路", "二马路", "双亭广场", "学院街", "屈原广场", "镇江阁"]
+    check_wanda_gate(page)
     page.keyboard.press("ArrowRight")
     next_stop = shore_frame(page, "walktour")
     assert 130 < next_stop["walkDistance"] < 210 and page.locator("#place").inner_text() == "九码头"
@@ -252,10 +295,10 @@ def check_waterfront_walk(page, name):
     assert end["camera"][0] == 48 and 3800 < end["walkDistance"] < 3850, end
     page.screenshot(path=QA / f"{name}-walk-pavilion.jpg", type="jpeg", quality=93)
     page.locator("#lights").click()
-    assert page.locator("#lights").inner_text() == "黄昏"
+    assert page.locator("#lights").get_attribute("aria-pressed") == "true"
     detail.click()
     check_pavilion_plaza(page)
-    assert page.locator("#lights").inner_text() == "夜景"
+    assert page.locator("#lights").get_attribute("aria-pressed") == "false"
     page.screenshot(path=QA / f"{name}-pavilion-plaza.jpg", type="jpeg", quality=93)
     page.keyboard.press("Escape")
     back = shore_frame(page, "walktour")
@@ -268,10 +311,30 @@ def check_waterfront_walk(page, name):
 
 def check_avenue(page, address, name, touch=False):
     page.goto(address + ("?view=banks" if touch else ""), wait_until="load")
-    launch = page.locator(("#riverbanks" if touch else ".intro") + " [data-open-avenue]")
-    launch.tap() if touch else launch.click()
+    nav = page.get_by_role("navigation", name="场景切换")
+    full = nav.get_by_role("button", name="沿江大道全线")
+
+    def activate(control):
+        wake_controls(page)
+        control.tap() if touch else control.click()
+
+    def check_resume(original, side, entry=full):
+        activate(entry)
+        resumed = shore_frame(page, "walktour")
+        assert resumed["avenue"] and resumed["walkDistance"] == original["walkDistance"], resumed
+        assert resumed["avenueRiver"] == original["avenueRiver"] and resumed["camera"] == original["camera"], resumed
+        assert side.get_attribute("aria-pressed") == "true"
+
+    if not touch:
+        page.locator('#night-dock [data-stop="2"]').click()
+        assert page.locator(".intro").is_hidden()
+    night_mode = "banks" if touch else "route"
+    night = shore_frame(page, night_mode)
+    assert [label.strip() for label in nav.locator('[data-scene]').all_text_contents()] == ["长江夜游", "沿江大道全线", "万达至镇江阁", "万达至中南路"]
+    activate(full)
     start = shore_frame(page, "walktour")
     assert start["avenue"] and start["walkDistance"] == 0 and start["avenueRiver"] == touch, start
+    assert nav.locator('[aria-current="true"]').inner_text() == "沿江大道全线"
     slider = page.locator("#walk-progress")
     stops = page.locator("#walk-stops button")
     assert stops.all_text_contents() == ["葛洲坝", "至喜桥", "西陵一路", "和平公园", "九码头", "宜港吊机",
@@ -336,20 +399,51 @@ def check_avenue(page, address, name, touch=False):
     assert .055 < crown < base < .83 and base-crown > .42, (crown,base)
     stops.get_by_text("灯塔广场", exact=True).click()
     page.locator("#lights").click()
-    assert page.locator("#lights").inner_text() == "黄昏"
+    assert page.locator("#lights").get_attribute("aria-pressed") == "true"
     page.screenshot(path=QA / f"{name}-avenue-lighthouse-dusk.jpg", type="jpeg", quality=92)
-    for distance in [13480, 15144, length, 0]:
+    for distance in [13480, length, 0, 15144.5]:
         slider.fill(str(distance))
         frame = shore_frame(page, "walktour")
         assert abs(frame["walkDistance"] - distance) < .02
         assert all(math.isfinite(v) for v in frame["camera"] + frame["direction"])
-    page.locator("#leave-walk").click()
-    assert not shore_frame(page, "route")["avenue"]
-    page.locator(".intro [data-open-walk]").click()
+    river_side = page.locator('[data-avenue-side="river"]')
+    land_side = page.locator('[data-avenue-side="land"]')
+    activate(river_side)
+    last_river = shore_frame(page, "walktour")
+    activate(nav.get_by_role("button", name="长江夜游"))
+    restored = shore_frame(page, night_mode)
+    assert not restored["avenue"] and restored["progress"] == night["progress"]
+    assert restored["camera"] == night["camera"]
+    check_resume(last_river, river_side)
+    activate(land_side)
+    last_land = shore_frame(page, "walktour")
+    activate(nav.get_by_role("button", name="万达至镇江阁"))
     assert not shore_frame(page, "walktour")["avenue"] and float(slider.get_attribute("max")) < 3850
+    activate(nav.get_by_role("button", name="万达至中南路"))
+    assert shore_frame(page, "walktour")["walkDistance"] == 6900 and slider.get_attribute("min") == "6900"
+    assert nav.locator('[aria-current="true"]').inner_text() == "万达至中南路"
+    activate(river_side)
+    check_resume(last_land, land_side)
+    trigger = page.get_by_role("button", name="机位直达")
+    menu = page.get_by_role("group", name="特色机位")
+    if not touch:
+        trigger.press("Enter")
+        assert menu.is_visible()
+        page.keyboard.press("Escape")
+        assert menu.is_hidden()
+    activate(trigger)
+    activate(menu.get_by_role("button", name="磨基山"))
+    assert shore_frame(page, "moji")["progress"] == night["progress"]
+    assert menu.is_hidden() and nav.locator('[aria-current="true"]').inner_text() == "长江夜游"
+    activate(trigger)
+    activate(menu.get_by_role("button", name="江心两岸"))
+    shore_frame(page, "banks")
+    check_resume(last_land, land_side, page.locator('#riverbanks [data-open-avenue]'))
     page.goto(address + "?view=avenue&stop=tower&from=river", wait_until="load")
     direct = shore_frame(page, "walktour")
     assert direct["avenueRiver"] and direct["walkDistance"] == 9569 and "天然塔" in page.locator("#place").inner_text()
+    activate(page.locator("#leave-walk"))
+    check_resume(direct, river_side)
     check_zhongnan(page,address,touch)
 
 
@@ -362,7 +456,14 @@ def check_zhongnan(page,address,touch):
     assert shore_frame(page,"walktour")["walkDistance"] == 6900
     assert slider.get_attribute("min")=="6900" and slider.get_attribute("max")=="9092"
     assert page.locator("#walk-distance").inner_text()=="0.00 / 2.19 公里"
-    assert stops.all_text_contents()==["万达","港窑路","太平桥","江豚乐园","宜港吊机","杨岔路","中南路"]
+    assert stops.all_text_contents()==["万达","港窑路","太平桥","福江铭座","江豚乐园","宜港吊机","杨岔路","中南路"]
+    page.locator('[data-avenue-side="river"]').click()
+    river_view = shore_frame(page,"walktour")
+    assert river_view["avenueRiver"] and river_view["walkDistance"] == 6900
+    wanda_front = [(3553,28.9,-683.7),(3586,122,-687),(3657,124,-697),(3727,128,-705),(3828,117,-719)]
+    landmarks = [screen_point(river_view,page.viewport_size,point) for point in wanda_front]
+    assert all(.035<x<.965 and .075<y<.79 for x,y in landmarks),landmarks
+    page.locator('[data-avenue-side="land"]').click()
     if touch:
         page.locator("#forward").tap()
         page.wait_for_function("riverNight.frame().walkDistance>6900.15")
@@ -379,20 +480,34 @@ def check_zhongnan(page,address,touch):
             for feature in [(4713.3,16.6,-780.0),(4726.2,10.15,-771.2)]:
                 x,y=screen_point(frame,page.viewport_size,feature)
                 assert .025<x<.975 and .10<y<.82,(feature,x,y)
+    stops.get_by_text("福江铭座", exact=True).click()
+    page.locator('[data-avenue-side="river"]').click()
+    frontage=shore_frame(page,"walktour")
+    assert frontage["avenueRiver"] and frontage["walkDistance"] == 7760
+    assert "廊桥水岸" in page.locator("#place").inner_text()
+    for feature in [(4579.5,167,-869.2),(4745.3,104,-897.9),(4866.7,103,-896.8)]:
+        x,y=screen_point(frontage,page.viewport_size,feature)
+        assert .035<x<.97 and .06<y<.85,(feature,x,y)
+    page.locator('[data-avenue-side="land"]').click()
     slider.fill("8315")
     page.locator('[data-avenue-side="river"]').click()
     water=shore_frame(page,"walktour")
     assert water["avenueRiver"] and water["walkDistance"]==8315 and water["camera"][1]<9
-    page.locator("#reach-link").click()
+    page.locator('[data-scene="avenue"]').click()
     assert len(stops.all_text_contents())==12 and shore_frame(page,"walktour")["walkDistance"]==8315
-    page.locator("#reach-link").click()
+    page.locator('[data-scene="reach"]').click()
     assert shore_frame(page,"walktour")["avenueRiver"] and float(slider.input_value())==8315
+    slider.fill("8360")
+    page.locator('[data-avenue-side="land"]').click()
+    page.locator("#reach-link").click()
+    continued=shore_frame(page,"walktour")
+    assert len(stops.all_text_contents())==12 and continued["walkDistance"]==8360 and not continued["avenueRiver"]
     page.goto(address+"?view=avenue&section=wanda-zhongnan&stop=zhongnan&from=river",wait_until="load")
     endpoint=shore_frame(page,"walktour")
     assert endpoint["avenueRiver"] and endpoint["walkDistance"]==9092
     assert page.locator("#walk-distance").inner_text()=="2.19 / 2.19 公里"
     assert page.locator("#walk-stops [aria-current=location]").inner_text()=="中南路"
-    for feature in [(5684,80,-849),(5829,85,-883),(5898.1,6,-760)]:
+    for feature in [(5684,80,-849),(5753,98,-862),(5829,85,-883),(5898.1,6,-760)]:
         x,y=screen_point(endpoint,page.viewport_size,feature)
         assert .015<x<.99 and .06<y<.82,(feature,x,y)
     page.locator('[data-avenue-side="land"]').click()
@@ -411,7 +526,7 @@ def check_zhongnan(page,address,touch):
     assert ends[1][0]-ends[0][0]>.52,ends
     page.locator('[data-avenue-side="land"]').click()
     page.locator("#lights").click()
-    assert page.locator("#lights").inner_text()=="黄昏"
+    assert page.locator("#lights").get_attribute("aria-pressed") == "true"
     check_yangcha_interaction(page,touch)
 
 
@@ -454,7 +569,7 @@ def check_yangcha_interaction(page, touch):
 
 def check_pavilion_view(page):
     frame = shore_frame(page, "pavilion")
-    assert page.get_by_role("button", name="阁灯", exact=True).get_attribute("aria-pressed") == "true"
+    assert page.locator('[data-viewpoint="pavilion"]').get_attribute("aria-current") == "true"
     assert page.locator("#place").inner_text() == "镇江阁 · 楼体光影"
     x, _, z = frame["camera"]
     assert bank_z("north", x) < z < bank_z("south", x)
@@ -493,9 +608,7 @@ def check_north_view(page):
     reflection = screen_point(frame, viewport, (3724, -53, -723))[1]
     dock = page.locator("#night-dock").bounding_box()
     assert dock and waterline + .025 < reflection < dock["y"] / viewport["height"], (waterline, reflection, dock)
-    for mode in ("north", "south"):
-        button = page.locator(f'button[data-mode="{mode}"]').bounding_box()
-        assert button and button["x"] + button["width"] < viewport["width"], button
+    assert page.locator('[data-viewpoint="north"]').get_attribute("aria-current") == "true"
 
 
 def check_riverbanks(page, name):
@@ -542,7 +655,7 @@ def check_south_view(page):
 
     # The tall row can remain in frame at wide angles while reading as a few distant lights.
     ridge = [screen_point(frame, viewport, point) for point in [(2081,111,1135), (2326,110,1243)]]
-    assert abs(ridge[0][0] - ridge[1][0]) > .17, ridge
+    assert abs(ridge[0][0] - ridge[1][0]) > .13, ridge
     assert all(.10 < sx < .80 and .12 < sy < .52 for sx, sy in ridge), ridge
 
     (bx, bz), yaw = MAP["bridge"]
@@ -555,12 +668,12 @@ def check_south_view(page):
     waterline = screen_point(frame, viewport, (bx, 0, bz))[1]
     reflection = screen_point(frame, viewport, (bx, -55, bz))[1]
     dock = page.locator("#night-dock").bounding_box()
-    caption = page.locator(".location").bounding_box()
     assert dock and waterline + .03 < reflection < dock["y"] / viewport["height"], (waterline, reflection, dock)
-    assert caption and caption["y"] + caption["height"] < waterline * viewport["height"], caption
+    assert page.locator(".location").is_hidden()
 
+    nav = page.locator(".scene-nav").bounding_box()
     sky = page.screenshot(type="png", clip={
-        "x": viewport["width"] // 2, "y": round(viewport["height"] * .08),
+        "x": viewport["width"] // 2, "y": math.ceil(nav["y"] + nav["height"]) + 8,
         "width": 1, "height": 1,
     })
     pixel = page.evaluate("""async encoded => {
@@ -591,8 +704,7 @@ def check_moji_view(page):
     reflection = screen_point(frame, viewport, (2112,-68,735))[1]
     dock = page.locator("#night-dock").bounding_box()
     assert dock and shore + .022 < reflection < dock["y"] / viewport["height"], (shore,reflection,dock)
-    button = page.locator('button[data-mode="moji"]')
-    assert button.get_attribute("aria-pressed") == "true"
+    assert page.locator('[data-viewpoint="moji"]').get_attribute("aria-current") == "true"
     assert page.locator("#moji-colors").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth") == viewport["width"]
 
@@ -603,13 +715,47 @@ def check_moji_colors(page, touch=False):
     lights = page.locator("#lights")
     assert active.inner_text() == "青金"
     (lights.tap if touch else lights.click)()
-    assert lights.inner_text() == "黄昏"
+    assert lights.get_attribute("aria-pressed") == "true"
     for label in ("冰蓝", "金红", "青金"):
         button = controls.get_by_role("button", name=label, exact=True)
         (button.tap if touch else button.click)()
         assert active.inner_text() == label
-        assert lights.inner_text() == "夜景"
+        assert lights.get_attribute("aria-pressed") == "false"
     assert page.evaluate("riverNight.frame().mode") == "moji"
+
+
+def check_immersive_controls(page, touch=False):
+    stage = page.locator("#stage")
+    hud = page.locator("#hud")
+    menu = page.locator("#viewpoint-menu")
+
+    def activate(selector):
+        control = page.locator(selector)
+        control.tap() if touch else control.click()
+
+    assert stage.get_attribute("data-page") == "home" and menu.is_visible()
+    assert menu.locator('[data-viewpoint]').count() == 6
+    activate("#home-viewpoint-close")
+    assert menu.is_hidden() and page.locator("#home-viewpoint-trigger").is_visible()
+    activate("#home-viewpoint-trigger")
+    activate('[data-viewpoint="south"]')
+    hud.wait_for(state="hidden")
+    assert stage.get_attribute("data-page") == "scene" and page.locator(".intro").is_hidden()
+    wake_controls(page)
+    activate("#viewpoint-trigger")
+    assert menu.is_visible() and page.locator("#scene-viewpoint-close").is_visible()
+    if not touch:
+        page.wait_for_timeout(3150)
+        assert menu.is_visible()
+    activate("#scene-viewpoint-close")
+    assert menu.is_hidden()
+    if not touch:
+        page.mouse.move(600, 405)
+        hud.wait_for(state="hidden", timeout=6000)
+        page.keyboard.press("Tab")
+        page.locator("#return-home").wait_for()
+    activate("#return-home")
+    assert stage.get_attribute("data-page") == "home" and menu.is_visible()
 
 
 def check_desktop(browser, address, name, play_film):
@@ -617,28 +763,25 @@ def check_desktop(browser, address, name, play_film):
     issues = ready(page, address)
     read_frame = lambda: page.evaluate("riverNight.frame()")
     before = read_frame()
-    pier = page.locator('button[data-mode="pier"]')
-    north = page.locator('button[data-mode="north"]')
-    south = page.locator('button[data-mode="south"]')
-    moji = page.locator('button[data-mode="moji"]')
-    assert pier.is_hidden() and north.is_hidden() and south.is_hidden() and moji.is_hidden()
+    assert before["mode"] == "south" and page.locator('#viewpoint-menu [data-viewpoint="south"]').is_visible()
     assert before["bridge"] == {
         "towers": [-348, 0, 348], "span": 936, "spans": [120, 348, 348, 120], "width": 23,
         "rises": [76.2, 93, 76.2], "cables": 236, "byTower": [72, 92, 72],
         "auxiliaryPiers": [-430, -391.5, 391.5, 430], "boxDepth": 3, "boxBottomWidth": 5,
     }
     page.screenshot(path=QA / f"{name}-home.jpg", type="jpeg", quality=93)
-    pavilion = page.get_by_role("button", name="阁灯", exact=True)
+    if name == "http":
+        check_immersive_controls(page)
     page.locator("#lights").click()
-    pavilion.click()
+    select_viewpoint(page, "pavilion")
     check_pavilion_view(page)
-    assert page.locator("#lights").inner_text() == "夜景"
+    assert page.locator("#lights").get_attribute("aria-pressed") == "false"
     page.screenshot(path=QA / f"{name}-pavilion-light.jpg", type="jpeg", quality=93)
     page.locator("#lights").click()
-    assert page.locator("#lights").inner_text() == "黄昏"
+    assert page.locator("#lights").get_attribute("aria-pressed") == "true"
     page.locator("#lights").click()
-    pavilion.click()
-    shore_frame(page, "route")
+    page.locator('[data-stop="0"]').click()
+    before = shore_frame(page, "route")
     skyline = page.locator('button[data-mode="aerial"]')
     skyline.click()
     page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().direction[1] > -.26")
@@ -652,26 +795,26 @@ def check_desktop(browser, address, name, play_film):
     page.wait_for_function("(before)=>Math.abs(riverNight.frame().direction[0]-before)>.1", arg=before["direction"][0])
     page.locator('[data-stop="3"]').click()
     assert page.locator("#place").inner_text() == "夷陵长江大桥"
-    pier.click()
+    select_viewpoint(page, "pier")
     page.wait_for_function("riverNight.frame().mode === 'pier' && riverNight.frame().camera[1] < 16")
     page.screenshot(path=QA / f"{name}-pier.jpg", type="jpeg", quality=93)
+    wake_controls(page)
     page.locator('button[data-mode="aerial"]').click()
     page.wait_for_function("riverNight.frame().camera[1] > 120")
-    north.click()
+    select_viewpoint(page, "north")
     check_north_view(page)
-    assert north.get_attribute("aria-pressed") == "true"
     page.screenshot(path=QA / f"{name}-north.jpg", type="jpeg", quality=93)
-    south.click()
+    select_viewpoint(page, "south")
     check_south_view(page)
     page.screenshot(path=QA / f"{name}-south.jpg", type="jpeg", quality=93)
     page.locator("#lights").click()
-    assert page.locator("#lights").inner_text() == "黄昏"
+    assert page.locator("#lights").get_attribute("aria-pressed") == "true"
     page.locator("#lights").click()
 
     page.locator('[data-stop="2"]').click()
-    page.locator('[data-mode="banks"]').click()
+    select_viewpoint(page, "banks")
     check_riverbanks(page, name)
-    moji.click()
+    select_viewpoint(page, "moji")
     assert page.locator("#riverbanks").is_hidden()
     check_moji_view(page)
     check_moji_colors(page)
@@ -685,7 +828,7 @@ def check_desktop(browser, address, name, play_film):
     page.mouse.down()
     page.wait_for_function("(x)=>riverNight.frame().camera[0]>x+.30", arg=x)
     page.mouse.up()
-    page.locator("#progress").evaluate("(el)=>{el.value=645;el.dispatchEvent(new Event('input',{bubbles:true}));}")
+    page.locator("#progress").fill("791")
     assert page.locator("#place").inner_text() == "长江夜航"
     page.locator('button[data-mode="boat"]').click()
     boat = read_frame()["boat"][0]
@@ -704,15 +847,18 @@ def check_desktop(browser, address, name, play_film):
         page.locator("#progress").evaluate("(el,p)=>{el.value=p;el.dispatchEvent(new Event('input',{bubbles:true}));}", progress)
         return page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(riverNight.frame().camera))))")
 
-    for mark in (240, 510, 780):
-        assert math.dist(camera_at(mark-1),camera_at(mark+1)) < 2.0
-    assert camera_at(906)[1] < 18
+    rail_marks = (321, 643, 938)
+    for mark in rail_marks:
+        before, after = camera_at(mark-.5), camera_at(mark+.5)
+        assert math.dist(before,after) < 2.0, (mark, before, after)
+    assert camera_at(974)[1] < 18
 
     page.locator('[data-stop="0"]').click()
     page.locator("#play").click()
     page.wait_for_function("riverNight.frame().progress>.002")
     page.locator("#play").click()
     assert page.locator("#play").get_attribute("aria-pressed") == "false"
+    page.locator("#return-home").click()
     page.locator("#sources").click()
     assert page.locator("#source-dialog").is_visible()
     page.locator("#source-dialog .close").click()
@@ -748,9 +894,10 @@ def check_mobile(browser, address):
     page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
     issues = ready(page, address)
     assert page.locator("#play").is_visible()
+    check_immersive_controls(page, touch=True)
     page.goto(address + "?view=pavilion", wait_until="load")
     check_pavilion_view(page)
-    page.get_by_role("button", name="阁灯", exact=True).tap()
+    page.locator('[data-stop="0"]').tap()
     shore_frame(page, "route")
     page.locator('button[data-mode="aerial"]').tap()
     page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().direction[1] > -.26")
@@ -758,37 +905,35 @@ def check_mobile(browser, address):
     page.locator('[data-stop="3"]').tap()
     page.wait_for_function("riverNight.frame().camera[0]>2050")
     page.screenshot(path=QA / "mobile-bridge.jpg", type="jpeg", quality=91)
-    page.locator('button[data-mode="pier"]').tap()
+    select_viewpoint(page, "pier", touch=True)
     page.wait_for_function("riverNight.frame().mode === 'pier' && riverNight.frame().camera[1] < 16")
     page.screenshot(path=QA / "mobile-pier.jpg", type="jpeg", quality=91)
+    wake_controls(page)
     page.locator('button[data-mode="aerial"]').tap()
     page.wait_for_function("riverNight.frame().mode === 'aerial' && riverNight.frame().camera[1] > 120")
     page.screenshot(path=QA / "mobile-bridge-aerial.jpg", type="jpeg", quality=91)
-    north = page.locator('button[data-mode="north"]')
-    north.tap()
+    select_viewpoint(page, "north", touch=True)
     check_north_view(page)
     page.screenshot(path=QA / "mobile-north.jpg", type="jpeg", quality=93)
-    south = page.locator('button[data-mode="south"]')
-    south.tap()
+    select_viewpoint(page, "south", touch=True)
     check_south_view(page)
-    assert south.get_attribute("aria-pressed") == "true"
+    assert page.locator('[data-viewpoint="south"]').get_attribute("aria-current") == "true"
     page.screenshot(path=QA / "mobile-south.jpg", type="jpeg", quality=91)
     mode = page.locator('button[data-mode="boat"]')
     mode.tap()
     assert mode.get_attribute("aria-pressed") == "true"
-    location = page.locator("#place").bounding_box()
-    assert location and 0 < location["y"] < 844
+    assert page.locator(".intro").is_hidden()
     assert page.evaluate("document.documentElement.scrollWidth") == 390
     page.goto(address + "?view=south", wait_until="load")
     check_south_view(page)
-    assert south.get_attribute("aria-pressed") == "true"
+    assert page.locator('[data-viewpoint="south"]').get_attribute("aria-current") == "true"
     page.goto(address + "?view=north", wait_until="load")
     check_north_view(page)
-    assert north.get_attribute("aria-pressed") == "true"
+    assert page.locator('[data-viewpoint="north"]').get_attribute("aria-current") == "true"
     page.locator('[data-stop="2"]').tap()
-    page.locator('[data-mode="banks"]').tap()
+    select_viewpoint(page, "banks", touch=True)
     check_riverbanks(page, "mobile")
-    page.locator('button[data-mode="moji"]').tap()
+    select_viewpoint(page, "moji", touch=True)
     check_moji_view(page)
     page.goto(address + "?view=moji", wait_until="load")
     check_moji_view(page)
@@ -796,6 +941,7 @@ def check_mobile(browser, address):
     check_moji_colors(page, touch=True)
     page.goto(address + "?view=walk", wait_until="load")
     shore_frame(page,"walktour")
+    check_wanda_gate(page,touch=True)
     assert page.locator("#walk-dock").bounding_box()["width"] < 390
     page.locator("#forward").tap()
     page.wait_for_function("riverNight.frame().walkDistance > .15")
