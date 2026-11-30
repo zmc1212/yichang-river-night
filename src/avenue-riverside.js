@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { batchStatic, beam, box, cylinder, grid, group, instances, randomFrom } from './geometry.js';
 import { across, avenueSection, coreEnd, coreStart, fromWater } from './avenue-layout.js';
 import data from './avenue.json';
+import {craneSite} from './zhongnan-layout.js';
 
 const floor=9.35;
 
@@ -76,8 +77,9 @@ function portGarden(parent,m,mat) {
 function parkEntrances(parent,m,mat) {
   const groupNode=group(parent,'码头与游园入口铺装');
   const red=m.cycle;
-  for(const [distance,id,half,span] of [[7891,10010275756,6.5,50],[9609,1058306288,5.4,33],[20528,9776555283,9.1,88]]){
-    const s=avenueSection(distance),[mx,mz]=data.marks[id];
+  for(const [distance,position,half,span] of [[craneSite.distance,[craneSite.x,craneSite.z],5.4,35],
+    [9609,data.marks[1058306288],5.4,33],[20528,data.marks[9776555283],9.1,88]]){
+    const s=avenueSection(distance),[mx,mz]=position;
     const start=across(s,17.6,floor+.14),end=[mx,floor+.14,mz];
     const point=(u,v)=>{
       const width=half+3.2*(2*u-1)**4;
@@ -94,7 +96,7 @@ function parkEntrances(parent,m,mat) {
       box(terrace,m.curb,px,.24,dz,1.09,.45,4.2);
       for(let bar=0;bar<5;bar++)box(terrace,m.bark,px-.4+bar*.20,.51,dz,.175,.09,4.13);
     }
-    if(id===10010275756){
+    if(distance===craneSite.distance){
       portGarden(terrace,m,mat);
       // The former cargo apron connects the rails to the paths on both sides of the crane.
       for(const side of [-1,1])box(terrace,red,side*23,.038,2,1.42,.067,26);
@@ -134,7 +136,7 @@ function junctions(parent,m) {
 
 function riverSteps(parent,m) {
   const banks=group(parent,'临江公园踏步、缓台与平台栏杆');
-  for(const [center,width] of [[1240,6],[7788,8.7],[7924,19],[9612,9],[16060,8],[20497,25],[20680,9]]){
+  for(const [center,width] of [[1240,6],[7824,7.2],[8045,5.1],[9612,9],[16060,8],[20497,25],[20680,9]]){
     const s=avenueSection(center),bank=group(banks,'临水石阶');
     bank.position.set(...across(s,0,0));bank.rotation.y=-Math.atan2(s.tz,s.tx);
     for(const [start,end,top,bottom] of [[16,8.2,9.42,4.72],[5.9,.4,4.72,1.10]]){

@@ -177,12 +177,11 @@ def check_avenue(page, address, name, touch=False):
         page.keyboard.up("w")
     marks = json.loads((BASE / "src/avenue.json").read_text(encoding="utf-8"))["marks"]
     page.locator('[data-avenue-side="land"]').click()
-    for label, key, height in [("宜港吊机", "10010275756", 19), ("天然塔", "1058306288", 29),
-                               ("灯塔广场", "9776555283", 22)]:
+    for label, (x,z), height in [("宜港吊机", (4833,-803), 20), ("天然塔", marks["1058306288"], 29),
+                                 ("灯塔广场", marks["9776555283"], 22)]:
         landmark = stops.get_by_text(label, exact=True)
         landmark.tap() if touch else landmark.click()
         frame = shore_frame(page, "walktour")
-        x, z = marks[key]
         left, top = screen_point(frame, page.viewport_size, (x, height, z))
         assert .35 < left < .65 and .34 < top < .66, (label, frame, left, top)
         assert page.locator("#walk-stops [aria-current=location]").inner_text() == label
@@ -191,11 +190,10 @@ def check_avenue(page, address, name, touch=False):
     assert river["avenueRiver"] and river["walkDistance"] == frame["walkDistance"]
     assert math.dist(river["camera"], frame["camera"]) > 95 and river["camera"][1] < 9
     assert page.locator('[data-avenue-side="river"]').get_attribute("aria-pressed") == "true"
-    slider.fill("7836")
+    slider.fill("7980")
     river = shore_frame(page, "walktour")
-    assert river["avenueRiver"] and river["walkDistance"] == 7836
-    x,z = marks["10010275756"]
-    left,top = screen_point(river,page.viewport_size,(x,19,z))
+    assert river["avenueRiver"] and river["walkDistance"] == 7980
+    left,top = screen_point(river,page.viewport_size,(4833,20,-803))
     assert .38 < left < .62 and .36 < top < .64
     page.screenshot(path=QA / f"{name}-avenue-crane-river.jpg",type="jpeg",quality=93)
     page.locator('[data-avenue-side="land"]').click()
@@ -215,6 +213,56 @@ def check_avenue(page, address, name, touch=False):
     page.goto(address + "?view=avenue&stop=tower&from=river", wait_until="load")
     direct = shore_frame(page, "walktour")
     assert direct["avenueRiver"] and direct["walkDistance"] == 9569 and "天然塔" in page.locator("#place").inner_text()
+    check_zhongnan(page,address,touch)
+
+
+def check_zhongnan(page,address,touch):
+    page.goto(address+"?view=walk&stop=wanda",wait_until="load")
+    shore_frame(page,"walktour")
+    page.locator("#reach-link").click()
+    slider=page.locator("#walk-progress")
+    stops=page.locator("#walk-stops button")
+    assert shore_frame(page,"walktour")["walkDistance"] == 6900
+    assert slider.get_attribute("min")=="6900" and slider.get_attribute("max")=="9092"
+    assert page.locator("#walk-distance").inner_text()=="0.00 / 2.19 公里"
+    assert stops.all_text_contents()==["万达","港窑路","太平桥","江豚乐园","宜港吊机","杨岔路","中南路"]
+    if touch:
+        page.locator("#forward").tap()
+        page.wait_for_function("riverNight.frame().walkDistance>6900.15")
+        assert page.evaluate("document.documentElement.scrollWidth")==390
+    else:
+        page.keyboard.press("ArrowRight")
+        assert shore_frame(page,"walktour")["walkDistance"]==7536
+    for label,point in [("太平桥",(4509,13,-752)),("江豚乐园",(4722,13,-778)),("宜港吊机",(4833,20,-803))]:
+        stops.get_by_text(label,exact=True).click()
+        frame=shore_frame(page,"walktour")
+        x,y=screen_point(frame,page.viewport_size,point)
+        assert .26<x<.73 and .29<y<.71,(label,x,y)
+        if label=="江豚乐园":
+            for feature in [(4713.3,16.6,-780.0),(4726.2,10.15,-771.2)]:
+                x,y=screen_point(frame,page.viewport_size,feature)
+                assert .025<x<.975 and .10<y<.82,(feature,x,y)
+    slider.fill("8315")
+    page.locator('[data-avenue-side="river"]').click()
+    water=shore_frame(page,"walktour")
+    assert water["avenueRiver"] and water["walkDistance"]==8315 and water["camera"][1]<9
+    page.locator("#reach-link").click()
+    assert len(stops.all_text_contents())==12 and shore_frame(page,"walktour")["walkDistance"]==8315
+    page.locator("#reach-link").click()
+    assert shore_frame(page,"walktour")["avenueRiver"] and float(slider.input_value())==8315
+    page.goto(address+"?view=avenue&section=wanda-zhongnan&stop=zhongnan&from=river",wait_until="load")
+    endpoint=shore_frame(page,"walktour")
+    assert endpoint["avenueRiver"] and endpoint["walkDistance"]==9092
+    assert page.locator("#walk-distance").inner_text()=="2.19 / 2.19 公里"
+    assert page.locator("#walk-stops [aria-current=location]").inner_text()=="中南路"
+    for feature in [(5684,80,-849),(5829,85,-883),(5898.1,6,-760)]:
+        x,y=screen_point(endpoint,page.viewport_size,feature)
+        assert .015<x<.99 and .06<y<.82,(feature,x,y)
+    page.locator('[data-avenue-side="land"]').click()
+    shore=shore_frame(page,"walktour")
+    assert math.dist(shore["camera"],endpoint["camera"])>120 and shore["camera"][1]>10
+    page.locator("#lights").click()
+    assert page.locator("#lights").inner_text()=="黄昏"
 
 
 def check_pavilion_view(page):

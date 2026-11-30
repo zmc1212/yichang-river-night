@@ -93,6 +93,8 @@ h1 {
 .walk-dock { width: min(995px, 92vw); }
 .walk-link { min-height: 34px; padding: 6px 10px; color: var(--gold); border-color: var(--edge); font-size: 12px; }
 .location .walk-link { margin-top: 9px; }
+#avenue-views:not([hidden]) { display: inline-flex; }
+#avenue-views:not([hidden]) + #reach-link { margin-inline-start: 5px; }
 .movement { position: absolute; left: 4.15vw; bottom: 155px; display: flex; gap: 6px; }
 .movement button { width: 43px; height: 38px; font: 24px/1 serif; background: var(--glass); border-color: var(--edge); touch-action: none; }
 .attribution { position: absolute; right: 4vw; bottom: 6px; color: #d2d9de; font: 10px/1.2 Consolas,monospace; text-decoration: none; }
@@ -153,6 +155,7 @@ h1 {
   .walk-dock { bottom: calc(21px + env(safe-area-inset-bottom)); width: 94vw; }
   .walk-dock .route-head { min-height: 27px; padding-right: 76px; }
   .walk-stops { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .short-reach .walk-stops { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .walk-stops button { min-height: 32px; padding: 2px; font-size: clamp(10px,3.1vw,12px); }
   .walk-dock #leave-walk { position: absolute; top: 7px; right: 9px; min-height: 31px; padding: 4px 8px; }
   #stage[data-mode="walktour"] :is(.movement,.toast) { bottom: calc(171px + env(safe-area-inset-bottom)); }

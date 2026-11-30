@@ -179,6 +179,12 @@ export function addRiver(scene, renderer) {
         float bankAlong=clamp((p.x-wujiaBank.x)/(wujiaBank.z-wujiaBank.x),0.,1.);
         float fromBank=p.y-mix(wujiaBank.y,wujiaBank.w,bankAlong);
         float bankCalm=wujiaWater*(1.-smoothstep(35.,395.,fromBank));
+        // Quay and park lamps break into narrow bands along the sheltered lower promenade.
+        float portReach=smoothstep(4100.,4440.,p.x)*(1.-smoothstep(5900.,6140.,p.x));
+        float portBank=mix(-699.,-755.,clamp((p.x-4300.)/1600.,0.,1.));
+        float parkWater=portReach*(1.-smoothstep(36.,362.,p.y-portBank));
+        wujiaWater=max(wujiaWater,parkWater);
+        bankCalm=max(bankCalm,parkWater*.81);
         float mojiWater=smoothstep(1020.,1430.,p.x)*(1.-smoothstep(2450.,2870.,p.x))
           *smoothstep(.36,.86,-view.z)*(1.-.70*dusk);
 

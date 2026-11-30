@@ -164,7 +164,23 @@ def main():
     water = water_polygon(waters)
     bailin = next(w for w in waters if w["id"] == 145546285)
     creek = LineString(points(bailin))
-    floodplain = water.union(creek.buffer(36))
+    middle = elements("zhongnan-detail",'(way[waterway](30.665,111.297,30.687,111.325);way[bridge](30.672,111.302,30.683,111.314);way[natural=water](30.67,111.30,30.69,111.32);way[highway~"^(footway|cycleway|path|steps)$"](30.665,111.298,30.687,111.325);nwr[public_transport=platform](30.665,111.29,30.687,111.325););out geom;')
+    mapped = {w["id"]:w for w in middle}
+    canal = LineString(points(mapped[797519062]))
+    # Surveyed banks widen between the footbridge and the Yangtze.
+    mouth = Polygon([(4491,-830),(4524,-830),(4529,-781),(4526,-750),(4546,-706),(4555,-679),
+                     (4474,-679),(4483,-708),(4500,-749),(4498,-778)])
+    # Foot of the engineered embankment, traced at the water level in overhead imagery.
+    bank_profile = [(4240,-677),(4348,-701),(4440,-718),(4488,-723),(4552,-721),
+                    (4654,-723),(4877,-730),(4919,-729),(4970,-706),(5018,-695),
+                    (5084,-700),(5149,-710),(5211,-730),(5294,-733),(5480,-740),
+                    (5575,-746),(5660,-748),(5898,-755),(5970,-759)]
+    shore_edge = LineString(bank_profile)
+    toe_water = Polygon(bank_profile + [(5970,-625),(4240,-535)])
+    floodplain = unary_union([water,creek.buffer(36),canal.buffer(8.7),mouth,toe_water])
+    park_paths = {str(k):[compact(p) for p in LineString(points(mapped[k])).simplify(.42).coords]
+                  for k in [1464359030,1392915376,1392915377,1392915378,1392915383,
+                            1392915384,1392915374,1392915375,1392915370,1392915369]}
     context = elements("context", 'way[highway][name~"沿江大道"]'+AREA+'->.a;(way(around.a:400)[building];way(around.a:390)[highway~"^(primary|secondary|tertiary|residential|cycleway)$"];way(around.a:700)[bridge=yes][railway];way(around.a:650)[leisure=park];);out geom;')
     buildings = elements("east-buildings", 'way[building](30.561,111.33,30.663,111.42);out geom;')
     buildings += elements("wharf-buildings", 'way[building](30.653,111.305,30.679,111.344);out geom;')
@@ -182,6 +198,10 @@ def main():
         hits = list(hits.geoms) if hasattr(hits,"geoms") else [hits]
         distances = sorted(p.distance(hit) for hit in hits if not hit.is_empty and hit.geom_type=="Point")
         bank = distances[0] if distances else boundary.distance(p)
+        surveyed = cross.intersection(shore_edge)
+        if surveyed.geom_type=="Point" and not surveyed.is_empty:
+            blend=min(1,(surveyed.x-4240)/55,(5970-surveyed.x)/55)
+            bank+=(p.distance(surveyed)-bank)*max(0,blend)
         channel=cross.intersection(water)
         reaches=list(channel.geoms) if hasattr(channel,"geoms") else [channel]
         spans=sorted((p.distance(reach),reach.length) for reach in reaches if reach.length>8)
@@ -243,7 +263,7 @@ def main():
     tunnel = sorted([round(line.project(Point(p))) for p in (points(ways[968948654])[0],points(ways[968948654])[-1])])
     out = {"step":20, "length":round(line.length,1), "route":rows, "marks":marks, "axes":axes,
            "tunnel":tunnel, "junctions":sorted(junctions), "creek":[compact(p) for p in points(bailin)[-12:]],
-           "blocks":block_data, "relief":relief(line,floodplain)}
+           "blocks":block_data, "relief":relief(line,floodplain),"parkPaths":park_paths}
     (ROOT/"src/avenue.json").write_text(json.dumps(out,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
     print(f"{line.length:.0f} m, {len(rows)} shore sections, {len(block_data)} footprints; tunnel {tunnel}")
     for key in (973022445,9725574459,9724076072,10010275756,1058306288,9776555283):

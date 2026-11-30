@@ -1,5 +1,7 @@
 # 宜昌 · 长江夜航
 
+- 万达往下游至中南路使用 `index.html?view=avenue&section=wanda-zhongnan`。加 `&stop=taiping` 或 `&stop=playground` 检查桥拱与江豚滑梯，加 `&stop=zhongnan&from=river` 看路口楼群、护坡和江面反射。按大道绝对里程 6900–9092 米定位，页面里程从万达起算。验收用 `python scripts/verify.py` 检查七站、两端、岸江切换、返回全线保留里程和 390px 触控。模型在 `src/zhongnan-waterfront.js`、`src/zhongnan-playground.js`，机位在 `src/zhongnan-layout.js`。[实景依据](README.md#万达到中南路)
+
 - 双击本目录的 `index.html` 即可打开。也可以从 Sites 工作区运行 `python -m http.server 8080 --bind 127.0.0.1`，再访问 `http://127.0.0.1:8080/yichang-river-night/index.html`。两种入口共用 `assets/night.js`，无需外部请求即可进入主场景。
 - 改动 JS 后运行 `npm ci`、`npm run check` 和 `npm run build`。主要入口是 `src/main.js`，路线上四个站点和成片机位在 `src/tour.js`。在网页中切镇江阁、滨江步道、长江夜航和夷陵长江大桥，再点「江边走」「船上看」「航拍」。拖动画面转头。在步行模式，按 W/S 或触屏方向键移动。
 - 从本站目录运行 `python scripts/verify.py`，使用 Chrome 和 Python Playwright 实测 `file://`、HTTP 和 390px 手机宽度。本开放场景使用 WebGL 2。加入 `--film` 可同时核验总览和本站的成片播放。

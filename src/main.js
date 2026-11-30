@@ -10,6 +10,7 @@ import { makeWorld } from './world.js';
 import { aerialView, bankView, boatView, filmShots, filmView, mojiView, navigate, northBankView, pavilionView, pierView, riverbanksView, routeState, southBankView, station, stops, tourView, waterfrontWalkView } from './tour.js';
 import { walkLength, walkStation, walkStops } from './walk-layout.js';
 import { avenueLength, avenueStop, avenueStops, avenueView } from './avenue-layout.js';
+import {reachStart,reachEnd,reachStops} from './zhongnan-layout.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'), stage=$('stage');
@@ -25,8 +26,9 @@ const stationViews={
 const requestedView=query.get('view');
 const openStation=!recording&&Object.prototype.hasOwnProperty.call(stationViews,requestedView)?stationViews[requestedView]:null;
 const openAvenue=!recording&&requestedView==='avenue';
+const openReach=openAvenue&&query.get('section')==='wanda-zhongnan';
 const openWalk=!recording&&(requestedView==='walk'||openAvenue);
-const openWalkStop=openWalk?(openAvenue?avenueStops:walkStops).find(stop=>stop.key===query.get('stop')):null;
+const openWalkStop=openWalk?(openReach?reachStops:openAvenue?avenueStops:walkStops).find(stop=>stop.key===query.get('stop')):null;
 const requestedDetail=openWalkStop?.detail;
 const openWalkDetail=requestedDetail?.key===query.get('detail')?requestedDetail:null;
 const routeButtons=[...document.querySelectorAll('[data-stop]')];
@@ -41,7 +43,8 @@ const clamp=THREE.MathUtils.clamp;
 const state={
   progress:openWalk?stops[3].mark:openStation?stops[openStation.stop].mark:0,
   mode:openWalk?'walktour':openStation?requestedView:'route', playing:false, time:0, dusk:0,
-  yaw:0, pitch:0, walkX:-47, walkDistance:openWalkStop?.distance??0, walkDetail:openWalkDetail, boatX:11,
+  yaw:0, pitch:0, walkX:-47, walkDistance:openWalkStop?.distance??(openReach?reachStart:0), walkDetail:openWalkDetail, boatX:11,
+  reach:openReach,
   avenue:openAvenue, avenueRiver:openAvenue&&query.get('from')==='river',
   bank:requestedView==='banks'&&query.get('bank')==='south'?'south':'north',
 };
@@ -80,19 +83,21 @@ async function setup() {
   const held=new Set();
   const walkProgress=$('walk-progress');
   const walkDetail=$('walk-detail');
-  const routeStops=()=>state.avenue?avenueStops:walkStops;
-  const routeLength=()=>state.avenue?avenueLength:walkLength;
+  const routeStops=()=>state.reach?reachStops:state.avenue?avenueStops:walkStops;
+  const routeStart=()=>state.reach?reachStart:0;
+  const routeEnd=()=>state.reach?reachEnd:state.avenue?avenueLength:walkLength;
   function currentWalkStop() {
     if(!state.avenue)return walkStation(state.walkDistance);
-    return avenueStop(state.walkDistance);
+    return avenueStop(state.walkDistance,routeStops());
   }
   let walkButtons;
   let activeWalkStop, displayedWalkDistance;
   function setWalkControls() {
-    const title=state.avenue?'沿江大道全线':'万达 → 镇江阁';
+    const title=state.reach?'万达 → 中南路':state.avenue?'沿江大道全线':'万达 → 镇江阁';
     $('walk-title').textContent=title;
-    $('walk-dock').setAttribute('aria-label',state.avenue?'沿江大道全线路线':'万达至镇江阁步行路线');
-    walkProgress.max=routeLength();
+    $('walk-dock').setAttribute('aria-label',title+'路线');
+    $('walk-dock').classList.toggle('short-reach',state.reach);
+    walkProgress.min=routeStart();walkProgress.max=routeEnd();
     activeWalkStop=null; displayedWalkDistance=null;
     walkButtons=routeStops().map(stop=>{
       const button=document.createElement('button');
@@ -153,7 +158,7 @@ async function setup() {
   function getView() {
     const route=routeState(state.progress,state.time);
     if(state.mode==='walktour') {
-      if(state.avenue)return {...route,...avenueView(state.walkDistance,camera.aspect,state.avenueRiver),avenueDistance:state.walkDistance};
+      if(state.avenue)return {...route,...avenueView(state.walkDistance,camera.aspect,state.avenueRiver,state.reach),avenueDistance:state.walkDistance};
       const detail=state.walkDetail;
       if(detail) {
         const wide=THREE.MathUtils.smoothstep(camera.aspect,.48,1.70);
@@ -181,6 +186,8 @@ async function setup() {
       });
     }
     const place=state.walkDetail??stop;
+    $('reach-link').hidden=!(state.avenue||stop.key==='wanda');
+    $('reach-link').textContent=state.reach?'回到大道全线':'万达 → 中南路';
     if($('place').textContent!==place.title) $('place').textContent=place.title;
     if($('place-note').textContent!==place.note) $('place-note').textContent=place.note;
     const nearby=stop.detail&&Math.abs(state.walkDistance-stop.distance)<24;
@@ -189,31 +196,32 @@ async function setup() {
       const label=state.walkDetail?'回到江边':stop.detail.button;
       if(walkDetail.textContent!==label) walkDetail.textContent=label;
     }
-    const meters=Math.round(state.walkDistance);
+    const meters=Math.round(state.walkDistance-routeStart());
     if(meters!==displayedWalkDistance) {
       displayedWalkDistance=meters;
-      $('walk-distance').value=`${(state.walkDistance/1000).toFixed(2)} / ${(routeLength()/1000).toFixed(2)} 公里`;
+      $('walk-distance').value=`${((state.walkDistance-routeStart())/1000).toFixed(2)} / ${((routeEnd()-routeStart())/1000).toFixed(2)} 公里`;
       walkProgress.setAttribute('aria-valuetext',`已走 ${meters} 米`);
     }
     walkProgress.value=state.walkDistance;
   }
 
   function setWalkDistance(distance,resetLook=false) {
-    state.walkDistance=clamp(distance,0,routeLength());
+    state.walkDistance=clamp(distance,routeStart(),routeEnd());
     if(resetLook||state.walkDetail) state.yaw=state.pitch=0;
     state.walkDetail=null;
     refreshWalk();
   }
 
-  function enterWalk(avenue=false,fromRiver=false) {
+  function enterWalk(avenue=false,fromRiver=false,reach=false,at=0) {
     state.avenue=avenue;
+    state.reach=reach;
     state.avenueRiver=fromRiver;
     setWalkControls();
     state.mode='walktour';
     state.playing=false;
     state.progress=stops[3].mark;
     held.clear();
-    setWalkDistance(0,true);
+    setWalkDistance(at,true);
     refresh();
     walkButtons[0].focus({preventScroll:true});
   }
@@ -227,6 +235,7 @@ async function setup() {
     else {
       activeWalkStop=null;
       walkDetail.hidden=true;
+      $('reach-link').hidden=true;
       $('place').textContent=shore?.title??stop.title;
       $('place-note').textContent=shore?.note??stop.sub;
     }
@@ -241,7 +250,7 @@ async function setup() {
     $('night-dock').hidden=walking;
     $('walk-dock').hidden=!walking;
     $('avenue-views').hidden=!walking||!state.avenue;
-    for(const button of $('avenue-views').children)
+    for(const button of document.querySelectorAll('[data-avenue-side]'))
       button.setAttribute('aria-pressed',String((button.dataset.avenueSide==='river')===state.avenueRiver));
     $('open-north-walk').hidden=state.mode!=='north';
     $('moji-colors').hidden=state.mode!=='moji';
@@ -393,7 +402,12 @@ async function setup() {
   }));
   document.querySelectorAll('[data-open-walk]').forEach(button=>button.addEventListener('click',()=>enterWalk()));
   document.querySelectorAll('[data-open-avenue]').forEach(button=>button.addEventListener('click',()=>enterWalk(true,state.mode==='banks')));
-  for(const button of $('avenue-views').children)button.addEventListener('click',()=>{
+  $('reach-link').addEventListener('click',()=>{
+    const inside=state.avenue&&state.walkDistance>=reachStart&&state.walkDistance<=reachEnd;
+    const at=inside?state.walkDistance:reachStart;
+    enterWalk(true,state.avenueRiver,!state.reach,at);
+  });
+  for(const button of document.querySelectorAll('[data-avenue-side]'))button.addEventListener('click',()=>{
     state.avenueRiver=button.dataset.avenueSide==='river';
     held.clear();state.yaw=state.pitch=0;refresh();
   });

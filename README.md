@@ -92,6 +92,12 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 - 天然塔按公布的 43.35 米总高和七层八棱形制调整逐层收分、错层拱券、叠涩出檐和塔刹。磨盘溪灯塔采用约 30 米高的白色塔身，塔顶设深色灯室，旧传送架延向码头。点击「夜景」可切到黄昏查看砖纹、塔窗和钢架。 [宜昌市民政局·天然塔](https://mzj.yichang.gov.cn/content-63849-997288-1.html) · [市园林中心·灯塔广场](https://ylj.yichang.gov.cn/content-43970-961427-1.html)
 - 至喜桥分开三江与大江两段，宜万铁路桥可看两跨钢管拱，伍家岗和宜昌长江公路大桥可看主缆和吊杆。延伸段未标注的楼高、铺面、花境、桥灯和船只按照片与取景估算。 [湖北省公共资源交易中心·沿江桥梁资料](https://www.hbbidcloud.cn/shengbenji/jyxx/004001/004001003/20240716/19fe53bc-3d2a-4920-8662-e325de050014.html) · [中国科学院力学研究所·宜昌长江上的桥梁](https://www.imech.ac.cn/science/lxyd/jctp/202405/t20240513_7159019.html)
 
+## 万达到中南路
+
+- 从万达临江广场到沿江大道与中南路交叉口，大道中心线约 2.19 公里。可连续拖动里程，或选择万达、港窑路、太平桥、江豚乐园、宜港吊机、杨岔路、中南路七个位置。在同一里程切换岸上和江面，夜景、黄昏均可查看。[从万达出发](index.html?view=avenue&section=wanda-zhongnan) · [江上看中南路](index.html?view=avenue&section=wanda-zhongnan&stop=zhongnan&from=river)
+- 运河在万寿桥下穿过沿江大道，经太平桥汇入长江。绿道、河道和车桥位置取自公开地图，步桥的弯形桥面、白色钢拱、分叉的河口护岸和宜港旧码头平台参照俯视影像建模。江豚滑梯按现场报道补了蓝色分板外壳、银色滑道、尾部水帘和浅池提水器。吊机位于游乐场下游。[宜昌市园林中心·滨江公园改造](https://ylj.yichang.gov.cn/content-43955-959687-1.html) · [湖北日报·江豚乐园现场照片](https://news.hubeidaily.net/pc/771503.html) · [宜昌市政府·宜港滨江公园](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0714/1043364.html)
+- 中南路口保留临街楼座、圆形广场、花坡和临江台阶。花色选择粉黛乱子草秋季开花时的样子。构件尺寸、各户亮窗、桥栏与护坡的夜间亮度根据公开影像估算，水面取当前场景的实时反射。[湖北日报·滨江公园中南路段花坡](https://news.hubeidaily.net/mobile/c_3307942.html) · [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)
+
 ## 万达至镇江阁步行实景
 
 - 约 3.82 公里的网页路线沿 OpenStreetMap 滨江绿道连续铺设，依次经过十二处观察点。步行带铺灰石，骑行带用暗红铺面。[和平公园](index.html?view=walk&stop=peace)的草坡沿步道起伏，[夷陵桥下](index.html?view=walk&stop=bridge)的护坡改为四级石砌缓台，石缝留有低矮地被，两段有扶手的石阶通往临水平台。 [宜昌市绿道工程](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html) · [宜昌市园林中心桥下消落带](https://ylj.yichang.gov.cn/content-43955-959687-1.html) · [湖北日报滨江公园实拍](https://news.hubeidaily.net/mobile/c_1613460.html)

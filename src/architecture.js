@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildDianjun } from './dianjun.js';
 import { facadeMaterials } from './facade-materials.js';
-import { batchStatic, box, footprintTop, group, mesh, randomFrom } from './geometry.js';
+import { batchStatic, box, footprintTop, group, mesh, randomFrom, texture } from './geometry.js';
 import { buildRiverfrontTowers } from './riverfront-towers.js';
 import { replacesFootprint, waterfrontHeight } from './riverfront-layout.js';
 import { buildWalkBuildings, replacesWalkFootprint } from './walk-buildings.js';
@@ -93,20 +93,89 @@ export function buildAvenueBlocks(parent,mat,maps,records,heightAt) {
   const limestone=mat('宜港对岸住宅浅色阳台边梁','#b1ada2',{roughness:.77});
   const railing=mat('宜港住宅阳台蓝灰玻璃','#566d76',{roughness:.29,metalness:.32});
   const mullion=mat('宜港弧楼竖梃','#8397a1',{roughness:.44,metalness:.45});
+  const frame=mat('中南路办公楼深银色幕墙框','#6c7c86',{roughness:.47,metalness:.42});
+  const soffit=mat('中南路裙房檐下暖光','#dbcaac',{emissive:'#eaba79',emissiveIntensity:1.24});
+  const crown=mat('中南路楼顶细灯带','#cbd6df',{emissive:'#b2cfdd',emissiveIntensity:.93});
+  const roomLevels=[.90,.75,.43];
+  const officeRooms=[['#d4c3aa','#e7cfac'],['#bac7cf','#ccdadd'],['#929fa5','#b9ccd0']].map(([color,emissive],i)=>{
+    const interior=texture(128,112,(c,w,h)=>{
+      const gradient=c.createLinearGradient(0,0,w*.15,h);
+      gradient.addColorStop(0,'#574c40');gradient.addColorStop(.19,'#d8d4c5');
+      gradient.addColorStop(.53,'#aca89d');gradient.addColorStop(1,'#454a48');
+      c.fillStyle=gradient;c.fillRect(0,0,w,h);
+      c.fillStyle='#eae9d9';c.fillRect(17+i*13,19,41,3);
+      c.fillStyle='#696b67';c.fillRect(73,54,23,18);c.fillRect(65,73,49,3);
+      c.fillStyle='#414949';c.fillRect(13+i*11,71,14,18);
+      if(i!==0)for(let y=8;y<38+i*10;y+=5){c.fillStyle='rgba(74,80,81,.48)';c.fillRect(0,y,w,2);}
+      c.fillStyle='#464e4e';c.fillRect(0,0,4,h);c.fillRect(w-4,0,4,h);c.fillRect(0,h-7,w,7);
+    });
+    return mat('中南路受光办公室'+i,color,{map:interior,emissiveMap:interior,emissive,emissiveIntensity:roomLevels[i],roughness:.49});
+  });
+  const offices=[1070102859,1391849059,1070102858];
   const districts=new Map();
   for(const [id,height,outline] of records) {
+    if(id===1392915365)continue; // The low rounded building is modelled together with the former quay.
     const [x,z]=outline[0];
     const sector=Math.floor(x/760);
     if(!districts.has(sector)) districts.set(sector,group(parent,'沿江建筑街区'));
     const block=districts.get(sector),curved=id===1391849039;
     const frontage=id>=1391849040&&id<=1391849045;
-    const style=curved?2:frontage?0:id%4;
+    const office=offices.indexOf(id),corner=id===1068456154;
+    const style=curved||office>=0?2:frontage||corner?0:id%4;
     const random=randomFrom(id);
     const estimated=x>15000?2+random()*5:3+(random()**2)*19;
     const floors=Math.max(1,Math.round(height?height/styles[style].course:estimated));
     const base=heightAt(x,z)-.05;
     backgroundWalls(block,outline,base,floors,style,id,materials[style]);
     footprintTop(block,outline,base+floors*styles[style].course,roofs);
+    if(office>=0||corner){
+      const top=base+floors*styles[style].course;
+      const [cx,cz]=outline.reduce(([sx,sz],[px,pz])=>[sx+px/outline.length,sz+pz/outline.length],[0,0]);
+      for(let i=0;i<outline.length;i++){
+        const a=outline[i],b=outline[(i+1)%outline.length];
+        const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),yaw=-Math.atan2(dz,dx);
+        const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
+        const stripe=(material,y,h,depth,length=len+.21)=>{
+          box(block,material,mx,y,mz,length,h,depth).rotation.y=yaw;
+        };
+        if(office>=0){
+          const bays=Math.max(2,Math.round(len/(office===2?5.7:4.1)));
+          for(let j=0;j<bays;j++){
+            const u=j/bays;
+            box(block,frame,a[0]+dx*u,(base+top)*.5,a[1]+dz*u,j===0?.47:.19,top-base,j===0?.47:.19);
+          }
+          for(let f=3;f<floors;f+=office===1?4:6)stripe(frame,base+f*styles[style].course,.36,.73);
+          stripe(frame,top+.34,.72,.85);
+          if(mz>=cz)stripe(office===1?soffit:crown,top+.59,.105,.93,len-.55);
+          if(mz>cz){
+            // Group panes by tenant; darker storeys interrupt the reflected bands in the water.
+            const nx=(mx-cx)/Math.hypot(mx-cx,mz-cz),nz=(mz-cz)/Math.hypot(mx-cx,mz-cz);
+            const panes=Math.max(4,Math.round(len/2.16));
+            for(let f=2;f<floors;f++){
+              const occupancy=(f+office)%7===2?.66:random()*.43;
+              let room=0;
+              for(let j=0;j<panes;j++){
+                if(j===0||random()<.46)room=random()<occupancy?1+Math.floor(random()*3):0;
+                if(!room)continue;
+                const u=(j+.5)/panes,y=base+f*styles[style].course+1.63;
+                const slat=box(block,officeRooms[room-1],a[0]+dx*u+nx*.29,y,a[1]+dz*u+nz*.29,
+                  len/panes-.26,1.44+.49*random(),.085);
+                slat.rotation.y=yaw;
+              }
+            }
+            const canopy=box(block,frame,mx,base+5.65,mz+1.15,len*.89,.37,2.9);canopy.rotation.y=yaw;
+            const eave=box(block,soffit,mx,base+5.49,mz+2.54,len*.86,.097,.19);eave.rotation.y=yaw;
+          }
+        }else if(len>16){
+          for(let f=2;f<=floors;f+=2)stripe(limestone,base+f*styles[style].course,.23,.94);
+        }
+      }
+      if(office>=0){
+        const width=office===2?18.5:11.4;
+        const penthouse=box(block,frame,cx,top+1.93,cz,width,3.63,7.7);penthouse.rotation.y=.12;
+        for(let j=0;j<4;j++)box(block,limestone,cx,top+.73+j*.68,cz+3.87,width-.38,.12,.14).rotation.y=.12;
+      }
+    }
     if(frontage||curved)for(let i=0;i<outline.length;i++){
       const [ax,az]=outline[i],[bx,bz]=outline[(i+1)%outline.length];
       const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz),theta=-Math.atan2(dz,dx);
@@ -130,7 +199,11 @@ export function buildAvenueBlocks(parent,mat,maps,records,heightAt) {
     }
   }
   for(const block of districts.values()) batchStatic(block);
-  return dusk=>materials.forEach(m=>m.emissiveIntensity=1.12-.85*dusk);
+  return dusk=>{
+    materials.forEach(m=>m.emissiveIntensity=1.12-.85*dusk);
+    soffit.emissiveIntensity=1.24-.95*dusk;crown.emissiveIntensity=.93-.76*dusk;
+    officeRooms.forEach((m,i)=>m.emissiveIntensity=roomLevels[i]*(1-.83*dusk));
+  };
 }
 
 export function buildSkyline(parent,mat,maps,context) {

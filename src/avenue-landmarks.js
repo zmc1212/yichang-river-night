@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { batchStatic, beam, box, cylinder, group, lettering, mesh, orb, randomFrom, texture } from './geometry.js';
 import { avenueSection } from './avenue-layout.js';
+import {craneSite} from './zhongnan-layout.js';
 import data from './avenue.json';
 
 function archedOpening(parent,mat,x,y,z,width,height) {
@@ -171,7 +172,8 @@ function radarSquare(parent,m) {
 }
 
 function portCrane(parent,m) {
-  const crane=site(parent,10010275756,'原宜港集装箱码头龙门吊',7891);
+  const crane=group(parent,'原宜港集装箱码头龙门吊');
+  crane.position.set(craneSite.x,9.48,craneSite.z);crane.rotation.y=-1.46;crane.scale.x=1.34;
   box(crane,m.pavers,0,.03,0,50,.15,36);
   for(const x of [-12.0,12.0]){
     for(const z of [-8.5,8.5]) {
@@ -251,7 +253,7 @@ export function buildAvenueLandmarks(parent,mat) {
     const spot=new THREE.SpotLight('#ffe2b1',1,100,.56,.64,2);
     parent.add(spot,spot.target);return spot;
   });
-  const litSites=[[9609,tower,15,17,720],[7891,crane,19,16,980],[20528,beacon,17,18,840]];
+  const litSites=[[9609,tower,15,17,720],[craneSite.distance,crane,19,16,980],[20528,beacon,17,18,840]];
   return (dusk,distance)=>{
     const nearest=litSites.find(([s])=>Math.abs(s-distance)<520);
     spots.forEach((spot,i)=>{

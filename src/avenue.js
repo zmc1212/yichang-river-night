@@ -4,6 +4,8 @@ import { across, avenueLength, avenueSection, coreEnd, coreStart, fromWater } fr
 import { buildAvenueLandmarks } from './avenue-landmarks.js';
 import { buildAvenueBridges } from './avenue-bridges.js';
 import { buildRiverside } from './avenue-riverside.js';
+import {canalGap,craneSite} from './zhongnan-layout.js';
+import {buildZhongnan} from './zhongnan-waterfront.js';
 import { batchStatic, beam, box, group, instances, mesh, randomFrom, texture } from './geometry.js';
 import data from './avenue.json';
 
@@ -130,7 +132,7 @@ function streetscape(node,m,start,end,inlet) {
   const trunks=[],bases=[],limbs=[],leaves=[],white=[],posts=[],heads=[],pools=[],rails=[];
   const rnd=randomFrom(1429+Math.round(start)),cube=new THREE.BoxGeometry();
   const pose=(s,n,y,scale,color)=>({pos:across(s,n,y),scale,rotation:[0,-Math.atan2(s.tz,s.tx),0],color});
-  const noGarden=s=>[7891,9609,16043,20528].some(center=>Math.abs(s-center)<61);
+  const noGarden=s=>[7696,7906,craneSite.distance,8476,9092,9609,16043,20528].some(center=>Math.abs(s-center)<55);
   for(let s=Math.ceil(start/12)*12;s<end;s+=12){
     const p=avenueSection(s);
     if(s<data.tunnel[0]||s>data.tunnel[1])for(const n of [-8.35,-4.16,4.16,8.35])white.push(pose(p,n,roadLevel(s)+.02,[4.7,.025,.12]));
@@ -158,7 +160,7 @@ function streetscape(node,m,start,end,inlet) {
       pools.push({pos:across(p,n-1.78,grade+.095),scale:[8.4,6.2,1],rotation:[-Math.PI/2,0,-Math.atan2(p.tz,p.tx)]});
     }
     for(const [row,n] of [[0,-21-rnd()*2.8],[1,21.1+rnd()*2.5],[2,fromWater(p,27)-rnd()*2.3]]){
-      if((row>0&&noGarden(s))||(row===2&&(p.bank<55||rnd()<.23)))continue;
+      if((row>0&&noGarden(s))||(row===2&&(p.bank<55||(s>8760&&s<9170)||rnd()<.23)))continue;
       const x=p.x-p.tz*n,z=p.z+p.tx*n,height=5.6+rnd()*3.15,base=grade+.045;
       trunks.push({pos:[x,base+height*.29,z],scale:[.17,height*.58,.17]});
       bases.push({pos:[x,base+.48,z],scale:[.18,.97,.18]});
@@ -244,7 +246,7 @@ export function buildAvenue(parent,mat,maps,addTraffic) {
     const pos=across(section,offset,s>=data.tunnel[0]&&s<=data.tunnel[1]?grade-4.55:roadLevel(s)+.035);
     return [...pos,-Math.atan2(section.tz,section.tx)+(sign<0?Math.PI:0)];
   });
-  const cuts=[0,coreStart,coreEnd,...riverMouth,...data.tunnel,avenueLength];
+  const cuts=[0,coreStart,coreEnd,...canalGap,...riverMouth,...data.tunnel,avenueLength];
   for(let s=650;s<avenueLength;s+=650)cuts.push(s);
   cuts.sort((a,b)=>a-b);
   for(let i=1;i<cuts.length;i++){
@@ -253,17 +255,19 @@ export function buildAvenue(parent,mat,maps,addTraffic) {
     const piece=group(root,'道路、岸坡和林带'),rows=[];
     for(let s=a;s<b;s+=9)rows.push([s,avenueSection(s)]);
     rows.push([b,avenueSection(b)]);
-    const inlet=a>=riverMouth[0]&&b<=riverMouth[1];
+    const inlet=(a>=riverMouth[0]&&b<=riverMouth[1])||(a>=canalGap[0]&&b<=canalGap[1]);
     boulevard(piece,m,rows,inlet);
     streetscape(piece,m,a,b,inlet);
     chunks.push({piece,a,b});
   }
   sportsCourt(root,mat,m);tunnelEnds(root,m);
   const animateBoats=buildRiverside(root,mat,m);
+  const updateZhongnan=buildZhongnan(root,mat,m);
   return {root,update(distance,dusk,time) {
     terrain.visible=distance<coreStart||distance>coreEnd;
     for(const {piece,a,b} of chunks) piece.visible=distance>a-3600&&distance<b+3600;
     animated(time);animateBoats(time);updateBlocks(dusk);updateBridges(dusk);updateLandmarks(dusk,distance);
+    updateZhongnan(distance,dusk,time);
     m.bank.emissiveIntensity=.49-.40*dusk;
     m.pool.opacity=.75*(1-.93*dusk);m.lamp.emissiveIntensity=2.75*(1-.90*dusk);
   }};

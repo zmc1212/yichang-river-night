@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import data from './avenue.json';
+import {craneSite,reachView} from './zhongnan-layout.js';
 
 export const avenueLength=data.length;
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
@@ -26,7 +27,9 @@ export const across=(section,offset,y)=>[section.x-section.tz*offset,y,section.z
 // Keep the terraces inside the mapped bank on the narrow upstream bends.
 export function fromWater(section,back) {
   const bank=clamp(section.bank,23,250);
-  return bank-back*clamp((bank-18.4)/28,.16,1);
+  const atFlowerSlope=smoothstep(section.x,5520,5610)*(1-smoothstep(section.x,5940,6030));
+  // Here the upper promenade is roughly eleven metres behind the surveyed waterline.
+  return bank-back*clamp((bank-18.4)/28,.16,1)*(1-.30*atFlowerSlope);
 }
 export const coreStart=2460,coreEnd=7450;
 
@@ -41,8 +44,8 @@ export const avenueStops=[
     look:[3060,14.6,-476],note:'十八株友谊树分列园内两翼，浅石步道从草坡间穿过。',fov:58},
   {key:'wharf',short:'九码头',title:'九码头 · 三峡游客中心',distance:6680,
     look:[3506,15.7,-532],note:'沿街向江边看，候船厅的木格栅、挑檐和钟楼依次展开。',fov:52},
-  {key:'crane',short:'宜港吊机',title:'原宜港集装箱码头 · 江豚广场',distance:7836,
-    marker:10010275756,aimY:19,note:'黄色龙门吊横跨旧码头，江豚从蓝色机房旁探出。',fov:47},
+  {key:'crane',short:'宜港吊机',title:'原宜港集装箱码头 · 龙门吊',distance:7980,
+    look:[craneSite.x,20,craneSite.z],note:'黄色龙门吊立在宜港旧码头的钢轨上，蓝色江豚乐园在上游。',fov:47},
   {key:'tower',short:'天然塔',title:'古塔公园 · 天然塔',distance:9569,
     marker:1058306288,aimY:29,note:'八棱七层砖塔逐层收分，各层拱券错位，叠涩砖檐下悬有风铎。',fov:48},
   {key:'rail',short:'铁路桥',title:'宜万铁路宜昌长江大桥',distance:10415,
@@ -57,8 +60,8 @@ export const avenueStops=[
     look:[18945,52,829],note:'沿江大道延伸段在公路大桥北端收束，悬索桥横过江面。',fov:62},
 ];
 
-export function avenueStop(distance) {
-  return avenueStops.reduce((a,b)=>Math.abs(distance-a.distance)<Math.abs(distance-b.distance)?a:b);
+export function avenueStop(distance,stops=avenueStops) {
+  return stops.reduce((a,b)=>Math.abs(distance-a.distance)<Math.abs(distance-b.distance)?a:b);
 }
 
 // At the marked viewpoints the path turns onto the river terrace. This avoids
@@ -75,8 +78,9 @@ const riverAims={
   rail:[7407,37,-772],bailin:[11903,10,-761],wujia:[12809,57,-843],end:[19005,45,687],
 };
 
-export function avenueView(distance,aspect,fromRiver=false) {
+export function avenueView(distance,aspect,fromRiver=false,local=false) {
   const s=avenueSection(distance),stop=avenueStop(distance);
+  if(local)return reachView(distance,s,fromRiver,aspect);
   const delta=Math.abs(distance-stop.distance);
   const weight=1-smoothstep(delta,14,170);
   const narrow=1-smoothstep(aspect,.7,1.5);
