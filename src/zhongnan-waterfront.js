@@ -361,7 +361,7 @@ export function buildZhongnan(parent,mat,avenue) {
   wandaGarden(node,m);canal(node,m);const waterTime=buildPlayground(node,m);
   quay(node,m);grovePlazas(node,m);const heads=muhlyAndSteps(node,m);parkLights(node,m);
   const wash=bankLighting(node,m);
-  batchStatic(node);
+  batchStatic(node,260);
   const playLight=new THREE.SpotLight('#fae8c5',398,43,.80,.90,2);
   playLight.position.set(4725,18.4,-765);playLight.target.position.set(4720,12.8,-779);
   node.add(playLight,playLight.target);

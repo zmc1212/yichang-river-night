@@ -308,16 +308,45 @@ export function addRiver(scene, renderer) {
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const waterPlane = new THREE.Plane();
   const clip = new THREE.Vector4(), q = new THREE.Vector4();
+  const lastEye = new THREE.Vector3(), lastRotation = new THREE.Quaternion(), lastProjection = new THREE.Matrix4();
+  const maxTurn = Math.cos(THREE.MathUtils.degToRad(3) / 2);
+  let lastCapture = -Infinity, lastDusk, previousFrame = 0, averageFrame = 1000 / 60;
+  let movingUntil = 0, hadMargin = false;
+
+  function invalidate() {
+    lastCapture = -Infinity;
+    movingUntil = 0;
+  }
 
   function resize(width, height, scale) {
     const w = Math.max(256, Math.round(width * scale));
     const h = Math.max(144, Math.round(height * scale));
     reflection.setSize(w, h);
     driver.texel.value.set(1 / w, 1 / h);
+    invalidate();
   }
 
-  function reflect(camera) {
-    driver.lensScale.value.set(camera.projectionMatrix.elements[0]*.5,camera.projectionMatrix.elements[5]*.5);
+  function reflect(camera, exact = false) {
+    const now = performance.now();
+    const elapsed = now - previousFrame;
+    previousFrame = now;
+    if (elapsed > 0 && elapsed < 120) averageFrame += (elapsed - averageFrame) * .10;
+    // Waves still run at the display rate. Reproject the last shoreline capture
+    // for nearby frames, keeping its texture and matrix together.
+    const distanceSq = lastEye.distanceToSquared(camera.position);
+    const rotationDot = Math.abs(lastRotation.dot(camera.quaternion));
+    if (Number.isFinite(lastCapture) && (distanceSq > .000001 || rotationDot < .99999999)) movingUntil = now + 100;
+    const margin = !exact && now < movingUntil;
+    const interval = Math.max(1000 / 24, Math.min(100, averageFrame * 2));
+    if (!exact && margin === hadMargin && now - lastCapture < interval && lastDusk === driver.dusk.value &&
+        distanceSq < 4 && rotationDot > maxTurn &&
+        lastProjection.equals(camera.projectionMatrix)) return;
+    lastCapture = exact ? -Infinity : now;
+    lastDusk = driver.dusk.value;
+    lastEye.copy(camera.position);
+    lastRotation.copy(camera.quaternion);
+    lastProjection.copy(camera.projectionMatrix);
+    hadMargin = margin;
     camera.getWorldDirection(direction);
     mirrored.position.copy(camera.position);
     mirrored.position.y *= -1;
@@ -326,6 +355,11 @@ export function addRiver(scene, renderer) {
     mirrored.lookAt(direction.add(mirrored.position));
     mirrored.updateMatrixWorld();
     mirrored.projectionMatrix.copy(camera.projectionMatrix);
+    if (margin) {
+      mirrored.projectionMatrix.elements[0] /= 1.10;
+      mirrored.projectionMatrix.elements[5] /= 1.10;
+    }
+    driver.lensScale.value.set(mirrored.projectionMatrix.elements[0]*.5,mirrored.projectionMatrix.elements[5]*.5);
     textureMatrix.set(.5,0,0,.5, 0,.5,0,.5, 0,0,.5,.5, 0,0,0,1);
     textureMatrix.multiply(mirrored.projectionMatrix).multiply(mirrored.matrixWorldInverse);
 
@@ -346,5 +380,5 @@ export function addRiver(scene, renderer) {
     surface.visible = true;
   }
 
-  return { driver, resize, reflect };
+  return { driver, resize, reflect, invalidate };
 }

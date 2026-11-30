@@ -263,6 +263,41 @@ def check_zhongnan(page,address,touch):
     assert math.dist(shore["camera"],endpoint["camera"])>120 and shore["camera"][1]>10
     page.locator("#lights").click()
     assert page.locator("#lights").inner_text()=="黄昏"
+    check_yangcha_interaction(page,touch)
+
+
+def check_yangcha_interaction(page, touch):
+    # Linking a new lighting variant on the first click used to stall the whole page.
+    page.evaluate("""() => {
+        const gl = document.querySelector('#view').getContext('webgl2');
+        const link = gl.linkProgram.bind(gl);
+        window.stationShaderLinks = 0;
+        gl.linkProgram = program => { window.stationShaderLinks++; return link(program); };
+    }""")
+    stops = page.locator("#walk-stops")
+    for label in ("江豚乐园", "杨岔路"):
+        button = stops.get_by_role("button", name=label, exact=True)
+        button.tap() if touch else button.click()
+        shore_frame(page, "walktour")
+    assert page.locator("#walk-stops [aria-current=location]").inner_text() == "杨岔路"
+    page.locator('[data-avenue-side="river"]').click()
+    start = shore_frame(page, "walktour")
+    x, y = page.viewport_size["width"] * .45, page.viewport_size["height"] * .48
+    if touch:
+        session = page.context.new_cdp_session(page)
+        for kind, at in [("touchStart", x), ("touchMove", x+65), ("touchEnd", None)]:
+            points = [] if at is None else [{"x": at, "y": y}]
+            session.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+        session.detach()
+    else:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x+65, y, steps=8)
+        page.mouse.up()
+    end = shore_frame(page, "walktour")
+    assert end["avenueRiver"] and end["walkDistance"] == 8476
+    assert math.dist(start["direction"], end["direction"]) > .15
+    assert page.evaluate("window.stationShaderLinks") == 0
 
 
 def check_pavilion_view(page):

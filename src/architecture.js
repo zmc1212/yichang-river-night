@@ -226,7 +226,7 @@ export function buildSkyline(parent,mat,maps,context) {
     backgroundWalls(blocks,outline,base,floors,style,Math.floor(x+z+type),materials[style]);
     footprintTop(blocks,outline,base+floors*styles[style].course+.022,roofMat);
   }
-  batchStatic(blocks);
+  batchStatic(blocks,640);
   const facades=facadeMaterials(mat);
   buildRiverfrontTowers(parent,mat,pathY,facades);
   const setDianjunDusk=buildDianjun(parent,mat,facades,ground);

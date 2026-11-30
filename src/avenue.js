@@ -6,7 +6,7 @@ import { buildAvenueBridges } from './avenue-bridges.js';
 import { buildRiverside } from './avenue-riverside.js';
 import {canalGap,craneSite} from './zhongnan-layout.js';
 import {buildZhongnan} from './zhongnan-waterfront.js';
-import { batchStatic, beam, box, group, instances, mesh, randomFrom, texture } from './geometry.js';
+import { batchStatic, beam, box, group, instances, instancesByCell, mesh, randomFrom, texture } from './geometry.js';
 import data from './avenue.json';
 
 const grade=9.35;
@@ -183,8 +183,8 @@ function streetscape(node,m,start,end,inlet) {
   }
   for(const [material,items] of [[m.white,white],[m.metal,posts],[m.metal,rails],[m.lamp,heads]])instances(node,cube,material,items);
   const stem=new THREE.CylinderGeometry(.77,1,1,7);
-  instances(node,stem,m.bark,trunks);instances(node,stem,m.bark,limbs);instances(node,stem,m.lime,bases);
-  instances(node,new THREE.PlaneGeometry(),m.sprigs,leaves);
+  instances(node,stem,m.bark,trunks);instancesByCell(node,stem,m.bark,limbs,260);instances(node,stem,m.lime,bases);
+  instancesByCell(node,new THREE.PlaneGeometry(),m.sprigs,leaves,260);
   instances(node,new THREE.PlaneGeometry(),m.pool,pools);
 }
 
@@ -257,6 +257,7 @@ export function buildAvenue(parent,mat,maps,addTraffic) {
     rows.push([b,avenueSection(b)]);
     const inlet=(a>=riverMouth[0]&&b<=riverMouth[1])||(a>=canalGap[0]&&b<=canalGap[1]);
     boulevard(piece,m,rows,inlet);
+    batchStatic(piece);
     streetscape(piece,m,a,b,inlet);
     chunks.push({piece,a,b});
   }

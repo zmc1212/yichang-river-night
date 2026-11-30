@@ -116,7 +116,7 @@ function streetFacade(solid,draw,shared,mats,outline,base,style,floors,id) {
 
 export function buildWalkBuildings(parent,mat,shared,ground) {
   const solid=group(parent,'滨江步行沿线首排建筑');
-  const draw=facadeMesh(solid);
+  const districts=new Map();
   const stone=(label,color)=>mat(label,color,{surface:'concrete',roughness:.77});
   const palette=(name,colors)=>colors.map((color,i)=>stone(`${name} ${i+1}`,color));
   const historic=oldCityMaterials(mat,shared);
@@ -132,6 +132,9 @@ export function buildWalkBuildings(parent,mat,shared,ground) {
     const profile=frontRow.get(id), oldCity=replacesOldCityFootprint(id);
     if(!profile&&!oldCity) continue;
     const [x,z]=planCenter(outline);
+    const district=Math.floor(x/440);
+    if(!districts.has(district)) districts.set(district,facadeMesh(solid));
+    const draw=districts.get(district);
     const base=Math.max(9.24,ground(x,z)+.035);
     if(oldCity) buildOldCityFacade(solid,draw,shared,historic,outline,base,id);
     else streetFacade(solid,draw,shared,mats,outline,base,...profile,id);
@@ -139,8 +142,8 @@ export function buildWalkBuildings(parent,mat,shared,ground) {
   const podium=map.buildings.find(([, , ,id])=>id===hotelPodium)[0];
   const [x,z]=planCenter(podium);
   const setHotelDusk=buildInternationalHotel(parent,mat,shared,podium,Math.max(9.24,ground(x,z)+.035));
-  batchStatic(solid);
-  draw.flush();
+  batchStatic(solid,400);
+  for(const draw of districts.values()) draw.flush();
   return dusk=>{
     setHotelDusk(dusk);
     historic.rooms.emissiveIntensity=.48*(1-.88*dusk);

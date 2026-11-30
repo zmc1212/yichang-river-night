@@ -130,21 +130,40 @@ export function instances(parent, geometry, material, items) {
   return node;
 }
 
-export function batchStatic(root) {
+export function instancesByCell(parent, geometry, material, items, cellSize) {
+  const cells = new Map();
+  for (const item of items) {
+    const [x, , z] = item.pos;
+    const key = Math.floor(x / cellSize) + '/' + Math.floor(z / cellSize);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(item);
+  }
+  return Array.from(cells.values(), cell => instances(parent, geometry, material, cell));
+}
+
+export function batchStatic(root, cellSize = 0) {
   root.updateMatrixWorld(true);
   const inverse = root.matrixWorld.clone().invert();
-  const byMaterial = new Map();
+  const buckets = new Map();
+  const center = new THREE.Vector3();
   root.traverse(node => {
     if (!node.isMesh || node.isInstancedMesh || Array.isArray(node.material)) return;
-    const bucket = byMaterial.get(node.material) ?? [];
-    bucket.push(node);
-    byMaterial.set(node.material, bucket);
+    let key = node.material.id;
+    if (cellSize) {
+      if (!node.geometry.boundingSphere) node.geometry.computeBoundingSphere();
+      center.copy(node.geometry.boundingSphere.center).applyMatrix4(node.matrixWorld);
+      key = `${key}/${Math.floor(center.x / cellSize)}/${Math.floor(center.z / cellSize)}`;
+    }
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(node);
   });
-  for (const [material, nodes] of byMaterial) {
+  for (const nodes of buckets.values()) {
     if (nodes.length < 2) continue;
+    const material = nodes[0].material;
+    const indexed = nodes.every(node => node.geometry.index);
     const geometries = nodes.map(node => {
       const original = node.geometry;
-      const geometry = original.index ? original.toNonIndexed() : original.clone();
+      const geometry = original.index && !indexed ? original.toNonIndexed() : original.clone();
       geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld));
       const count = geometry.attributes.position.count;
       if (!geometry.hasAttribute('uv')) geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
@@ -154,6 +173,7 @@ export function batchStatic(root) {
     geometries.forEach(geometry => geometry.dispose());
     if (!combined) continue;
     nodes.forEach(node => node.removeFromParent());
+    combined.computeBoundingSphere();
     mesh(root, combined, material);
   }
 }

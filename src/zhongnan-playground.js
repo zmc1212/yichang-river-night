@@ -44,6 +44,7 @@ function porpoise(parent,m) {
   // Small panel fixings follow the upper shoulders of the shell.
   for(const [x,y,rz,ry] of sections.slice(2,-1))for(const side of [-1,1])
     orb(node,m.steel,x,y+ry*.52,side*rz*.855,.041,.041,.029);
+  const holes=[];
   for(const side of [-1,1]) {
     // The two broad lobes meet at the high crotch of the tail.
     const shape=new THREE.Shape().moveTo(-6.64,side*.05)
@@ -62,9 +63,10 @@ function porpoise(parent,m) {
       const a=sections[i],b=sections[i+1],u=(k+.25)/9,angle=-.52-j*.105;
       const x=lerp(a[0],b[0],u),y=lerp(a[1],b[1],u)+Math.sin(angle)*lerp(a[3],b[3],u);
       const z=side*(Math.cos(angle)*lerp(a[2],b[2],u)+.012);
-      orb(node,m.perforation,x,y,z,.044,.034,.026);
+      holes.push({pos:[x,y,z],scale:[.044,.034,.026]});
     }
   }
+  instances(node,new THREE.SphereGeometry(1,8,4),m.perforation,holes);
   const opening=new THREE.Shape().moveTo(-.84,0).lineTo(.84,0).lineTo(.84,1.18)
     .quadraticCurveTo(.83,1.79,.29,1.86).lineTo(-.33,1.86)
     .quadraticCurveTo(-.83,1.78,-.84,1.23).closePath();

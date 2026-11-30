@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { group, instances, randomFrom, texture } from './geometry.js';
+import { group, instancesByCell, randomFrom, texture } from './geometry.js';
 import { mojiLightingGLSL } from './moji-lighting.js';
 import { walkEnd, walkStart, walkZ } from './walk-layout.js';
 import { gardenReaches, gardenZ } from './avenue-gardens.js';
@@ -180,7 +180,7 @@ export function buildVegetation(parent, mat, maps, land) {
     woodland.push({pos:[x-.33,tip+height*.24,z+.44],scale:[width*.81,height*.79,1],
       rotation:[-.93,angle-.61,.36],color:shade});
   }
-  instances(parkway,new THREE.PlaneGeometry(1,1),leaves,woodland);
+  instancesByCell(parkway,new THREE.PlaneGeometry(1,1),leaves,woodland,460);
 
   const paleBases=[];
   for(const [start,end] of gardenReaches) for(let x=start+25;x<end-22;x+=12.4+random()*3.5) {
@@ -194,13 +194,12 @@ export function buildVegetation(parent, mat, maps, land) {
     tree(x,z,y,7.9+random()*1.9,true,index++);
     paleBases.push({pos:[x,y+.50,z],scale:[.27,1.02,.27]});
   }
-  instances(parkway,new THREE.CylinderGeometry(.81,1,1,8),
-    mat('林荫道树干下部石灰白','#bdb9a8',{roughness:.96}),paleBases);
+  instancesByCell(parkway,new THREE.CylinderGeometry(.81,1,1,8),
+    mat('林荫道树干下部石灰白','#bdb9a8',{roughness:.96}),paleBases,400);
   const stemGeo=new THREE.CylinderGeometry(.48,1,1,9,1);
   const limbGeo=new THREE.CylinderGeometry(.44,1,1,6,1);
-  for(const stand of [instances(parkway,stemGeo,bark,stems),instances(parkway,limbGeo,bark,limbs),
-    instances(parkway,new THREE.PlaneGeometry(1,1),leaves,cards)]){
-    stand.castShadow=stand.receiveShadow=true;
+  for(const [geometry,material,items] of [[stemGeo,bark,stems],[limbGeo,bark,limbs],[new THREE.PlaneGeometry(),leaves,cards]]) {
+    for(const stand of instancesByCell(parkway,geometry,material,items,400)) stand.castShadow=stand.receiveShadow=true;
   }
 
   const ao=texture(96,96,(ctx,w,h)=>{
@@ -211,7 +210,7 @@ export function buildVegetation(parent, mat, maps, land) {
     ctx.fillStyle=dark;
     ctx.fillRect(0,0,w,h);
   });
-  instances(parkway,new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ao,transparent:true,
-    depthWrite:false,opacity:.82,polygonOffset:true,polygonOffsetFactor:-2}),shadows);
+  instancesByCell(parkway,new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:ao,transparent:true,
+    depthWrite:false,opacity:.82,polygonOffset:true,polygonOffsetFactor:-2}),shadows,400);
   return clock;
 }

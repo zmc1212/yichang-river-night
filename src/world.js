@@ -216,7 +216,48 @@ function walkers(parent, mat) {
   };
 }
 
-export function makeWorld(scene, maps) {
+// WebGL specializes standard materials for the number of lights and shadow maps.
+// Keep that count fixed while switching stops, using each lamp's original cone and color.
+function prepareTourLights(scene, renderer) {
+  const budget=10, lamps=[], shadows=[], fillers=[];
+  const position=new THREE.Vector3();
+  function visible(node) {
+    for(let p=node;p;p=p.parent) if(!p.visible) return false;
+    return true;
+  }
+  scene.traverse(node=>{
+    if(!node.isSpotLight)return;
+    if(node.castShadow) shadows.push({light:node,parent:node.parent,intensity:node.intensity,active:false});
+    else lamps.push({light:node,weight:0});
+  });
+  for(const {light} of shadows) scene.attach(light);
+  for(let i=0;i<budget;i++) {
+    const fill=new THREE.SpotLight(0x000000,0);
+    scene.add(fill,fill.target);
+    fillers.push(fill);
+  }
+  return eye=>{
+    for(const entry of lamps) {
+      const light=entry.light;
+      light.layers.disable(0);
+      entry.weight=visible(light)?light.intensity/(1+position.setFromMatrixPosition(light.matrixWorld).distanceToSquared(eye)):0;
+    }
+    lamps.sort((a,b)=>b.weight-a.weight||a.light.id-b.light.id);
+    for(let i=0;i<budget;i++) {
+      const selected=lamps[i]?.weight>0;
+      if(selected) lamps[i].light.layers.enable(0);
+      fillers[i].visible=!selected;
+    }
+    for(const entry of shadows) {
+      const active=visible(entry.parent);
+      entry.light.intensity=active?entry.intensity:0;
+      if(active&&!entry.active) renderer.shadowMap.needsUpdate=true;
+      entry.active=active;
+    }
+  };
+}
+
+export function makeWorld(scene, maps, interactiveRenderer) {
   const mat=materials(maps);
   const ambient=new THREE.HemisphereLight('#9baccc','#786352',1.06);
   const moon=new THREE.DirectionalLight('#b0bcd2',1.21);
@@ -283,6 +324,13 @@ export function makeWorld(scene, maps) {
     box(beacon,mat('航标灯','#c23e2e',{emissive:'#ff6038',emissiveIntensity:3.0}),x,.92,z,.13,.21,.13);
   }
 
+  // Interactive visitors can jump from the landing page to any avenue stop.
+  // Construct that geometry once while the opening view is being prepared.
+  if(interactiveRenderer) {
+    avenue=buildAvenue(scene,mat,maps,addTraffic);
+    avenue.root.visible=false;
+  }
+  const selectLights=interactiveRenderer?prepareTourLights(scene,interactiveRenderer):null;
   function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime, avenueDistance}, river) {
     const touring=avenueDistance!==undefined;
     if(touring&&!avenue)avenue=buildAvenue(scene,mat,maps,addTraffic);
@@ -296,9 +344,11 @@ export function makeWorld(scene, maps) {
     boat.position.set(pose.x,pose.y,pose.z);
     boat.rotation.set(.016*Math.sin(time*.74),-pose.angle,.008*Math.sin(time*1.14));
     river.driver.boat.value.set(pose.x,pose.z,Math.cos(pose.angle),Math.sin(pose.angle));
-    animateBridge(time);
-    animateStreet(time);
-    animatePeople(time);
+    if(centre.visible) {
+      animateBridge(time);
+      animateStreet(time);
+      animatePeople(time);
+    }
     lightPavilion(dusk,pavilionShow,pavilionTime);
     pavilionSpots.forEach((light,i)=>{
       light.intensity=wash[i].intensity*(1-.86*dusk)*(pavilionShow?.73:1);
@@ -309,5 +359,5 @@ export function makeWorld(scene, maps) {
     ambient.intensity=1.13+dusk*.59;
     moon.intensity=1.05+dusk*.76;
   }
-  return {update, boat, info};
+  return {update, selectLights, boat, info};
 }

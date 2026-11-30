@@ -65,7 +65,7 @@ function portGarden(parent,m,mat) {
     blades.push(-z*.23,0,x*.23,z*.23,0,-x*.23,x,.24+(i%3)*.1,z);
   }
   leaf.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));leaf.computeVertexNormals();
-  instances(parent,leaf,grass,sedges);instances(parent,new THREE.IcosahedronGeometry(1,1),pink,blooms);
+  instances(parent,leaf,grass,sedges);instances(parent,new THREE.IcosahedronGeometry(1,0),pink,blooms);
   for(let x=-72;x<80;x+=18){
     const z=curve(x)+5.40;
     cylinder(parent,m.metal,x,.53,z,.086,.13,1.02,10);
@@ -102,7 +102,7 @@ function parkEntrances(parent,m,mat) {
       for(const side of [-1,1])box(terrace,red,side*23,.038,2,1.42,.067,26);
     }
   }
-  batchStatic(groupNode);
+  batchStatic(groupNode,480);
 }
 
 function junctions(parent,m) {
@@ -131,7 +131,7 @@ function junctions(parent,m) {
       box(cross,m.white,4.6,4.51,z-side*.142,.16,.14,.043);
     }
   }
-  batchStatic(node);
+  batchStatic(node,640);
 }
 
 function riverSteps(parent,m) {
@@ -165,7 +165,7 @@ function riverSteps(parent,m) {
       }
     }
   }
-  batchStatic(banks);
+  batchStatic(banks,480);
 }
 
 function riverTraffic(parent,mat,m) {

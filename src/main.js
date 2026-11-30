@@ -72,8 +72,10 @@ async function setup() {
   scene.environmentIntensity=.64;
   pmrem.dispose();
   const river=addRiver(scene,renderer);
-  const world=makeWorld(scene,maps);
+  const world=makeWorld(scene,maps,recording?null:renderer);
   addRiverHaze(scene);
+  // The main view and the planar reflection share one update of the world transforms.
+  scene.matrixWorldAutoUpdate=false;
   const direction=new THREE.Vector3(), forward=new THREE.Vector3(), euler=new THREE.Euler(0,0,0,'YXZ');
   const nightHaze=new THREE.Color('#313b50'), duskHaze=new THREE.Color('#606d82');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -124,7 +126,7 @@ async function setup() {
     camera.updateProjectionMatrix();
   }
 
-  function draw(view, {yaw=0,pitch=0,distortion=1,wake=1}={}) {
+  function prepareView(view, {yaw=0,pitch=0,distortion=1,wake=1}={}) {
     currentView=view;
     camera.position.set(...view.eye);
     if (camera.aspect<.84&&state.mode!=='walktour'&&state.mode!=='banks') camera.position.z+=1.1;
@@ -151,7 +153,13 @@ async function setup() {
     const pavilionShow=state.mode==='pavilion'||(state.mode==='walktour'&&state.walkDetail?.key==='show');
     world.update({...view,dusk,mojiColors:state.mode==='moji'?mojiColor:null,pavilionShow,
       pavilionTime:reduced?0:view.time},river);
-    river.reflect(camera);
+    scene.updateMatrixWorld();
+    world.selectLights?.(camera.position);
+  }
+
+  function draw(view,options,forceReflection=recording) {
+    prepareView(view,options);
+    river.reflect(camera,forceReflection);
     composer.render();
   }
 
@@ -207,7 +215,10 @@ async function setup() {
 
   function setWalkDistance(distance,resetLook=false) {
     state.walkDistance=clamp(distance,routeStart(),routeEnd());
-    if(resetLook||state.walkDetail) state.yaw=state.pitch=0;
+    if(resetLook||state.walkDetail) {
+      state.yaw=state.pitch=0;
+      river.invalidate();
+    }
     state.walkDetail=null;
     refreshWalk();
   }
@@ -227,6 +238,7 @@ async function setup() {
   }
 
   function refresh() {
+    river.invalidate();
     const i=station(state.progress);
     const stop=stops[i];
     const shore=state.mode==='banks'?bankLabels[state.bank]:stationViews[state.mode];
@@ -373,7 +385,7 @@ async function setup() {
 
   function takePhoto() {
     try{
-      draw(recording?currentView:getView(),state);
+      draw(recording?currentView:getView(),state,true);
       const link=document.createElement('a');
       const place=$('place').textContent;
       link.download=`宜昌夜航-${place}.png`;
@@ -536,6 +548,18 @@ async function setup() {
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.needsUpdate=true;
   const opening=getView();
+  if(!recording) {
+    prepareView(opening);
+    // Both world passes render to linear HDR targets. Warm the same variants they use.
+    renderer.setRenderTarget(composer.renderTarget1);
+    const compiling=renderer.compileAsync(scene,camera);
+    renderer.setRenderTarget(null);
+    for(const texture of Object.values(maps)) renderer.initTexture(texture);
+    await compiling;
+    // Three queries locations and link diagnostics on first use, even after compilation.
+    // Doing this before a turn avoids synchronous GPU reads during pointer handling.
+    for(const program of renderer.info.programs) program.getUniforms();
+  }
   draw(opening);
   refresh();
   ready=true;
@@ -551,7 +575,7 @@ async function setup() {
       if(!hud||shot!=='opening')state.playing=false;
       document.body.classList.toggle('film-clean',!hud);
       refresh();
-      draw({...view,dusk},{distortion,wake});
+      draw({...view,dusk},{distortion,wake},true);
     },
     frame(){
       const info=world.info;
