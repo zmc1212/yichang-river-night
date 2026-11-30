@@ -32,6 +32,7 @@ export function fromWater(section,back) {
   return bank-back*clamp((bank-18.4)/28,.16,1)*(1-.30*atFlowerSlope);
 }
 export const coreStart=2460,coreEnd=7450;
+export const cityShoreLimits=[avenueSection(coreStart).x,avenueSection(coreEnd).x];
 
 export const avenueStops=[
   {key:'gezhouba',short:'葛洲坝',title:'葛洲坝 · 三江下游引航道',distance:0,

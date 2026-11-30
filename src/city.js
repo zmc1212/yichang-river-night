@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildSkyline } from './architecture.js';
-import { addAerialRoadWash } from './atmosphere.js';
+import { lightRoadSurface } from './atmosphere.js';
+import { cityShoreLimits } from './avenue-layout.js';
 import { batchStatic, beam, box, cylinder, group, instances, mesh, texture, tube } from './geometry.js';
 import { buildPromenade, lampHalo, riverStairs } from './promenade.js';
 import { bankGranite, granitePanel, granitePost } from './pavilion-landscape.js';
@@ -41,7 +42,7 @@ const bridgeTerraces=x=>THREE.MathUtils.smoothstep(x,2585,2645)*(1-THREE.MathUti
 const wharfTerraces=x=>THREE.MathUtils.smoothstep(x,3285,3415)*(1-THREE.MathUtils.smoothstep(x,3735,3803));
 const waterfrontOpenings=[[-11.4,18.6],[2652,4.4],[2747,5.7],[3032,3.9],[3460,5.9],[3568,6.1],[3703,6.4]];
 
-function bankSection(x) {
+export function bankSection(x) {
   const top=park(x)+5, toe=north(x)-12.4;
   const bridge=bridgeTerraces(x), quay=wharfTerraces(x);
   let wharfProfile;
@@ -122,17 +123,26 @@ function strip(parent, material, first, last, sample, stride = 8, coordinates) {
   return mesh(parent, g, material);
 }
 
-function waterfront(parent, mat, aerialNight) {
+function waterfront(parent, mat, roadNight) {
   const shore=group(parent,'滨江公园防洪岸线和沿江大道');
+  const outside=group(shore,'主城岸线外的近景补面');
+  outside.removeFromParent();
+  const [west,east]=cityShoreLimits;
+  const shoreStrip=(material,first,last,sample,stride,uv)=>{
+    for(const [start,end,node] of [[first,Math.min(last,west),outside],
+      [Math.max(first,west),Math.min(last,east),shore],[Math.max(first,east),last,outside]]) {
+      if(end>start)strip(node,material,start,end,sample,stride,uv);
+    }
+  };
   const stone=mat('江岸护坡石','#d3cac0',{surface:'riverStone',side:THREE.DoubleSide,roughness:.86});
   const gravel=mat('季节性露滩','#807667',{surface:'ashlar',side:THREE.DoubleSide});
   const walk=mat('江滩步道花岗岩','#989185',{surface:'pavers',side:THREE.DoubleSide});
   const parkStone=mat('滨江广场','#a29a8e',{surface:'pavers',side:THREE.DoubleSide});
   const parkGround=mat('沿江公园地被','#565a45',{surface:'grass',side:THREE.DoubleSide});
   const asphalt=mat('沿江大道沥青','#514d48',{surface:'asphalt',side:THREE.DoubleSide});
-  addAerialRoadWash(asphalt,aerialNight,{unit:3.5,center:13.05,spacing:28.7,phase:3331});
   const rail=mat('栏杆铁件','#494845',{metalness:.25});
   const rim=mat('沿江扶手暖光','#a28669',{emissive:'#ad6933',emissiveIntensity:.38});
+  const paint=mat('主城沿江车道磨损淡黄漆','#95836a',{roughness:.88});
   const warm=mat('滨江路灯','#fff1cf',{emissive:'#ffcc91',emissiveIntensity:4.0});
   const led=mat('步道侧光','#edb777',{emissive:'#ff9f52',emissiveIntensity:2.2});
 
@@ -164,8 +174,8 @@ function waterfront(parent, mat, aerialNight) {
         totalEmissiveRadiance += glow*lamp*(.55+.45*contrast)*response;
       `);
   };
-  strip(shore,gravel,left,max,x=>[[-.7,north(x)+1],[1.6,north(x)-7]]);
-  strip(shore,walk,left,max,x=>{
+  shoreStrip(gravel,left,max,x=>[[-.7,north(x)+1],[1.6,north(x)-7]]);
+  shoreStrip(walk,left,max,x=>{
     const toe=revetmentPoint(x,revetmentProfile.length-1);
     return [[1.60,Math.max(north(x)-7,toe[1]+.15)],toe];
   },4);
@@ -179,21 +189,22 @@ function waterfront(parent, mat, aerialNight) {
         const weight=THREE.MathUtils.smoothstep(x,start-1,start)*(1-THREE.MathUtils.smoothstep(x,end,end+1));
         return [low,[THREE.MathUtils.lerp(high[0],pathY-drop-.056,weight),high[1]]];
       };
-      strip(shore,stone,left,start-1,points,4,bankUv);
-      strip(shore,stone,start-1,end+1,recessed,.5,bankUv);
-      strip(shore,stone,end+1,max,points,4,bankUv);
+      shoreStrip(stone,left,start-1,points,4,bankUv);
+      shoreStrip(stone,start-1,end+1,recessed,.5,bankUv);
+      shoreStrip(stone,end+1,max,points,4,bankUv);
     } else if(i===6||i===8) {
-      strip(shore,stone,left,2620,points,4,bankUv);
-      strip(shore,walk,2620,2793,points,2.5);
-      strip(shore,stone,2793,max,points,4,bankUv);
-    } else strip(shore,i%2?stone:walk,left,max,points,4,i%2?bankUv:undefined);
+      shoreStrip(stone,left,2620,points,4,bankUv);
+      shoreStrip(walk,2620,2793,points,2.5);
+      shoreStrip(stone,2793,max,points,4,bankUv);
+    } else shoreStrip(i%2?stone:walk,left,max,points,4,i%2?bankUv:undefined);
   }
-  strip(shore,parkStone,left,max,x=>[[pathY-.13,park(x)+5],[pathY-.12,park(x)-7]]);
-  strip(shore,walk,left,max,x=>[[pathY-.095,park(x)-6.95],[pathY-.092,park(x)-7.23]]);
-  strip(shore,parkGround,left,max,x=>[[pathY-.13,park(x)-7],[pathY-.16,road(x)+13]]);
-  strip(shore,asphalt,left,max,x=>[[pathY-.17,road(x)+12.9],[pathY-.16,road(x)-13.2]]);
-  strip(shore,parkStone,left,max,x=>[[pathY-.13,road(x)-13],[pathY-.14,road(x)-18]]);
-  strip(shore,parkGround,left,max,x=>[[pathY-.16,road(x)-18],[pathY-.42,north(x)-312]],20);
+  shoreStrip(parkStone,left,max,x=>[[pathY-.13,park(x)+5],[pathY-.12,park(x)-7]]);
+  shoreStrip(walk,left,max,x=>[[pathY-.095,park(x)-6.95],[pathY-.092,park(x)-7.23]]);
+  shoreStrip(parkGround,left,max,x=>[[pathY-.13,park(x)-7],[pathY-.16,road(x)+13]]);
+  shoreStrip(asphalt,left,max,x=>[[pathY-.17,road(x)+12.9],[pathY-.16,road(x)-13.2]],4,
+    (x,y,z)=>[x/3.5,(z-road(x))/3.5]);
+  shoreStrip(parkStone,left,max,x=>[[pathY-.13,road(x)-13],[pathY-.14,road(x)-18]]);
+  shoreStrip(parkGround,left,max,x=>[[pathY-.16,road(x)-18],[pathY-.42,north(x)-312]],20);
   const wandaPath=x=>THREE.MathUtils.lerp(road(x)+16,park(x)-8,.44+.24*Math.sin((x-3591)/29));
   strip(shore,parkStone,3550,3869,x=>[[pathY-.106,wandaPath(x)+1.50],[pathY-.109,wandaPath(x)-1.50]],3);
   strip(shore,walk,3710,3802,x=>{
@@ -202,7 +213,7 @@ function waterfront(parent, mat, aerialNight) {
   },3);
   const edgeStone=mat('水阶压顶磨边','#898476',{surface:'ashlar',side:THREE.DoubleSide});
   for(const index of [1,3]){
-    strip(shore,edgeStone,left,max,x=>{
+    shoreStrip(edgeStone,left,max,x=>{
       const [,z]=revetmentPoint(x,index);
       return [[bankHeight(x,z-.13)+.045,z-.13],[bankHeight(x,z+.13)+.045,z+.13]];
     });
@@ -211,7 +222,7 @@ function waterfront(parent, mat, aerialNight) {
     const [,z]=revetmentPoint(x,index);
     return [[bankHeight(x,z-.14)+.051,z-.14],[bankHeight(x,z+.14)+.051,z+.14]];
   },2.6);
-  const poles=[], lamps=[], markers=[], balusters=[];
+  const poles=[], lamps=[], markers=[], balusters=[], roadHeads=[], roadLamps=[];
   const glowMap=texture(96,96,(c,w,h)=>{
     const glow=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
     glow.addColorStop(0,'rgba(255,194,115,.85)');
@@ -287,7 +298,7 @@ function waterfront(parent, mat, aerialNight) {
     }
     const lane=road(x)+.27, laneNext=road(x+6)+.27;
     if(x<wujiaAvenueLimits[0]||x>=wujiaAvenueLimits[1]) {
-      beam(shore,rim,[x,pathY-.121,lane],[x+6,pathY-.121,laneNext],.065,.076);
+      beam(shore,paint,[x,pathY-.121,lane],[x+6,pathY-.121,laneNext],.065,.076);
     }
     const edge=park(x)+4.88;
     markers.push({pos:[x,pathY-.06,edge],scale:[1.1,.075,.063]});
@@ -297,14 +308,28 @@ function waterfront(parent, mat, aerialNight) {
       glowInstances.push({pos:[x,y,poolZ],scale:[9.2,8.2,1],rotation:[-Math.PI/2,0,0]});
     }
   }
+  const roadLamp=mat('主城沿江大道路灯暖白光源','#eee9de',{emissive:'#fff0da',emissiveIntensity:1.55});
   for(let x=3331;x<4240;x+=28.7) {
-    const z=road(x)+(x<3555?-13.1:12.9), y=pathY+7.1;
-    const arm=x<3555?1.9:-1.9;
+    const side=x<3555?-1:1,offset=side<0?-13.1:12.9;
+    const z=road(x)+offset, y=pathY+7.1,arm=-side*1.9;
     poles.push({pos:[x,pathY+3.47,z],scale:[.17,7.45,.17]});
     beam(shore,shade,[x,y,z],[x,y+.31,z+arm],.085);
-    lamps.push({pos:[x,y+.27,z+arm],scale:[.24,.12,.71]});
-    glowInstances.push({pos:[x,pathY-.118,z+arm*3.0],scale:[19,16,1],rotation:[-Math.PI/2,0,0]});
+    roadHeads.push({pos:[x,y+.27,z+arm],scale:[.24,.12,.71]});
+    roadLamps.push({along:x,across:offset+arm,height:7.54,throwIn:-side*5.65,
+      color:x<3880?[1,.83,.63]:[1,.94,.81],power:.70+.10*Math.cos(x*.091)});
   }
+  // The old-town and bridge-approach photos show intermittent spill on the avenue.
+  // These samples approximate that visible spill without assigning surveyed lamp positions.
+  for(const [start,end,side,spacing,power] of [
+    [-397,163,1,21,.82],[140,550,-1,27,.75],[530,1430,1,28,.64],[1410,2310,-1,29,.66],[2300,2880,1,29,.70],
+    [2870,3350,-1,24,.74],[4140,4340,-1,25,.65],
+  ]) {
+    for(let x=start;x<end;x+=spacing) {
+      roadLamps.push({along:x+3.4*Math.sin(x*.078),across:side*9.8,height:7.7,throwIn:-side*5.05,
+        color:[1,.85,.66],power:power*(.88+.12*Math.sin(x*.113))});
+    }
+  }
+  lightRoadSurface(asphalt,roadNight,roadLamps,{first:left,last:max,left:-13.2,right:12.9,unit:3.5,columns:4096});
   for(let x=3564;x<3853;x+=16.5) {
     const z=wandaPath(x)-1.71;
     poles.push({pos:[x,pathY+.19,z],scale:[.13,.62,.13]});
@@ -314,6 +339,7 @@ function waterfront(parent, mat, aerialNight) {
   instances(shore,new THREE.CylinderGeometry(.72,1,1,8),rail,poles);
   instances(shore,new THREE.BoxGeometry(),rail,balusters);
   instances(shore,new THREE.BoxGeometry(),warm,lamps);
+  instances(shore,new THREE.BoxGeometry(),roadLamp,roadHeads);
   instances(shore,new THREE.BoxGeometry(),led,markers);
   instances(shore,glowGeometry,glowMaterial,glowInstances);
   for (const x of [-32,-23,-14,-4,6,15,24]) {
@@ -338,19 +364,24 @@ function waterfront(parent, mat, aerialNight) {
     box(shore,shade,x,pathY-.07,z+2.11,.22,.11,.23);
     shore.add(uplight,uplight.target);
   }
-  batchStatic(shore);
+  for(const node of [shore,outside])batchStatic(node,640);
+  shore.add(outside);
   shore.traverse(node=>{
     if(!node.isMesh||node.material.transparent)return;
     node.receiveShadow=true;
     node.castShadow=node.material===rail||node.material===shade||node.material===stoneRail;
   });
+  return {
+    setWaterfrontDusk(dusk){roadLamp.emissiveIntensity=1.55*(1-.91*dusk);},
+    setShoreView(touring){outside.visible=!touring;},
+  };
 }
 
-export async function buildCity(root, mat, maps, checkpoint, aerialNight) {
+export async function buildCity(root, mat, maps, checkpoint, roadNight) {
   const centralPark=group(root,'主城精细地形与滨江公园');
   await checkpoint(0,'建立两岸地形');
   const {ground,surface:terrainSurface,setTerrainDusk,mojiLighting}=buildTerrain(centralPark,{left,max,north,south,pathY});
-  waterfront(centralPark, mat, aerialNight);
+  const {setWaterfrontDusk,setShoreView}=waterfront(centralPark, mat, roadNight);
   await checkpoint(1,'铺设滨江公园和步道');
   buildPromenade(centralPark,mat,maps,{left,max,north,park,pathY,bankHeight});
   const setWalkDusk=buildWalkingShore(centralPark,mat,{pathY,road,north,park,bankHeight,walkGround,strip});
@@ -359,9 +390,10 @@ export async function buildCity(root, mat, maps, checkpoint, aerialNight) {
   await checkpoint(3,'布置沿岸林带');
   const breeze=buildVegetation(centralPark,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
   const setDusk=(dusk,time,mojiColors)=>{
+    setWaterfrontDusk(dusk);
     setTerrainDusk(dusk,time,mojiColors);
     setSkylineDusk(dusk,time);
     setWalkDusk(dusk);
   };
-  return {breeze,setDusk,centralPark,terrainSurface};
+  return {breeze,setDusk,setShoreView,centralPark,terrainSurface};
 }

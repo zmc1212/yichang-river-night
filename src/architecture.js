@@ -28,8 +28,14 @@ function backgroundWalls(parent, poly, base, floors, style, seed, material) {
   const positions = [], indices = [], uv = [], roomLevels = [];
   const {course,width} = styles[style];
   const random=randomFrom(seed);
-  const buildingLevel=.55+random()*.62;
-  const tenants=Array.from({length:Math.ceil(floors/3)},()=>.55+random()*.76);
+  const [originX,originZ]=poly[0];
+  const {smoothstep}=THREE.MathUtils;
+  const watersideShops=.20*Math.exp(-(((originX-3680)/870)**2))+
+    .12*Math.exp(-(((originX-5230)/1080)**2));
+  const outskirts=.31*smoothstep(originX,7750,11900)+.24*(1-smoothstep(originX,-1470,-650));
+  const neighborhood=.86+watersideShops-outskirts+.11*Math.sin(originX*.013+originZ*.019);
+  const buildingLevel=(.54+random()*.68)*neighborhood;
+  const tenants=Array.from({length:Math.ceil(floors/3)},()=>.43+random()*.94);
   const area=poly.reduce((sum,[x,z],i)=>{
     const [a,b] = poly[(i+1)%poly.length];
     return sum+x*b-z*a;
@@ -48,7 +54,7 @@ function backgroundWalls(parent, poly, base, floors, style, seed, material) {
       for (let f=0;f<floors;f++) {
         const lower=base+f*course, upper=lower+course;
         const variant=Math.floor(random()*8);
-        const roomLevel=Math.round(127*buildingLevel*tenants[Math.floor(f/3)]*(.56+.63*random()));
+        const roomLevel=Math.min(255,Math.round(127*buildingLevel*tenants[Math.floor(f/3)]*(.46+.79*random())));
         roomLevels.push(roomLevel,roomLevel,roomLevel,roomLevel);
         const reversed=style!==2&&((Math.imul(f+seed,317)>>>3)+i+section)%3===0;
         const uStart=reversed?1-gutter:gutter, uEnd=reversed?gutter:1-gutter;

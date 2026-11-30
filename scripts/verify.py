@@ -545,18 +545,21 @@ def check_avenue(page, address, name, touch=False):
 
 
 def check_aerial_shore_join(page, slider):
-    # Sample the same section of lit road on both sides of the old park visibility boundary.
+    # The same pools and the darker opposite lanes must survive the old park boundary.
     width, height = (page.viewport_size[key] for key in ("width", "height"))
     for distance in (2400, 2470):
         slider.fill(str(distance))
         frame = shore_frame(page, "walktour")
-        pixels = []
-        for point in [(-260, 9.3, -287.34), (-160, 9.3, -166.07), (-110, 9.3, -110.87)]:
-            x, y = screen_point(frame, page.viewport_size, point)
-            assert .025 < x < .975 and .025 < y < .975, (distance, point, x, y)
-            pixels.append(render_sample(page, round(x * width) - 3, round(y * height) - 3, 6))
-        assert sum(red for red, _, _ in pixels) / 3 > 67, (distance, pixels)
-        assert sum(red - blue for red, _, blue in pixels) / 3 > 19, (distance, pixels)
+        lit, dark = [], []
+        for along, centre in [(-252, -276.58), (-190, -200.06), (-142, -144.56), (-106, -107.69)]:
+            for offset, samples in [(5, lit), (-6, dark)]:
+                point = (along, 9.16, centre + offset)
+                x, y = screen_point(frame, page.viewport_size, point)
+                assert .025 < x < .975 and .025 < y < .975, (distance, point, x, y)
+                samples.append(render_sample(page, round(x * width) - 2, round(y * height) - 2, 4))
+        assert sum(red for red, _, _ in lit) / len(lit) > 64, (distance, lit)
+        assert sum(red for red, _, _ in dark) / len(dark) < 59, (distance, dark)
+        assert sum(red - blue for red, _, blue in lit) / len(lit) < 37, (distance, lit)
 
 
 def check_zhongnan(page,address,touch):

@@ -282,8 +282,9 @@ export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=
   const centre=group(scene,'宜昌主城夜游');
   let avenue;
   const aerialNight={value:0};
+  const roadNight={value:1};
   const city=group(centre,'宜昌两岸与磨基山');
-  const {breeze,setDusk,centralPark,terrainSurface}=await buildCity(city,mat,maps,checkpoint,aerialNight);
+  const {breeze,setDusk,setShoreView,centralPark,terrainSurface}=await buildCity(city,mat,maps,checkpoint,roadNight);
   await checkpoint(4,'搭建镇江阁与夷陵长江大桥');
   const pavilion=group(centre,'镇江阁');
   pavilion.position.set(-3,pathY,7);
@@ -347,24 +348,28 @@ export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=
   // Construct that geometry once while the opening view is being prepared.
   if(interactiveRenderer) {
     await checkpoint(6,'连接沿江大道十二站');
-    avenue=buildAvenue(scene,mat,maps,addTraffic,aerialNight);
+    avenue=buildAvenue(scene,mat,maps,addTraffic,aerialNight,roadNight);
     avenue.root.visible=false;
     centre.matrixAutoUpdate=false;
     for(const fixed of [city,bridge,pavilion]) fixLocalTransforms(fixed);
   }
   const selectLights=interactiveRenderer?prepareTourLights(scene,interactiveRenderer):null;
-  function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime, avenueDistance, aerial=false}, river) {
+  function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime, avenueDistance, aerial=false,
+    avenueFromRiver=false}, river) {
     const touring=avenueDistance!==undefined;
-    if(touring&&!avenue)avenue=buildAvenue(scene,mat,maps,addTraffic,aerialNight);
+    const alongWater=touring&&(aerial||avenueFromRiver);
+    if(touring&&!avenue)avenue=buildAvenue(scene,mat,maps,addTraffic,aerialNight,roadNight);
     aerialNight.value=aerial?1-dusk:0;
+    roadNight.value=1-.91*dusk;
     if(avenue) {
       avenue.root.visible=touring;
-      if(touring) avenue.update(avenueDistance,dusk,time,aerial);
+      if(touring) avenue.update(avenueDistance,dusk,time,alongWater,aerial);
     }
-    // An aerial view can see the adjacent district while its camera is still outside it.
-    centre.visible=!touring||aerial||(avenueDistance>1100&&avenueDistance<9650);
-    centralPark.visible=!touring||aerial||(avenueDistance>coreStart-55&&avenueDistance<coreEnd+55);
-    terrainSurface.visible=!aerial;
+    // Both river cameras can see adjacent districts beyond the current stop.
+    centre.visible=!touring||alongWater||(avenueDistance>1100&&avenueDistance<9650);
+    centralPark.visible=!touring||alongWater||(avenueDistance>coreStart-55&&avenueDistance<coreEnd+55);
+    terrainSurface.visible=!alongWater;
+    setShoreView(touring);
     const pose=boatPose(boatX,time,channel);
     boat.position.set(pose.x,pose.y,pose.z);
     boat.rotation.set(.016*Math.sin(time*.74),-pose.angle,.008*Math.sin(time*1.14));

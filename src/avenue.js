@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { buildAvenueBlocks } from './architecture.js';
-import { addAerialRoadWash } from './atmosphere.js';
+import { lightRoadSurface } from './atmosphere.js';
 import { across, avenueLength, avenueSection, coreEnd, coreStart, fromWater } from './avenue-layout.js';
 import { buildAvenueLandmarks } from './avenue-landmarks.js';
 import { buildAvenueBridges } from './avenue-bridges.js';
 import { buildRiverside } from './avenue-riverside.js';
-import { north } from './city.js';
+import { bankSection, north, park, pathY, road } from './city.js';
 import {canalGap,craneSite} from './zhongnan-layout.js';
 import {buildZhongnan} from './zhongnan-waterfront.js';
 import { batchStatic, beam, box, fixLocalTransforms, group, instances, instancesByCell, mesh, randomFrom, texture } from './geometry.js';
@@ -127,37 +127,52 @@ function hills(parent,mat,maps,aerialView,aerialNight) {
   return {terrain,heightAt};
 }
 
-function avenueMaterials(mat,maps,aerialView,aerialNight) {
+function avenueMaterials(mat,maps,shoreView,aerialNight) {
   const top=(label,color,surface)=>mat(label,color,{surface,side:THREE.DoubleSide,roughness:.90});
-  const road=top('全线机动车道','#7b8085','asphalt');
-  addAerialRoadWash(road,aerialNight,{unit:1/.37,center:0,spacing:36});
+  const road=top('延伸段机动车道','#55565a','asphalt');
   const grass=top('江岸林地','#7c8863','grass');
-  addLandCover(grass,maps.avenueCover,aerialView,aerialNight);
+  addLandCover(grass,maps.avenueCover,shoreView,aerialNight);
   const pool=texture(64,64,(c,w,h)=>{
     const glow=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
     glow.addColorStop(0,'rgba(249,208,141,.66)');glow.addColorStop(.55,'rgba(210,157,97,.21)');glow.addColorStop(1,'rgba(210,157,97,0)');
     c.fillStyle=glow;c.fillRect(0,0,w,h);
   });
   return {
-    road,paving:top('沿江人行道灰石','#a5a8a5','pavers'),
+    road,asphalt:top('隧道口和应急车道沥青','#55565a','asphalt'),paving:top('沿江人行道灰石','#a5a8a5','pavers'),
     curb:top('沿江路缘与带石','#ada89a','concrete'),grass,
-    bank:top('全线消落带块石','#e0d7b9','riverStone'),lower:top('近水卵石带','#867d67','riverStone'),
+    bank:top('全线消落带块石','#afa99a','riverStone'),lower:top('近水卵石带','#756f64','riverStone'),
     cycle:top('绿道砖红骑行铺面','#91695d','asphalt'),white:mat('大道车道旧白漆','#c9c5b7',{roughness:.89}),
     yellow:mat('大道中央黄色标线','#d6a95c',{roughness:.89}),metal:mat('滨江深灰灯杆','#4e5959',{roughness:.60,metalness:.40}),
     bark:mat('延伸段乔木树皮','#736954',{roughness:.92}),lime:mat('行道树白灰根部','#c1bca9',{roughness:.98}),
     sprigs:new THREE.MeshStandardMaterial({map:maps.sprig,color:'#fff',side:THREE.DoubleSide,roughness:.95,alphaTest:.40,
       emissive:'#2c3729',emissiveIntensity:.22}),
+    roadLamp:mat('沿江大道路灯暖白光源','#eee9de',{emissive:'#fff0da',emissiveIntensity:1.48}),
     lamp:mat('沿江路灯光源','#f4e5c5',{emissive:'#ffdfa4',emissiveIntensity:2.75}),
     pool:new THREE.MeshBasicMaterial({map:pool,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,opacity:.65}),
   };
+}
+
+function joinWeight(distance) {
+  return 1-smoothstep(Math.min(Math.abs(distance-coreStart),Math.abs(distance-coreEnd)),0,165);
+}
+
+function joinedPoint(s,section,offset,y,cityZ,cityY) {
+  const point=across(section,offset,y),weight=joinWeight(s);
+  if(weight>0) {
+    const {x}=section;
+    point[0]=lerp(point[0],x,weight);
+    point[1]=lerp(y,cityY??y+pathY-.166-grade,weight);
+    point[2]=lerp(point[2],cityZ??road(x)+offset,weight);
+  }
+  return point;
 }
 
 function ribbon(node,material,rows,edge) {
   const geometry=new THREE.BufferGeometry(),xyz=[],uv=[],indices=[];
   for(let i=0;i<rows.length;i++) {
     const [s,section]=rows[i];
-    for(const [offset,y] of edge(s,section)) {
-      xyz.push(...across(section,offset,y));
+    for(const [offset,y,cityZ,cityY] of edge(s,section)) {
+      xyz.push(...joinedPoint(s,section,offset,y,cityZ,cityY));
       uv.push(s*.37,offset*.37);
     }
     if(i) {const n=i*2;indices.push(n-2,n-1,n,n,n-1,n+1);}
@@ -173,9 +188,12 @@ function boulevard(node,m,rows,inlet) {
   const tunnel=rows[0][0]>=data.tunnel[0]&&rows.at(-1)[0]<=data.tunnel[1];
   if(tunnel) {
     band(m.grass,-13,13,h-.03);
-    band(m.road,-18,-13,h+.02);
+    band(m.asphalt,-18,-13,h+.02);
   } else {
-    const roadBand=(material,a,b,height)=>ribbon(node,material,rows,s=>[[a,roadLevel(s)+height],[b,roadLevel(s)+height]]);
+    const roadBand=(material,a,b,height)=>ribbon(node,material,rows,(s,{x})=>[
+      [a,roadLevel(s)+height,road(x)+a*(a<0?13.2/12.6:12.9/12.6)],
+      [b,roadLevel(s)+height,road(x)+b*(b<0?13.2/12.6:12.9/12.6)],
+    ]);
     roadBand(m.road,-12.6,12.6,0);
     for(const edge of [-12.33,12.33])roadBand(m.white,edge-.06,edge+.06,.026);
     for(const edge of [-.20,.20])roadBand(m.yellow,edge-.075,edge+.075,.030);
@@ -186,48 +204,66 @@ function boulevard(node,m,rows,inlet) {
     band(m.curb,12.60*side,13.00*side,h+.16);
   }
   if(inlet)return;
-  ribbon(node,m.grass,rows,(s,sec)=>[[18.23,h+.03],[fromWater(sec,20),h-.04]]);
+  ribbon(node,m.grass,rows,(s,sec)=>[
+    [18.23,h+.03,road(sec.x)+13],[fromWater(sec,23.8),h-.04,park(sec.x)-7],
+  ]);
   band(m.grass,-100,-18.25,h-.08);
-  const terrace=(material,from,high,to,low)=>ribbon(node,material,rows,(s,sec)=>[[fromWater(sec,from),high],[fromWater(sec,to),low]]);
-  terrace(m.cycle,23.8,h+.015,20.9,h+.015);
-  terrace(m.paving,20.9,h+.014,16,h+.012);
-  terrace(m.curb,16,h+.016,15.4,h-.36);
-  terrace(m.bank,15.4,h-.36,8.2,4.64);
-  terrace(m.paving,8.2,4.64,5.9,4.62);
-  terrace(m.bank,5.9,4.62,.4,1.00);
-  terrace(m.lower,.4,1.00,-3.6,-.65);
+  const terrace=(material,from,to)=>ribbon(node,material,rows,(s,sec)=>{
+    const section=joinWeight(s)>0?bankSection(sec.x):null;
+    return [from,to].map(([back,y,cityEdge,cityHeight])=>{
+      const offset=fromWater(sec,back);
+      if(!section)return [offset,y];
+      const [grade,z]=typeof cityEdge==='number'?section(cityEdge):[cityHeight,cityEdge(sec.x)];
+      return [offset,y,z,grade];
+    });
+  });
+  const cycleEdge=[23.8,h+.015,x=>park(x)-7.23,pathY-.092];
+  const cycleEnd=[20.9,h+.015,x=>park(x)-6.95,pathY-.095];
+  const top=[16,h+.012,0],foot=[.4,1,8];
+  terrace(m.cycle,cycleEdge,cycleEnd);
+  terrace(m.paving,cycleEnd,top);
+  terrace(m.curb,top,[15.4,h-.36,0]);
+  const steps=[[15.4,h-.36,0],[12.1,6.98,1],[11.9,6.85,2],[8.2,4.64,3],[5.9,4.62,4],
+    [4.7,3.83,5],[3.7,3.17,6],[2.1,2.12,7],foot];
+  for(let i=1;i<steps.length;i++)terrace(i===4?m.paving:m.bank,steps[i-1],steps[i]);
+  const base=[-.25,.72,x=>north(x)-7,1.60];
+  terrace(m.lower,foot,base);
+  terrace(m.lower,base,[-3.6,-.65,x=>north(x)+1,-.70]);
 }
 
-function streetscape(node,m,start,end,inlet) {
-  const trunks=[],bases=[],limbs=[],leaves=[],white=[],posts=[],heads=[],pools=[],rails=[];
+function streetscape(node,m,start,end,inlet,roadLamps) {
+  const trunks=[],bases=[],limbs=[],leaves=[],white=[],posts=[],heads=[],roadHeads=[],pools=[],rails=[];
   const rnd=randomFrom(1429+Math.round(start)),cube=new THREE.BoxGeometry();
-  const pose=(s,n,y,scale,color)=>({pos:across(s,n,y),scale,rotation:[0,-Math.atan2(s.tz,s.tx),0],color});
+  const pose=(s,p,n,y,scale)=>({pos:joinedPoint(s,p,n,y),scale,rotation:[0,-Math.atan2(p.tz,p.tx),0]});
   const noGarden=s=>[7696,7906,craneSite.distance,8476,9092,9609,16043,20528].some(center=>Math.abs(s-center)<55);
   for(let s=Math.ceil(start/12)*12;s<end;s+=12){
     const p=avenueSection(s);
-    if(s<data.tunnel[0]||s>data.tunnel[1])for(const n of [-8.35,-4.16,4.16,8.35])white.push(pose(p,n,roadLevel(s)+.02,[4.7,.025,.12]));
-    if(s%36===0){
+    const openRoad=s<data.tunnel[0]||s>data.tunnel[1];
+    if(openRoad)for(const n of [-8.35,-4.16,4.16,8.35])white.push(pose(s,p,n,roadLevel(s)+.02,[4.7,.025,.12]));
+    if(openRoad&&s%36===0){
+      const urban=1-smoothstep(s,10500,14000);
       for(const side of [-1,1]) {
-        const n=side*13.56,y=grade;
-        posts.push(pose(p,n,y+3.93,[.17,7.84,.18]));
-        posts.push(pose(p,n-side*1.02,y+7.81,[.094,.11,2.14]));
-        heads.push(pose(p,n-side*2.12,y+7.77,[.23,.10,.62]));
-        pools.push({pos:across(p,n-side*3.25,y+.19),scale:[18,11,1],rotation:[-Math.PI/2,0,-Math.atan2(p.tz,p.tx)]});
+        const n=side*13.56,head=n-side*2.12;
+        posts.push(pose(s,p,n,grade+3.93,[.17,7.84,.18]));
+        posts.push(pose(s,p,n-side*1.02,grade+7.81,[.094,.11,2.14]));
+        roadHeads.push(pose(s,p,head,grade+7.77,[.23,.10,.62]));
+        roadLamps.push({along:s,across:head,height:grade+7.77-roadLevel(s),throwIn:-side*(side>0?4.45:5.65),
+          color:side>0?[1,.87,.69]:[1,.94,.83],power:(.43+.23*urban)*(1+.13*Math.sin(s*.061+side))});
       }
     }
     if(inlet){
       for(const n of [-18.36,18.36]) {
-        rails.push(pose(p,n,grade+.87,[12,.087,.093]));
-        rails.push(pose(p,n,grade+.46,[.09,.91,.09]));
+        rails.push(pose(s,p,n,grade+.87,[12,.087,.093]));
+        rails.push(pose(s,p,n,grade+.46,[.09,.91,.09]));
       }
       continue;
     }
     if(s%48===0&&p.bank>29&&p.bank<260){
       const n=fromWater(p,16.6);
-      posts.push(pose(p,n,grade+1.98,[.13,3.93,.13]));
-      posts.push(pose(p,n-.43,grade+3.91,[.14,.12,1.02]));
-      heads.push(pose(p,n-.88,grade+3.81,[.28,.16,.39]));
-      pools.push({pos:across(p,n-1.78,grade+.095),scale:[8.4,6.2,1],rotation:[-Math.PI/2,0,-Math.atan2(p.tz,p.tx)]});
+      posts.push(pose(s,p,n,grade+1.98,[.13,3.93,.13]));
+      posts.push(pose(s,p,n-.43,grade+3.91,[.14,.12,1.02]));
+      heads.push(pose(s,p,n-.88,grade+3.81,[.28,.16,.39]));
+      pools.push({pos:joinedPoint(s,p,n-1.78,grade+.095),scale:[8.4,6.2,1],rotation:[-Math.PI/2,0,-Math.atan2(p.tz,p.tx)]});
     }
     for(const [row,n] of [[0,-21-rnd()*2.8],[1,21.1+rnd()*2.5],[2,fromWater(p,27)-rnd()*2.3]]){
       if((row>0&&noGarden(s))||(row===2&&(p.bank<55||(s>8760&&s<9170)||rnd()<.23)))continue;
@@ -251,7 +287,9 @@ function streetscape(node,m,start,end,inlet) {
       }
     }
   }
-  for(const [material,items] of [[m.white,white],[m.metal,posts],[m.metal,rails],[m.lamp,heads]])instances(node,cube,material,items);
+  for(const [material,items] of [[m.white,white],[m.metal,posts],[m.metal,rails],[m.lamp,heads],[m.roadLamp,roadHeads]]) {
+    instances(node,cube,material,items);
+  }
   const stem=new THREE.CylinderGeometry(.77,1,1,7);
   instances(node,stem,m.bark,trunks);instancesByCell(node,stem,m.bark,limbs,260);instances(node,stem,m.lime,bases);
   instancesByCell(node,new THREE.PlaneGeometry(),m.sprigs,leaves,260);
@@ -293,7 +331,7 @@ function tunnelEnds(parent,m) {
       beam(node,m.curb,[-29,.15,side*12.72],[-1.25,1.30,side*12.72],.31,.33);
     }
     box(node,m.curb,3.3,1.40,0,9.0,.34,25.85);
-    box(node,m.road,5.3,-3.45,0,14,.17,25);
+    box(node,m.asphalt,5.3,-3.45,0,14,.17,25);
     box(node,m.metal,11.2,-1.1,0,.24,4.53,25);
     for(const offset of [-8,-4,4,8])box(node,m.lamp,-1.24,1.19,offset,.12,.063,.58);
     batchStatic(node);
@@ -301,12 +339,11 @@ function tunnelEnds(parent,m) {
 }
 
 function buildInlandRoads(parent,mat,heightAt) {
-  const surface=mat('航拍后街道路','#d3c9ba',{vertexColors:true,roughness:.96,side:THREE.DoubleSide,
-    emissive:'#a77c4e',emissiveIntensity:.018});
+  const surface=mat('滨江后街道路','#b8b4b2',{vertexColors:true,roughness:.96,side:THREE.DoubleSide});
   const geometry=new THREE.BufferGeometry(),positions=[],colors=[],indices=[];
   for(const [width,points] of aerialContext.streets) {
     const main=width>=10;
-    const pavement=new THREE.Color(main?'#958066':'#625c54');
+    const pavement=new THREE.Color(main?'#716e6a':'#545358');
     for(const [i,[x,z]] of points.entries()) {
       const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
       const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)||1;
@@ -326,15 +363,14 @@ function buildInlandRoads(parent,mat,heightAt) {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   mesh(parent,geometry,surface);
-  return surface;
 }
 
-export function buildAvenue(parent,mat,maps,addTraffic,aerialNight) {
+export function buildAvenue(parent,mat,maps,addTraffic,aerialNight,roadNight) {
   const root=group(parent,'沿江大道 · 葛洲坝至宜昌长江公路大桥');
-  const aerialView={value:0};
-  const {terrain,heightAt}=hills(root,mat,maps,aerialView,aerialNight);
-  const m=avenueMaterials(mat,maps,aerialView,aerialNight),chunks=[];
-  m.bank.emissiveMap=m.bank.map;m.bank.emissive.set('#ad9b7d');
+  const shoreView={value:0};
+  const {terrain,heightAt}=hills(root,mat,maps,shoreView,aerialNight);
+  const m=avenueMaterials(mat,maps,shoreView,aerialNight),chunks=[],roadLamps=[];
+  m.bank.emissiveMap=m.bank.map;m.bank.emissive.set('#8d8374');
   const updateBlocks=buildAvenueBlocks(root,mat,maps,data.blocks,heightAt,data.axes.locks.flat());
   const updateBridges=buildAvenueBridges(root,mat,heightAt),updateLandmarks=buildAvenueLandmarks(root,mat);
   const animated=addTraffic(root,mat,136,(fraction,time,lane,index)=>{
@@ -344,7 +380,7 @@ export function buildAvenue(parent,mat,maps,addTraffic,aerialNight) {
     const travel=THREE.MathUtils.euclideanModulo(fraction*outer+sign*time*(8.8+(index%6)*.52),outer);
     const s=travel<coreStart?travel:travel+coreEnd-coreStart;
     const section=avenueSection(s),offset=sign*(lane%2?6.15:9.93);
-    const pos=across(section,offset,s>=data.tunnel[0]&&s<=data.tunnel[1]?grade-4.55:roadLevel(s)+.035);
+    const pos=joinedPoint(s,section,offset,s>=data.tunnel[0]&&s<=data.tunnel[1]?grade-4.55:roadLevel(s)+.035);
     return [...pos,-Math.atan2(section.tz,section.tx)+(sign<0?Math.PI:0)];
   });
   const cuts=[0,coreStart,coreEnd,...canalGap,...riverMouth,...data.tunnel,avenueLength];
@@ -359,37 +395,42 @@ export function buildAvenue(parent,mat,maps,addTraffic,aerialNight) {
     const inlet=(a>=riverMouth[0]&&b<=riverMouth[1])||(a>=canalGap[0]&&b<=canalGap[1]);
     boulevard(piece,m,rows,inlet);
     batchStatic(piece);
-    streetscape(piece,m,a,b,inlet);
+    streetscape(piece,m,a,b,inlet,roadLamps);
     fixLocalTransforms(piece);
     chunks.push({piece,a,b});
   }
+  lightRoadSurface(m.road,roadNight,roadLamps,{first:0,last:avenueLength,left:-13,right:13,unit:1/.37,columns:8192});
   sportsCourt(root,mat,m);tunnelEnds(root,m);
   const animateBoats=buildRiverside(root,mat,m);
   const updateZhongnan=buildZhongnan(root,mat,m);
-  const context=group(root,'航拍后排街区');
+  const context=group(root,'江岸后排街区');
   const terrainAt=(x,z)=>heightAt(x,z)+.64;
-  const updateContext=buildAvenueBlocks(context,mat,maps,aerialContext.blocks,terrainAt,[],.82);
-  const backRoads=buildInlandRoads(context,mat,terrainAt);
+  const updateContext=buildAvenueBlocks(context,mat,maps,aerialContext.blocks,terrainAt,[],.91);
+  buildInlandRoads(context,mat,terrainAt);
   root.matrixAutoUpdate=false;
   fixLocalTransforms(terrain);
   fixLocalTransforms(context);
-  let lastDistance,lastDusk,lastAerial;
-  return {root,update(distance,dusk,time,aerial) {
-    aerialView.value=Number(aerial);
-    context.visible=aerial;
-    if(distance!==lastDistance||aerial!==lastAerial) {
-      terrain.visible=aerial||distance<coreStart||distance>coreEnd;
-      for(const {piece,a,b} of chunks) piece.visible=aerial||(distance>a-3600&&distance<b+3600);
+  let lastDistance,lastDusk,lastAlongWater,lastAerial;
+  return {root,update(distance,dusk,time,alongWater,aerial) {
+    if(distance!==lastDistance||alongWater!==lastAlongWater) {
+      shoreView.value=Number(alongWater);
+      context.visible=alongWater;
+      terrain.visible=alongWater||distance<coreStart||distance>coreEnd;
+      for(const {piece,a,b} of chunks) piece.visible=alongWater||(distance>a-3600&&distance<b+3600);
     }
     if(dusk!==lastDusk) {
       updateBlocks(dusk);updateBridges(dusk);
-      updateContext(dusk);backRoads.emissiveIntensity=.018*(1-.9*dusk);
-      m.bank.emissiveIntensity=.49-.40*dusk;
+      updateContext(dusk);
+      m.bank.emissiveIntensity=.17-.14*dusk;
+      m.roadLamp.emissiveIntensity=1.48*(1-.91*dusk);
+      m.sprigs.emissiveIntensity=.09+.12*dusk;
       m.pool.opacity=.75*(1-.93*dusk);m.lamp.emissiveIntensity=2.75*(1-.90*dusk);
     }
-    if(distance!==lastDistance||dusk!==lastDusk||aerial!==lastAerial) updateLandmarks(dusk,distance,aerial);
-    lastDistance=distance;lastDusk=dusk;lastAerial=aerial;
+    if(distance!==lastDistance||dusk!==lastDusk||alongWater!==lastAlongWater||aerial!==lastAerial) {
+      updateLandmarks(dusk,distance,alongWater,aerial);
+    }
+    lastDistance=distance;lastDusk=dusk;lastAlongWater=alongWater;lastAerial=aerial;
     animated(time);animateBoats(time);
-    updateZhongnan(distance,dusk,time,aerial);
+    updateZhongnan(distance,dusk,time,alongWater);
   }};
 }

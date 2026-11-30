@@ -5,13 +5,14 @@ import importlib.util
 import json
 import math
 import struct
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
 from shapely import constrained_delaunay_triangles, prepare
-from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import linemerge, nearest_points, substring, unary_union
+from shapely.geometry import LineString, Point, Polygon, box, shape
+from shapely.ops import linemerge, nearest_points, substring, transform, unary_union
 from shapely.strtree import STRtree
 
 
@@ -19,6 +20,11 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "qa/avenue"
 API = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 AREA = "(30.54,111.25,30.75,111.425)"
+HEIGHT_RASTER = (
+    "https://jrc-ghsl.s3.eu-central-1.amazonaws.com/ghs-built-h-anbh/r2023a/54009/100m/2018/"
+    "GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0.tif"
+)
+BUILDING_TILE = "https://ndownloader.figshare.com/files/54107237"
 
 
 def elements(name, query):
@@ -154,6 +160,91 @@ def relief(line, water):
     return [x0,z0,step,cols,rows,pack("h",values),pack("H",cut),pack("f",shore)]
 
 
+def neighborhood_heights(centres):
+    """Read JRC's 2018 net building height using a small window around Yichang."""
+    import rasterio
+    from rasterio.warp import transform, transform_bounds
+    from rasterio.windows import from_bounds
+
+    scale = .66**2 + .7513**2
+    longitude = [111.27095 + (.66*x - .7513*z) / (95680*scale) for x,z in centres]
+    latitude = [30.70334 + (-.7513*x - .66*z) / (110860*scale) for x,z in centres]
+    path = CACHE / "context-heights.tif"
+    if not path.exists():
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",GDAL_HTTP_TIMEOUT="25"):
+            with rasterio.open(HEIGHT_RASTER) as source:
+                bounds = transform_bounds("EPSG:4326",source.crs,111.21,30.53,111.46,30.78)
+                window = from_bounds(*bounds,source.transform).round_offsets().round_lengths()
+                raster = source.read(1,window=window)
+                with rasterio.open(path,"w",driver="GTiff",width=raster.shape[1],height=raster.shape[0],
+                                   count=1,transform=source.window_transform(window),crs=source.crs,
+                                   dtype=raster.dtype,nodata=source.nodata) as target:
+                    target.write(raster,1)
+    with rasterio.open(path) as source:
+        xs,ys = transform("EPSG:4326",source.crs,longitude,latitude)
+        values = source.read(1,masked=True).filled(0)
+        to_pixel = ~source.transform
+    for x,y in zip(xs,ys):
+        col,row = to_pixel * (x,y)
+        col,row = col-.5,row-.5
+        i,j = math.floor(col),math.floor(row)
+        height = weight = 0
+        for k,l in ((i,j),(i+1,j),(i,j+1),(i+1,j+1)):
+            if 0 <= l < values.shape[0] and 0 <= k < values.shape[1] and 0 < values[l,k] < 255:
+                w = (1-abs(k-col))*(1-abs(l-row))
+                height += w * float(values[l,k])
+                weight += w
+        yield height/weight if weight >= .55 else 0
+
+
+def infill_buildings(line,water,known):
+    """Add satellite-mapped footprints behind the main road in the urban reach."""
+    import shapefile
+
+    path = CACHE / "3dglobfp-2318.zip"
+    if not path.exists():
+        temporary = path.with_suffix(".part")
+        with requests.get(BUILDING_TILE,stream=True,timeout=(12,60)) as response:
+            response.raise_for_status()
+            with temporary.open("wb") as out:
+                for chunk in response.iter_content(1024*1024):
+                    out.write(chunk)
+        with zipfile.ZipFile(temporary) as archive:
+            if archive.testzip():
+                raise ValueError("Incomplete 3D-GloBFP tile")
+        temporary.replace(path)
+    with zipfile.ZipFile(path) as archive:
+        name = next(name for name in archive.namelist() if name.endswith(".shp"))
+    coverage = line.buffer(1360).difference(line.buffer(112)).difference(water.buffer(25))
+    coverage = coverage.intersection(box(2650,-3900,9400,-160))
+    prepare(coverage)
+    index = STRtree(known)
+    cells = {}
+    with shapefile.Reader(f"{path.as_posix()}/{name}") as buildings:
+        for item in buildings.iterShapeRecords(bbox=(111.285,30.638,111.389,30.729)):
+            height = item.record["Height"]
+            if not height or height < 6.5:
+                continue
+            polygon = transform(lambda lon,lat: project({"lon":lon,"lat":lat}),shape(item.shape)).buffer(0)
+            if polygon.geom_type != "Polygon" or not 130 <= polygon.area <= 3800:
+                continue
+            center = polygon.representative_point()
+            if not coverage.contains(center):
+                continue
+            anchor = line.interpolate(line.project(center))
+            if center.y > anchor.y or any(
+                polygon.intersection(known[i]).area > .17 * polygon.area for i in index.query(polygon)
+            ):
+                continue
+            outline = [compact(p) for p in list(polygon.simplify(.9).exterior.coords)[:-1]]
+            if len(outline) < 3:
+                continue
+            key = (math.floor(center.x/105),math.floor(center.y/105))
+            record = [10_000_000_000_000+item.record.oid,round(height,1),outline]
+            cells.setdefault(key,[]).append((polygon.area,record))
+    return [record for cell in cells.values() for _,record in sorted(cell,reverse=True)[:8]]
+
+
 def aerial_context(line, water, avenue_blocks, neighborhood):
     nearby = ROOT.parent / "yichang-word-city-3d" / "data" / "raw"
     widths = {"motorway":19,"trunk":18,"primary":17,"secondary":13,"tertiary":10,
@@ -188,7 +279,7 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
     street_band = land_band.difference(line.buffer(26))
     prepare(block_band)
 
-    blocks, streets = [], []
+    blocks, streets, untagged = [], [], []
     features = {w["id"]: w for w in [*neighborhood, *city] if w["type"] == "way" and w.get("geometry")}
     for id, feature in features.items():
         tags = feature.get("tags", {})
@@ -204,10 +295,13 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
                 height = float(tags.get("height", 0)) or float(tags.get("building:levels", 0)) * 3.2
             except ValueError:
                 height = 0
-            if height <= 0:
-                height = 5.8 + min(8.4, poly.area * .012)
             outline = [compact(xy) for xy in list(poly.simplify(1.15).exterior.coords)[:-1]]
             if len(outline) >= 3:
+                if height <= 0:
+                    height = 5.8 + min(8.4, poly.area * .012)
+                    if poly.area >= 118 and tags["building"] not in ("garage","garages","shed","industrial","warehouse"):
+                        centroid = poly.centroid
+                        untagged.append((len(blocks),centroid.x,centroid.y,height))
                 blocks.append([id, round(height, 1), outline])
         elif tags.get("highway") in widths and len(coords) >= 2 and not (tags.get("bridge") or tags.get("tunnel")):
             if tags.get("name") in ("沿江大道", "伍临路"):
@@ -218,11 +312,18 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
                     continue
                 sampled = part.segmentize(13).coords
                 streets.append([widths[tags["highway"]], [compact(xy) for xy in sampled]])
+    heights = neighborhood_heights([(x,z) for _,x,z,_ in untagged])
+    for (index,_,_,fallback),typical in zip(untagged,heights):
+        if typical >= 9:
+            # The raster gives the neighborhood scale. Keep the footprint-based estimate in the blend.
+            blocks[index][1] = round(.27*fallback + .73*typical,1)
+    infill = infill_buildings(line,water,footprints+[Polygon(outline).buffer(0) for _,_,outline in blocks])
+    blocks.extend(infill)
     ramp_ids = (431940509, 431940511, 723783694, 723783695, 970562944, 1016020434, 1119912867, 1171876567)
     ramps = {id: [compact(xy) for xy in LineString(points(features[id])).simplify(.42).coords] for id in ramp_ids}
     (ROOT / "src/avenue-context.json").write_text(json.dumps({"blocks":blocks,"streets":streets,"zhixiRamps":ramps},
         ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
-    print(f"Aerial context: {len(blocks)} inland footprints and {len(streets)} mapped road segments")
+    print(f"Aerial context: {len(blocks)} inland footprints ({len(infill)} from 3D-GloBFP) and {len(streets)} mapped road segments")
 
 
 def main():

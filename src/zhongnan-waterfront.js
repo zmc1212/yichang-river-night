@@ -340,15 +340,15 @@ function bankLighting(node,m){
   const mask=texture(96,96,(c,w,h)=>{
     const pixel=c.createImageData(w,h);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-      const depth=1-y/(h-1),width=.17+.74*depth;
+      const depth=1-y/(h-1),width=.26+.60*depth;
       const side=(2*x/(w-1)-1)/width;
-      const level=Math.exp(-2.9*side*side)*(1-depth)**1.42*Math.min(1,(1-depth)*17);
-      const i=(y*w+x)*4;pixel.data[i]=255;pixel.data[i+1]=201;pixel.data[i+2]=139;pixel.data[i+3]=Math.round(220*level);
+      const level=Math.exp(-3.4*side*side)*(1-depth)**2.25*Math.min(1,(1-depth)*13);
+      const i=(y*w+x)*4;pixel.data[i]=252;pixel.data[i+1]=224;pixel.data[i+2]=189;pixel.data[i+3]=Math.round(195*level);
     }
     c.putImageData(pixel,0,0);
   });
-  const wash=new THREE.MeshBasicMaterial({map:mask,color:'#f5d5a9',blending:THREE.AdditiveBlending,
-    transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:.47});
+  const wash=new THREE.MeshBasicMaterial({map:mask,blending:THREE.AdditiveBlending,
+    transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:.29});
   const fixtures=[],rng=randomFrom(8416);
   for(const [start,end,gap] of [[7480,7647,31],[7752,7992,28],[8034,8163,32],[8380,8590,37],[8766,9110,23]]){
     for(let s=start;s<end;s+=gap+2.7*rng()){
@@ -416,11 +416,11 @@ export function buildZhongnan(parent,mat,avenue) {
   playLight.position.set(4725,18.4,-765);playLight.target.position.set(4720,12.8,-779);
   node.add(playLight,playLight.target);
   fixLocalTransforms(node);
-  return (distance,dusk,time,aerial)=>{
-    node.visible=aerial||(distance>reachStart-850&&distance<reachEnd+1100);
+  return (distance,dusk,time,alongWater)=>{
+    node.visible=alongWater||(distance>reachStart-850&&distance<reachEnd+1100);
     m.led.emissiveIntensity=1.85-1.51*dusk;m.ivory.emissiveIntensity=.30-.22*dusk;
-    heads.emissiveIntensity=.48-.39*dusk;wash.opacity=.47-.43*dusk;
+    heads.emissiveIntensity=.48-.39*dusk;wash.opacity=.29-.265*dusk;
     m.shop.emissiveIntensity=.78-.58*dusk;waterTime.value=time;
-    playLight.intensity=398*(1-.90*dusk);playLight.visible=aerial||Math.abs(distance-7906)<350;
+    playLight.intensity=398*(1-.90*dusk);playLight.visible=alongWater||Math.abs(distance-7906)<350;
   };
 }

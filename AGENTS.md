@@ -1,7 +1,7 @@
 # 宜昌 · 长江夜航
 
 - 「沿江大道 → 江上航拍」用 `index.html?view=avenue&stop=wharf&from=aerial` 看九码头、万达和宜昌国际广场，`stop=xiling&from=aerial` 看镇江阁和老城江湾。切江面平视或岸上步行时保持当前里程，区段入口「万达 → 中南路」和「回到大道全线」沿用航拍视角。验收桌面和 390px 触屏的天际线、暖色车道、树带与水面倒影，再切黄昏、拖里程并往返夜游。`python scripts/verify.py` 覆盖这些操作。机位在 `src/avenue-layout.js`，后排街区数据在 `src/avenue-context.json`，由 `python scripts/bake-avenue.py` 从缓存的公开地图数据生成。[航拍依据](README.md#江上航拍夜景)
-- 全线航拍顺序核对 2.40、2.47、7.38、7.53、9.53、9.72 公里处的城景和岸线，再看柏临河口及灯塔广场。相邻机位应持续看见同一组岸线和街区。`stop=zhixi&from=aerial` 核对红塔和北岸回环匝道，`stop=rail&from=aerial` 核对双拱、梁灯和倒影。更新沿江高程或地表数据时，先运行 `python scripts/bake-avenue.py` 再运行 `python scripts/bake-avenue-cover.py` 和 `npm run build`。地表脚本需 NumPy、Pillow 和 requests。
+- 全线用江面与航拍顺序核对 2.40、2.47、7.38、7.53、9.53、9.72 公里处的城景和岸线，再看柏临河口及灯塔广场。相邻机位应持续看见同一组岸线和街区，老城接合处两侧的路面光斑与暗部都应可见。`stop=zhixi&from=aerial` 核对红塔和北岸回环匝道，`stop=rail&from=aerial` 核对双拱、梁灯和倒影。更新沿江地形与街区时，先运行 `python scripts/bake-avenue.py`，再运行 `python scripts/bake-avenue-cover.py` 和 `npm run build`。街区采样另需 rasterio 和 pyshp，地表脚本需 NumPy、Pillow 和 requests。
 
 - 全线地标取景用 `index.html?view=avenue&stop=wujia&from=river` 对照暖白花冠索塔，点「公路大桥」对照红色门架。「铁路桥」应同时看见两个拱顶，天然塔的塔刹和石台基都应入画。万达至中南路段在「杨岔路」切江上，旧码头两端引桥要同时入画。`python scripts/verify.py` 会用桌面和手机宽度核对这些位置。[实景依据与近似范围](README.md#沿江大道全线)
 

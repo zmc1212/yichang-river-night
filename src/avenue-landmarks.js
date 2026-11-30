@@ -270,9 +270,9 @@ export function buildAvenueLandmarks(parent,mat) {
     });
     return {distance,power,spots};
   });
-  return (dusk,distance,aerial)=>{
+  return (dusk,distance,alongWater,aerial)=>{
     for(const site of wash) for(const spot of site.spots) {
-      spot.visible=aerial||Math.abs(site.distance-distance)<520;
+      spot.visible=alongWater||Math.abs(site.distance-distance)<520;
       spot.intensity=site.power*(1-dusk*.93);
     }
     m.brick.emissive.set(aerial?'#a69b8b':'#513a26');

@@ -236,7 +236,7 @@ async function setup() {
             avenueCamera.reach!==reach||avenueCamera.aspect!==aspect) {
           avenueCamera={distance,side,reach,aspect,view:avenueView(distance,aspect,side,reach)};
         }
-        return {...route,...avenueCamera.view,avenueDistance:distance};
+        return {...route,...avenueCamera.view,avenueDistance:distance,avenueFromRiver:side==='river'};
       }
       const detail=state.walkDetail;
       if(detail) {

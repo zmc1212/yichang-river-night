@@ -30,35 +30,58 @@ export function lampHaloMaterial(night) {
   });
 }
 
-export function addAerialRoadWash(material,night,{unit,center,spacing,phase=0}) {
-  const lampGrid={value:new THREE.Vector4(unit,center,spacing,phase)};
+export function lightRoadSurface(material,night,lamps,{first,last,left,right,unit,columns}) {
+  const rows=32, length=last-first, width=right-left;
+  const light=new Float32Array(columns*rows*3);
+  const metresPerColumn=length/columns,metresPerRow=width/rows;
+  for(const {along,across,height,throwIn,color,power} of lamps) {
+    const focus=across+throwIn;
+    const alongSpread=height*1.55, acrossSpread=height*.83;
+    const distance=(along-first)/metresPerColumn-.5;
+    const start=Math.max(0,Math.floor(distance-2.2*alongSpread/metresPerColumn));
+    const end=Math.min(columns-1,Math.ceil(distance+2.2*alongSpread/metresPerColumn));
+    for(let row=0;row<rows;row++) {
+      const lateral=left+(row+.5)*metresPerRow;
+      const crossBeam=(lateral-focus)/acrossSpread;
+      const tilt=(lateral-across)/height;
+      for(let i=start;i<=end;i++) {
+        const dx=(i-distance)*metresPerColumn;
+        const beam=(dx/alongSpread)**2+crossBeam**2;
+        // Soft-edged beam with distance and angle falloff from the head to the pavement.
+        const falloff=power*Math.exp(-beam*1.42)/(1+tilt*tilt+(dx/height)**2)**.74;
+        const j=(row*columns+i)*3;
+        for(let channel=0;channel<3;channel++)light[j+channel]+=color[channel]*falloff;
+      }
+    }
+  }
+  const pixels=new Uint8Array(columns*rows*4);
+  for(let i=0;i<pixels.length/4;i++) {
+    for(let channel=0;channel<3;channel++)pixels[i*4+channel]=Math.min(255,Math.round(light[i*3+channel]*255));
+    pixels[i*4+3]=255;
+  }
+  const map=new THREE.DataTexture(pixels,columns,rows);
+  map.magFilter=THREE.LinearFilter;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;
+  map.needsUpdate=true;
+  const extent={value:new THREE.Vector4(first,left,1/length,1/width)};
   material.onBeforeCompile=shader=>{
-    shader.uniforms.roadNight=night;
-    shader.uniforms.lampGrid=lampGrid;
+    Object.assign(shader.uniforms,{roadNight:night,roadLamps:{value:map},roadExtent:extent,metresPerUv:{value:unit}});
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nvarying vec2 roadPoint;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nroadPoint=uv;');
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>',`#include <common>
         varying vec2 roadPoint;
+        uniform sampler2D roadLamps;
+        uniform vec4 roadExtent;
         uniform float roadNight;
-        uniform vec4 lampGrid;
-        float roadPool(float segment,float phase) {
-          float distanceToLamp=2.*abs(fract(segment+phase+.5)-.5);
-          return exp(-distanceToLamp*distanceToLamp*3.0);
-        }
+        uniform float metresPerUv;
       `)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        if(roadNight>.001) {
-          vec2 metres=roadPoint*lampGrid.x;
-          float segment=(metres.x-lampGrid.w)/lampGrid.z;
-          float lateral=metres.y-lampGrid.y;
-          float nearLane=(lateral-5.5)/6.2, farLane=(lateral+5.5)/6.2;
-          float nearRow=exp(-nearLane*nearLane)*(.24+.76*roadPool(segment,0.));
-          float farRow=exp(-farLane*farLane)*(.24+.76*roadPool(segment,.43));
-          float variation=.83+.11*sin(metres.x*.039)+.06*sin(metres.x*.107);
-          totalEmissiveRadiance+=roadNight*variation*(nearRow*vec3(.32,.16,.059)+farRow*vec3(.24,.15,.082));
-        }
+        vec2 lightUv=(roadPoint*metresPerUv-roadExtent.xy)*roadExtent.zw;
+        vec3 lamplight=texture2D(roadLamps,lightUv).rgb;
+        totalEmissiveRadiance+=roadNight*lamplight*(.12+2.2*diffuseColor.rgb);
       `);
   };
 }

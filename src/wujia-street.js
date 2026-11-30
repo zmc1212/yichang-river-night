@@ -44,9 +44,9 @@ export function buildWujiaStreet(parent,mat,{road,park,pathY,walkGround}) {
   const curb=mat('沿江大道路缘石与交通岛','#a8a599',{surface:'concrete',roughness:.91,side:THREE.DoubleSide});
   const paint=mat('伍家岗车道磨损白线','#918d81',{surface:'asphalt',roughness:.92,side:THREE.DoubleSide});
   const pole=mat('伍家岗街灯线杆深灰铝','#414b4b',{roughness:.57,metalness:.34});
-  const warm=mat('九码头和万达街灯暖白光源','#f5e1b5',{emissive:'#ffc984',emissiveIntensity:2.0});
-  const white=mat('国际广场沿街中性白光源','#dce6e9',{emissive:'#cce0ea',emissiveIntensity:1.62});
-  const poolWarm=lampSpill('246,185,111',.60),poolWhite=lampSpill('204,224,238',.49);
+  const warm=mat('九码头和万达街灯暖白光源','#f4e7d4',{emissive:'#ffe4c2',emissiveIntensity:1.64});
+  const white=mat('国际广场沿街中性白光源','#e7ecec',{emissive:'#e4eced',emissiveIntensity:1.38});
+  const poolWarm=lampSpill('226,200,168',.29),poolWhite=lampSpill('208,220,225',.26);
   const entrances=[[3596,3625,-28.0],[3677,3698,-25.1],[3743,3783,-31.2],
     [3801,3851,-37.5],[3906,3944,-30.0],[3978,4028,-28.7],[4059,4080,-24.6]];
   roadStrip(street,sidewalk,road,first,last,-19.8,-13.23,y+.078);
@@ -88,12 +88,10 @@ export function buildWujiaStreet(parent,mat,{road,park,pathY,walkGround}) {
       beam(street,pole,[x,y+height-.29,z],[x,y+height+.026,z-side*1.21],.054,.057);
       box(street,pole,x,y+height-.014,z-side*1.19,.18,.080,.36);
       box(street,light,x,y+height-.062,z-side*1.22,.112,.027,.29);
-      fixtures.push({pos:[x,y+height-.11,z-side*1.22],scale:[4.8,4.6,1],color:light.emissive});
-      pools.push({pos:[x+.28,y+.136,z-side*3.6],
-        scale:[12.0+random()*7.0,10.2+random()*4.2,1],rotation:[-Math.PI/2,0,.14]});
+      fixtures.push({pos:[x,y+height-.11,z-side*1.22],scale:[3.0,2.5,1],color:light.emissive});
+      pools.push({pos:[x+.28,y+.136,z-side*2.1],
+        scale:[11.0+random()*6.0,7.2+random()*2.7,1],rotation:[-Math.PI/2,0,-Math.atan2(road(x+2)-road(x-2),4)]});
     }
-    const z=road(middle)+side*23.1;
-    pools.push({pos:[middle,y+.149,z],scale:[radius*1.23,23.6,1],rotation:[-Math.PI/2,0,.16]});
   }
   const shape=new THREE.PlaneGeometry();
   instances(street,shape,poolWarm,amberPools);
@@ -114,9 +112,9 @@ export function buildWujiaStreet(parent,mat,{road,park,pathY,walkGround}) {
   halos.renderOrder=3;
   return dusk=>{
     night.value=1-.95*dusk;
-    warm.emissiveIntensity=2.0*(1-.94*dusk);
-    white.emissiveIntensity=1.62*(1-.92*dusk);
-    poolWarm.opacity=.60*(1-.94*dusk);
-    poolWhite.opacity=.49*(1-.91*dusk);
+    warm.emissiveIntensity=1.64*(1-.94*dusk);
+    white.emissiveIntensity=1.38*(1-.92*dusk);
+    poolWarm.opacity=.29*(1-.94*dusk);
+    poolWhite.opacity=.26*(1-.91*dusk);
   };
 }
