@@ -349,7 +349,7 @@ function waterfront(parent, mat, aerialNight) {
 export async function buildCity(root, mat, maps, checkpoint, aerialNight) {
   const centralPark=group(root,'主城精细地形与滨江公园');
   await checkpoint(0,'建立两岸地形');
-  const {ground,setTerrainDusk,mojiLighting}=buildTerrain(centralPark,{left,max,north,south,pathY});
+  const {ground,surface:terrainSurface,setTerrainDusk,mojiLighting}=buildTerrain(centralPark,{left,max,north,south,pathY});
   waterfront(centralPark, mat, aerialNight);
   await checkpoint(1,'铺设滨江公园和步道');
   buildPromenade(centralPark,mat,maps,{left,max,north,park,pathY,bankHeight});
@@ -363,5 +363,5 @@ export async function buildCity(root, mat, maps, checkpoint, aerialNight) {
     setSkylineDusk(dusk,time);
     setWalkDusk(dusk);
   };
-  return {breeze,setDusk,centralPark,ground};
+  return {breeze,setDusk,centralPark,terrainSurface};
 }

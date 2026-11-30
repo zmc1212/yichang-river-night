@@ -101,9 +101,10 @@ def relief(line, water):
     spec.loader.exec_module(dem)
     x0, z0, x1, z1 = line.bounds
     step = 105
-    x0, z0 = math.floor(x0 / step) * step - 3675, math.floor(z0 / step) * step - 4200
-    cols = math.ceil((x1 + 3100 - x0) / step) + 1
-    rows = math.ceil((z1 + 5200 - z0) / step) + 1
+    # The elevated view sees past the shore approach into the backdrop on both banks.
+    x0, z0 = math.floor(x0 / step) * step - 6300, math.floor(z0 / step) * step - 7350
+    cols = math.ceil((x1 + 5750 - x0) / step) + 1
+    rows = math.ceil((z1 + 8400 - z0) / step) + 1
     sites = [(x0 + i * step, z0 + j * step) for j in range(rows) for i in range(cols)]
     pixels = [dem.global_pixel(x, z) for x, z in sites]
     tiles = {(xx // 256, yy // 256) for x,y in pixels for xx in (math.floor(x),math.floor(x)+1)
@@ -155,7 +156,10 @@ def relief(line, water):
 
 def aerial_context(line, water, avenue_blocks, neighborhood):
     nearby = ROOT.parent / "yichang-word-city-3d" / "data" / "raw"
-    high_streets = '[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]'
+    widths = {"motorway":19,"trunk":18,"primary":17,"secondary":13,"tertiary":10,
+              "residential":6,"unclassified":6,"motorway_link":9,"trunk_link":9,
+              "primary_link":8,"secondary_link":7}
+    high_streets = '[highway~"^(' + '|'.join(widths) + ')$"]'
 
     def query(area):
         return f'(way[building]{area};way{high_streets}{area};);out geom;'
@@ -166,6 +170,10 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
     else:
         city = elements("inland-context", query("(30.65,111.25,30.735,111.352)"))
     city += elements("midcity-inland", query("(30.669,111.304,30.713,111.346)"))
+    for name, area in (("aerial-upper", "(30.694,111.245,30.750,111.305)"),
+                       ("aerial-middle", "(30.622,111.322,30.686,111.373)"),
+                       ("aerial-lower", "(30.552,111.359,30.645,111.444)")):
+        city += elements(name, query(area))
 
     front = json.loads((ROOT / "src/map.json").read_text("utf-8"))
     existing = [(id, outline) for outline, _, _, id in front["buildings"]]
@@ -175,10 +183,11 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
     ids = {id for id, _ in existing}
     footprints = [Polygon(outline).buffer(0) for _, outline in existing]
     index = STRtree(footprints)
-    city_band = box(-680, -4750, 6880, 480).intersection(line.buffer(2800)).difference(line.buffer(150)).difference(water.buffer(12))
-    prepare(city_band)
+    land_band = line.buffer(2450).difference(water.buffer(12))
+    block_band = land_band.difference(line.buffer(34))
+    street_band = land_band.difference(line.buffer(26))
+    prepare(block_band)
 
-    widths = {"primary": 17, "secondary": 13, "tertiary": 10, "residential": 6, "unclassified": 6}
     blocks, streets = [], []
     features = {w["id"]: w for w in [*neighborhood, *city] if w["type"] == "way" and w.get("geometry")}
     for id, feature in features.items():
@@ -187,9 +196,7 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
         if "building" in tags and len(coords) >= 4 and id not in ids and tags["building"] != "pagoda":
             poly = Polygon(coords).buffer(0)
             center = poly.representative_point()
-            if poly.geom_type != "Polygon" or poly.area < 74 or not city_band.contains(center):
-                continue
-            if center.y >= line.interpolate(line.project(center)).y:
+            if poly.geom_type != "Polygon" or poly.area < 74 or not block_band.contains(center):
                 continue
             if any(poly.intersection(footprints[i]).area > poly.area * .23 for i in index.query(poly)):
                 continue
@@ -203,15 +210,17 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
             if len(outline) >= 3:
                 blocks.append([id, round(height, 1), outline])
         elif tags.get("highway") in widths and len(coords) >= 2 and not (tags.get("bridge") or tags.get("tunnel")):
-            clipped = LineString(coords).simplify(1.6).intersection(city_band)
+            if tags.get("name") in ("沿江大道", "伍临路"):
+                continue
+            clipped = LineString(coords).simplify(1.6).intersection(street_band)
             for part in getattr(clipped, "geoms", (clipped,)):
                 if part.geom_type != "LineString" or part.length < 45:
                     continue
-                center = part.interpolate(.5, normalized=True)
-                if center.y < line.interpolate(line.project(center)).y:
-                    sampled = part.segmentize(13).coords
-                    streets.append([widths[tags["highway"]], [compact(xy) for xy in sampled]])
-    (ROOT / "src/avenue-context.json").write_text(json.dumps({"blocks":blocks,"streets":streets},
+                sampled = part.segmentize(13).coords
+                streets.append([widths[tags["highway"]], [compact(xy) for xy in sampled]])
+    ramp_ids = (431940509, 431940511, 723783694, 723783695, 970562944, 1016020434, 1119912867, 1171876567)
+    ramps = {id: [compact(xy) for xy in LineString(points(features[id])).simplify(.42).coords] for id in ramp_ids}
+    (ROOT / "src/avenue-context.json").write_text(json.dumps({"blocks":blocks,"streets":streets,"zhixiRamps":ramps},
         ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
     print(f"Aerial context: {len(blocks)} inland footprints and {len(streets)} mapped road segments")
 

@@ -112,6 +112,27 @@ def screen_point(frame, viewport, point):
             0.5 - dot(up) / (2 * scale))
 
 
+def render_sample(page, x, y, size=1):
+    shot = page.screenshot(type="png", clip={"x": x, "y": y, "width": size, "height": size},
+                           style="#hud { visibility: hidden !important; }")
+    return page.evaluate("""async encoded => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + encoded;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        const values = context.getImageData(0, 0, image.width, image.height).data;
+        const sum = [0, 0, 0];
+        for (let i = 0; i < values.length; i += 4) {
+            for (let channel = 0; channel < 3; channel++) sum[channel] += values[i+channel];
+        }
+        return sum.map(value => value * 4 / values.length);
+    }""", base64.b64encode(shot).decode("ascii"))
+
+
 def bank_z(side, x):
     points = MAP[side]
     step = points[1][0] - points[0][0]
@@ -492,6 +513,8 @@ def check_avenue(page, address, name, touch=False):
     for feature in [(3590, 118, -714), (3830, 118, -737), (3915, 236, -753), (4045, 175, -788)]:
         left, top = screen_point(aerial, page.viewport_size, feature)
         assert .04 < left < .96 and .06 < top < .78, (feature, left, top)
+    check_aerial_shore_join(page, slider)
+    activate(stops.get_by_text("九码头", exact=True))
     activate(river_side)
     surface = shore_frame(page, "walktour")
     assert surface["avenueRiver"] and surface["camera"][1] < 9 and surface["walkDistance"] == 6680, surface
@@ -519,6 +542,21 @@ def check_avenue(page, address, name, touch=False):
     if touch:
         assert page.evaluate("document.documentElement.scrollWidth") == 390
     check_zhongnan(page,address,touch)
+
+
+def check_aerial_shore_join(page, slider):
+    # Sample the same section of lit road on both sides of the old park visibility boundary.
+    width, height = (page.viewport_size[key] for key in ("width", "height"))
+    for distance in (2400, 2470):
+        slider.fill(str(distance))
+        frame = shore_frame(page, "walktour")
+        pixels = []
+        for point in [(-260, 9.3, -287.34), (-160, 9.3, -166.07), (-110, 9.3, -110.87)]:
+            x, y = screen_point(frame, page.viewport_size, point)
+            assert .025 < x < .975 and .025 < y < .975, (distance, point, x, y)
+            pixels.append(render_sample(page, round(x * width) - 3, round(y * height) - 3, 6))
+        assert sum(red for red, _, _ in pixels) / 3 > 67, (distance, pixels)
+        assert sum(red - blue for red, _, blue in pixels) / 3 > 19, (distance, pixels)
 
 
 def check_zhongnan(page,address,touch):
@@ -746,20 +784,7 @@ def check_south_view(page):
     assert page.locator(".location").is_hidden()
 
     nav = page.locator(".scene-nav").bounding_box()
-    sky = page.screenshot(type="png", clip={
-        "x": viewport["width"] // 2, "y": math.ceil(nav["y"] + nav["height"]) + 8,
-        "width": 1, "height": 1,
-    })
-    pixel = page.evaluate("""async encoded => {
-        const image = new Image();
-        image.src = 'data:image/png;base64,' + encoded;
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = 1;
-        const context = canvas.getContext('2d');
-        context.drawImage(image, 0, 0, 1, 1);
-        return Array.from(context.getImageData(0, 0, 1, 1).data.slice(0, 3));
-    }""", base64.b64encode(sky).decode("ascii"))
+    pixel = render_sample(page, viewport["width"] // 2, math.ceil(nav["y"] + nav["height"]) + 8)
     assert max(pixel) > 12, pixel
 
 

@@ -103,6 +103,8 @@ Three.js 0.170.0 根据 [MIT 许可](assets/THREE-LICENSE.txt) 集成。场景�
 
 - 从江面上空朝城区斜看。九码头机位可同框看见游客中心、万达写字楼、皇冠假日酒店和宜昌国际广场。西陵一路机位沿岸线看镇江阁、建行大厦及楼后的老城。岸线、灯色和前后景关系以公开航拍及隔江实拍校对。中新社组图刊发于 2026 年 10 月 20 日，其中镇江阁航拍由周星亮拍摄，图组未标注单张拍摄日期。 [中新社夜景组图](https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm) · [宜昌国际广场设计方图集](https://www.archina.com/index.php?a=show&g=works&id=9183&m=index) · [伍家岗沿江远眺](https://news.hubeidaily.net/mobile/c_4655138.html)
 - 沿江车道用暖白路灯照明，树带和非亮灯楼面保留暗部。江面反射同一组三维灯光，波纹打碎亮处。航拍视角增加公开地图中已有的后排楼座和街道，路宽、未标注的楼高、相机高度、灯具曝光及水况按影像估算。 [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright) · [福江铭座及廊桥水岸航拍](https://df21wknb5.wasee.com/wt/df21wknb5?def_sid=1649129)
+- 航拍沿全线共用两岸地形。老城岸坡、万达至中南路和下游岸线在相邻机位中持续可见。用 2024 年 Sentinel-2 地表分类区分林坡、田地与建成区，用 OpenStreetMap 补入西坝、铁路桥至柏临河口及猇亭沿线有记录的街道和楼座。远山取 Terrarium 公开高程。地表分类经过重投影和着色。 [宜昌滨江绿廊实拍](https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html) · [Sentinel-2 年度地表分类，Impact Observatory、Microsoft、Esri，CC BY 4.0](https://registry.opendata.aws/io-lulc/)
+- 至喜三江桥北岸的回环匝道以地图中心线和郑杰的夜拍核对，桥面和匝道标高按影像估算。天然塔的暖白投光与宜万铁路桥的蓝白梁灯参照中新社 2026 年 10 月刊发的航拍。灯塔附近的山体和绿地按实拍保留，照明强弱按网页取景调节。 [至喜桥夜景](https://www.thepaper.cn/newsDetail_forward_13206854) · [中新社夜景组图](https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm) · [灯塔广场实拍](https://hb.cri.cn/2022-10-09/e760e7c0-c4b6-2709-4bad-46126734598e.html)
 - 三种观察方式共用沿线里程。全线和万达至中南路区段都支持航拍直达。 [镇江阁江上航拍](index.html?view=avenue&stop=xiling&from=aerial) · [九码头江上航拍](index.html?view=avenue&stop=wharf&from=aerial) · [万达江上航拍](index.html?view=avenue&section=wanda-zhongnan&stop=wanda&from=aerial) · [福江铭座江上航拍](index.html?view=avenue&section=wanda-zhongnan&stop=fujiang&from=aerial)
 
 ## 万达到中南路

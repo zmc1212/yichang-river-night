@@ -84,11 +84,11 @@ function landMesh(parent,material,context) {
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  mesh(parent,geometry,material);
+  const surface=mesh(parent,geometry,material);
 
   // Keep plants, trails and buildings on the triangles the browser actually draws.
   const height = (i,j)=>positions[(i+j*xs.length)*3+1];
-  return (x,z)=>{
+  const ground=(x,z)=>{
     const i=gridInterval(xs,x), j=gridInterval(zs,z);
     const u=THREE.MathUtils.clamp((x-xs[i])/(xs[i+1]-xs[i]),0,1);
     const v=THREE.MathUtils.clamp((z-zs[j])/(zs[j+1]-zs[j]),0,1);
@@ -96,6 +96,7 @@ function landMesh(parent,material,context) {
     if(u+v<=1) return height(i,j)*(1-u-v)+b*u+c*v;
     return b*(1-v)+c*(1-u)+height(i+1,j+1)*(u+v-1);
   };
+  return {ground,surface};
 }
 
 function hillsideMaterial(lighting) {
@@ -194,7 +195,7 @@ function southTrail(parent,south,ground,night) {
 export function buildTerrain(parent,context) {
   const terrain = group(parent,'磨基山与长江两岸高程');
   const mojiLighting=mojiLightUniforms();
-  const ground=landMesh(terrain,hillsideMaterial(mojiLighting),context);
+  const {ground,surface}=landMesh(terrain,hillsideMaterial(mojiLighting),context);
   southTrail(terrain,context.south,ground,mojiLighting.mojiNight);
   buildMojiLighting(terrain,context.south,ground,mojiLighting);
 
@@ -211,7 +212,7 @@ export function buildTerrain(parent,context) {
       color:color.multiplyScalar(brightness)});
   }
   instances(terrain,new THREE.SphereGeometry(1,6,4),new THREE.MeshBasicMaterial({color:'#fff'}),lamps);
-  return {ground,mojiLighting,setTerrainDusk(dusk,time,mojiColors) {
+  return {ground,surface,mojiLighting,setTerrainDusk(dusk,time,mojiColors) {
     mojiLighting.mojiNight.value=1-.90*dusk;
     mojiLighting.mojiClock.value=time;
     if(mojiColors) mojiLighting.mojiColors.value.copy(mojiColors);

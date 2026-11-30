@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import facadeUrl from '../assets/materials/facade.webp';
+import avenueCoverUrl from '../assets/materials/avenue-cover.png';
 import windowsUrl from '../assets/materials/windows.webp';
 import sprigUrl from '../assets/materials/sprig-c.png';
 import woodUrl from '../assets/materials/wood-c.jpg';
@@ -31,6 +32,7 @@ export async function loadSurfaces(onDecoded=()=>{}) {
   const loader = new THREE.TextureLoader();
   const sources = {
     facade: [facadeUrl, true, false],
+    avenueCover: [avenueCoverUrl, false, false],
     windows: [windowsUrl, true, false],
     sprig: [sprigUrl, true, false],
     wood: [woodUrl, true, true],

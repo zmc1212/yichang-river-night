@@ -5,6 +5,7 @@ import { across, avenueLength, avenueSection, coreEnd, coreStart, fromWater } fr
 import { buildAvenueLandmarks } from './avenue-landmarks.js';
 import { buildAvenueBridges } from './avenue-bridges.js';
 import { buildRiverside } from './avenue-riverside.js';
+import { north } from './city.js';
 import {canalGap,craneSite} from './zhongnan-layout.js';
 import {buildZhongnan} from './zhongnan-waterfront.js';
 import { batchStatic, beam, box, fixLocalTransforms, group, instances, instancesByCell, mesh, randomFrom, texture } from './geometry.js';
@@ -16,20 +17,74 @@ const {clamp,lerp,smoothstep}=THREE.MathUtils;
 const riverMouth=[15100,15190];
 const courtsAt=16043;
 
+function addLandCover(material,map,aerialView,aerialNight,lowerBank=false) {
+  const [x,z,step,columns,rows]=data.relief;
+  const extent={value:new THREE.Vector4(x,z,(columns-1)*step,(rows-1)*step)};
+  material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{coverTexture:{value:map},coverExtent:extent,aerialView,aerialNight});
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>',`#include <common>
+        varying vec2 coverPosition;
+        uniform float aerialView;
+        ${lowerBank?'attribute float bankClearance;':''}
+      `)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        ${lowerBank?'transformed.y=mix(transformed.y,min(transformed.y,.42),bankClearance*aerialView);':''}
+        coverPosition=(modelMatrix*vec4(transformed,1.)).xz;
+      `);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec2 coverPosition;
+        uniform sampler2D coverTexture;
+        uniform vec4 coverExtent;
+        uniform float aerialView;
+        uniform float aerialNight;
+        float seed(vec2 p) { return fract(sin(dot(p,vec2(126.2,319.7)))*43758.5453); }
+        float groundGrain(vec2 p) {
+          vec2 i=floor(p),f=fract(p);
+          f=f*f*(3.-2.*f);
+          return mix(mix(seed(i),seed(i+vec2(1.,0.)),f.x),mix(seed(i+vec2(0.,1.)),seed(i+1.),f.x),f.y);
+        }
+      `)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        if(aerialView>.5) {
+          vec2 uv=(coverPosition-coverExtent.xy)/coverExtent.zw;
+          vec4 cover=texture2D(coverTexture,vec2(uv.x,1.-uv.y));
+          vec3 classes=cover.rgb/max(.01,cover.a);
+          float grain=groundGrain(coverPosition*.142);
+          float field=groundGrain(coverPosition*vec2(.016,.052));
+          vec3 color=mix(vec3(.106,.108,.079),vec3(.047,.070,.043),classes.g);
+          color=mix(color,vec3(.121,.134,.077)*(.73+.38*field),classes.b);
+          color=mix(color,vec3(.107,.096,.083),classes.r);
+          color*=(.73+.29*grain+.15*field);
+          diffuseColor.rgb=mix(diffuseColor.rgb,color,.91*cover.a);
+          totalEmissiveRadiance+=aerialNight*cover.r*vec3(.009,.0052,.0030)*(.29+.71*field);
+        }
+      `);
+  };
+}
+
 function roadLevel(s) {
   const [start,end]=data.tunnel;
   return grade-3.44*smoothstep(s,start-66,start)*(1-smoothstep(s,end,end+66));
 }
 
-function hills(parent,mat) {
+function hills(parent,mat,maps,aerialView,aerialNight) {
   const [x0,z0,step,cols,rows,packed,cut,shore]=data.relief;
   const decode=bytes=>Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)).buffer;
   const dem=new DataView(decode(packed));
   const read=(i,j)=>dem.getInt16((i+j*cols)*2,true)*.5;
   const terrain=group(parent,'延伸段地形');
   const surface=mat('全线沿江山地与滩岸','#bcc0b1',{vertexColors:true,roughness:.96,side:THREE.DoubleSide});
+  addLandCover(surface,maps.avenueCover,aerialView,aerialNight,true);
   const heights=new THREE.PlaneGeometry(1,1,cols-1,rows-1),pos=heights.attributes.position;
-  const colors=[];
+  const colors=[],clearance=[];
+  const west=avenueSection(coreStart).x,east=avenueSection(coreEnd).x;
+  function clearanceAt(x,z) {
+    const along=smoothstep(x,west-54,west+35)*(1-smoothstep(x,east-42,east+72));
+    const inland=north(x)-z;
+    return along*smoothstep(inland,-18,0)*(1-smoothstep(inland,48,94));
+  }
   const earth=new THREE.Color('#877e69'),trees=new THREE.Color('#526551');
   const groundColor=(x,h,z)=>{
     const woodland=.5+.16*Math.sin(x*.009+z*.008)+.14*Math.sin(x*.026-z*.011)+.12*Math.sin(h*.083);
@@ -40,33 +95,44 @@ function hills(parent,mat) {
     pos.setXYZ(i+j*cols,x,h,z);
     const color=groundColor(x,h,z);
     colors.push(color.r,color.g,color.b);
+    clearance.push(clearanceAt(x,z));
   }
   heights.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  heights.setAttribute('bankClearance',new THREE.Float32BufferAttribute(clearance,1));
   const clipped=new Set(new Uint16Array(decode(cut))),triangles=heights.index.array;
   heights.setIndex(Array.from(triangles).filter((_,i)=>!clipped.has(Math.floor(i/6))));
   heights.computeVertexNormals();mesh(terrain,heights,surface);
-  const points=new Float32Array(decode(shore)),bank=new THREE.BufferGeometry(),bankColors=[];
+  const points=new Float32Array(decode(shore)),bank=new THREE.BufferGeometry(),bankColors=[],bankClearance=[];
   // Keep the land normals upwards regardless of GEOS ring winding.
   for(let i=0;i<points.length;i+=9){
     const winding=(points[i+5]-points[i+2])*(points[i+6]-points[i])-(points[i+3]-points[i])*(points[i+8]-points[i+2]);
     if(winding<0)for(let j=0;j<3;j++)[points[i+3+j],points[i+6+j]]=[points[i+6+j],points[i+3+j]];
-    for(let j=i;j<i+9;j+=3)bankColors.push(...groundColor(points[j],points[j+1],points[j+2]).toArray());
+    for(let j=i;j<i+9;j+=3) {
+      bankColors.push(...groundColor(points[j],points[j+1],points[j+2]).toArray());
+      bankClearance.push(clearanceAt(points[j],points[j+2]));
+    }
   }
   bank.setAttribute('position',new THREE.BufferAttribute(points,3));
   bank.setAttribute('color',new THREE.Float32BufferAttribute(bankColors,3));
+  bank.setAttribute('bankClearance',new THREE.Float32BufferAttribute(bankClearance,1));
   bank.computeVertexNormals();mesh(terrain,bank,surface);
   const heightAt=(x,z)=>{
     const u=clamp((x-x0)/step,0,cols-1),v=clamp((z-z0)/step,0,rows-1);
     const i=Math.min(cols-2,Math.floor(u)),j=Math.min(rows-2,Math.floor(v));
-    return lerp(lerp(read(i,j),read(i+1,j),u-i),lerp(read(i,j+1),read(i+1,j+1),u-i),v-j)-.64;
+    const a=u-i,b=v-j,east=read(i+1,j),south=read(i,j+1);
+    const ground=a+b<=1 ? read(i,j)*(1-a-b)+east*a+south*b
+      : east*(1-b)+south*(1-a)+read(i+1,j+1)*(a+b-1);
+    return ground-.64;
   };
   return {terrain,heightAt};
 }
 
-function avenueMaterials(mat,maps,aerialNight) {
+function avenueMaterials(mat,maps,aerialView,aerialNight) {
   const top=(label,color,surface)=>mat(label,color,{surface,side:THREE.DoubleSide,roughness:.90});
   const road=top('全线机动车道','#7b8085','asphalt');
   addAerialRoadWash(road,aerialNight,{unit:1/.37,center:0,spacing:36});
+  const grass=top('江岸林地','#7c8863','grass');
+  addLandCover(grass,maps.avenueCover,aerialView,aerialNight);
   const pool=texture(64,64,(c,w,h)=>{
     const glow=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
     glow.addColorStop(0,'rgba(249,208,141,.66)');glow.addColorStop(.55,'rgba(210,157,97,.21)');glow.addColorStop(1,'rgba(210,157,97,0)');
@@ -74,7 +140,7 @@ function avenueMaterials(mat,maps,aerialNight) {
   });
   return {
     road,paving:top('沿江人行道灰石','#a5a8a5','pavers'),
-    curb:top('沿江路缘与带石','#ada89a','concrete'), grass:top('江岸林地','#7c8863','grass'),
+    curb:top('沿江路缘与带石','#ada89a','concrete'),grass,
     bank:top('全线消落带块石','#e0d7b9','riverStone'),lower:top('近水卵石带','#867d67','riverStone'),
     cycle:top('绿道砖红骑行铺面','#91695d','asphalt'),white:mat('大道车道旧白漆','#c9c5b7',{roughness:.89}),
     yellow:mat('大道中央黄色标线','#d6a95c',{roughness:.89}),metal:mat('滨江深灰灯杆','#4e5959',{roughness:.60,metalness:.40}),
@@ -263,12 +329,14 @@ function buildInlandRoads(parent,mat,heightAt) {
   return surface;
 }
 
-export function buildAvenue(parent,mat,maps,addTraffic,cityGround,aerialNight) {
+export function buildAvenue(parent,mat,maps,addTraffic,aerialNight) {
   const root=group(parent,'沿江大道 · 葛洲坝至宜昌长江公路大桥');
-  const {terrain,heightAt}=hills(root,mat),m=avenueMaterials(mat,maps,aerialNight),chunks=[];
+  const aerialView={value:0};
+  const {terrain,heightAt}=hills(root,mat,maps,aerialView,aerialNight);
+  const m=avenueMaterials(mat,maps,aerialView,aerialNight),chunks=[];
   m.bank.emissiveMap=m.bank.map;m.bank.emissive.set('#ad9b7d');
   const updateBlocks=buildAvenueBlocks(root,mat,maps,data.blocks,heightAt,data.axes.locks.flat());
-  const updateBridges=buildAvenueBridges(root,mat),updateLandmarks=buildAvenueLandmarks(root,mat);
+  const updateBridges=buildAvenueBridges(root,mat,heightAt),updateLandmarks=buildAvenueLandmarks(root,mat);
   const animated=addTraffic(root,mat,136,(fraction,time,lane,index)=>{
     const sign=lane<2?1:-1;
     // The downtown traffic is already part of the detailed scene.
@@ -299,18 +367,19 @@ export function buildAvenue(parent,mat,maps,addTraffic,cityGround,aerialNight) {
   const animateBoats=buildRiverside(root,mat,m);
   const updateZhongnan=buildZhongnan(root,mat,m);
   const context=group(root,'航拍后排街区');
-  const terrainAt=(x,z)=>Math.max(cityGround(x,z),heightAt(x,z)+.64);
+  const terrainAt=(x,z)=>heightAt(x,z)+.64;
   const updateContext=buildAvenueBlocks(context,mat,maps,aerialContext.blocks,terrainAt,[],.82);
   const backRoads=buildInlandRoads(context,mat,terrainAt);
   root.matrixAutoUpdate=false;
   fixLocalTransforms(terrain);
   fixLocalTransforms(context);
-  let lastDistance,lastDusk;
+  let lastDistance,lastDusk,lastAerial;
   return {root,update(distance,dusk,time,aerial) {
+    aerialView.value=Number(aerial);
     context.visible=aerial;
-    if(distance!==lastDistance) {
-      terrain.visible=distance<coreStart||distance>coreEnd;
-      for(const {piece,a,b} of chunks) piece.visible=distance>a-3600&&distance<b+3600;
+    if(distance!==lastDistance||aerial!==lastAerial) {
+      terrain.visible=aerial||distance<coreStart||distance>coreEnd;
+      for(const {piece,a,b} of chunks) piece.visible=aerial||(distance>a-3600&&distance<b+3600);
     }
     if(dusk!==lastDusk) {
       updateBlocks(dusk);updateBridges(dusk);
@@ -318,9 +387,9 @@ export function buildAvenue(parent,mat,maps,addTraffic,cityGround,aerialNight) {
       m.bank.emissiveIntensity=.49-.40*dusk;
       m.pool.opacity=.75*(1-.93*dusk);m.lamp.emissiveIntensity=2.75*(1-.90*dusk);
     }
-    if(distance!==lastDistance||dusk!==lastDusk) updateLandmarks(dusk,distance);
-    lastDistance=distance;lastDusk=dusk;
+    if(distance!==lastDistance||dusk!==lastDusk||aerial!==lastAerial) updateLandmarks(dusk,distance,aerial);
+    lastDistance=distance;lastDusk=dusk;lastAerial=aerial;
     animated(time);animateBoats(time);
-    updateZhongnan(distance,dusk,time);
+    updateZhongnan(distance,dusk,time,aerial);
   }};
 }

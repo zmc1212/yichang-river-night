@@ -97,16 +97,18 @@ function track(distance,water){
 // into the same mapped river track used between landmarks.
 const aerialAims=[
   {distance:0,look:[-1625,16,-2823],radius:460,lead:0},
-  {distance:1600,look:[-941,22,-910],radius:450,lead:0},
+  {distance:1600,look:[-828,29,-1050],radius:520,lead:-240,lift:32},
   {distance:2948,look:[149,30,-64],radius:620,lead:85},
   {distance:6180,look:[3018,27,-505],radius:500,lead:-200},
   {distance:6680,look:[3800,49,-716],radius:500,lead:-235},
   {distance:6900,look:[3850,46,-738],radius:330,lead:-252},
   {distance:7760,look:[4680,29,-848],radius:450,lead:-190},
   {distance:9092,look:[5865,32,-854],radius:440,lead:-190},
+  {distance:9569,look:[6448,27,-838],radius:350,lead:-205},
   {distance:10415,look:[7390,23,-506],radius:610,lead:-520},
   {distance:15144,look:[11931,13,-764],radius:440,lead:-150},
   {distance:15986,look:[12825,35,-654],radius:650,lead:-470},
+  {distance:20469,look:[17086,23,-491],radius:640,lead:215},
   {distance:avenueLength,look:[18996,26,740],radius:620,lead:-430},
 ];
 
@@ -137,6 +139,7 @@ function avenueAerialView(distance,aspect) {
   }
   const sum=(halfWindow+1)**2;
   for(let axis=0;axis<3;axis++) eye[axis]/=sum;
+  eye[1]+=weight*(shot.lift??0);
   const target=across(avenueSection(distance+245),-43,28);
   // Portrait uses a closer crop while keeping the bank and the reflections below it.
   const portrait=1-smoothstep(aspect,.46,1.2);

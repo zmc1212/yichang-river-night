@@ -258,22 +258,25 @@ export function buildAvenueLandmarks(parent,mat) {
   m.beacon=mat('灯室玻璃内窄光带','#cde4df',{emissive:'#c1e2df',emissiveIntensity:1.52});
   m.brick=towerBrick();
   const tower=naturalTower(parent,m),beacon=radarSquare(parent,m),crane=portCrane(parent,m);
-  // Reuse a pair of finite-range floodlights at the nearest landmark.
-  const spots=[0,1].map(()=>{
-    const spot=new THREE.SpotLight('#ffe2b1',1,100,.56,.64,2);
-    parent.add(spot,spot.target);return spot;
-  });
   const litSites=[[9609,tower,15,17,720],[craneSite.distance,crane,19,16,980],[20528,beacon,17,18,840]];
-  return (dusk,distance)=>{
-    const nearest=litSites.find(([s])=>Math.abs(s-distance)<520);
-    spots.forEach((spot,i)=>{
-      spot.visible=Boolean(nearest);if(!nearest)return;
-      const [,node,offset,height,power]=nearest;
+  const wash=litSites.map(([distance,node,offset,height,power])=>{
+    const spots=[0,1].map(i=>{
+      const tint=node===tower?(i?'#fff0da':'#eff3ff'):(i?'#ffd496':'#f2e1bf');
+      const spot=new THREE.SpotLight(tint,power,100,.56,.64,2);
       spot.position.copy(node.position).add(new THREE.Vector3(i?offset:-offset,.86,i?9:-12));
       spot.target.position.copy(node.position).add(new THREE.Vector3(0,height,0));
-      spot.color.set(i?'#ffd496':'#f2e1bf');spot.intensity=power*(1-dusk*.93);
+      parent.add(spot,spot.target);
+      return spot;
     });
-    m.brick.emissiveIntensity=.32*(1-dusk*.93);
+    return {distance,power,spots};
+  });
+  return (dusk,distance,aerial)=>{
+    for(const site of wash) for(const spot of site.spots) {
+      spot.visible=aerial||Math.abs(site.distance-distance)<520;
+      spot.intensity=site.power*(1-dusk*.93);
+    }
+    m.brick.emissive.set(aerial?'#a69b8b':'#513a26');
+    m.brick.emissiveIntensity=(aerial?.58:.32)*(1-dusk*.93);
     m.lime.emissive.setRGB(.075,.055,.031).multiplyScalar(1-dusk*.91);
     m.ivory.emissive.setRGB(.084,.071,.052).multiplyScalar(1-dusk*.90);
     m.ocean.emissive.setRGB(.011,.099,.15).multiplyScalar(1-dusk*.90);

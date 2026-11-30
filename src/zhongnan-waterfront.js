@@ -416,11 +416,11 @@ export function buildZhongnan(parent,mat,avenue) {
   playLight.position.set(4725,18.4,-765);playLight.target.position.set(4720,12.8,-779);
   node.add(playLight,playLight.target);
   fixLocalTransforms(node);
-  return (distance,dusk,time)=>{
-    node.visible=distance>reachStart-850&&distance<reachEnd+1100;
+  return (distance,dusk,time,aerial)=>{
+    node.visible=aerial||(distance>reachStart-850&&distance<reachEnd+1100);
     m.led.emissiveIntensity=1.85-1.51*dusk;m.ivory.emissiveIntensity=.30-.22*dusk;
     heads.emissiveIntensity=.48-.39*dusk;wash.opacity=.47-.43*dusk;
     m.shop.emissiveIntensity=.78-.58*dusk;waterTime.value=time;
-    playLight.intensity=398*(1-.90*dusk);playLight.visible=Math.abs(distance-7906)<350;
+    playLight.intensity=398*(1-.90*dusk);playLight.visible=aerial||Math.abs(distance-7906)<350;
   };
 }

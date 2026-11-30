@@ -1,5 +1,6 @@
-import { batchStatic, beam, box, cylinder, group } from './geometry.js';
+import { batchStatic, beam, box, cylinder, grid, group } from './geometry.js';
 import data from './avenue.json';
+import context from './avenue-context.json';
 
 function bridgeAxis(points) {
   const lengths=[0];
@@ -102,6 +103,41 @@ function stayTowers(node,m,axis) {
   }
 }
 
+function zhixiRamps(node,m,ground) {
+  const ramps=group(node,'至喜三江桥北岸的环形匝道');
+  // Elevations tie the mapped ramps to the avenue surface and the bridge deck.
+  const profiles=[
+    [431940509,25,21.6,8.4],[431940511,10.2,21.6,8.4],
+    [723783694,21.6,10.2,8.4],[723783695,21.6,25,8.4],
+    [970562944,10.2,25,8.4],[1016020434,25,13.8,8.4],
+    [1119912867,25,25,14],[1171876567,13.8,10.2,8.4],
+  ];
+  for(const [id,start,end,width] of profiles) {
+    const path=context.zhixiRamps[id],axis=bridgeAxis(path);
+    const length=path.slice(1).reduce((sum,[x,z],i)=>sum+Math.hypot(x-path[i][0],z-path[i][1]),0);
+    const height=u=>start+(end-start)*u*u*(3-2*u);
+    const parts=Math.ceil(length/5),half=width*.5;
+    grid(ramps,m.rampAsphalt,parts,1,(u,v)=>axis(u*length,height(u)+1.28,half-width*v));
+    grid(ramps,m.girder,parts,1,(u,v)=>axis(u*length,height(u)-1.05,width*v-half));
+    for(const side of [-1,1]) {
+      const edge=side*half;
+      const face=v=>side>0?v:1-v;
+      grid(ramps,m.girder,parts,1,(u,v)=>axis(u*length,height(u)-1.05+2.3*face(v),edge));
+      grid(ramps,m.rail,parts,1,(u,v)=>axis(u*length,height(u)+1.2+1.02*face(v),edge));
+      for(let s=9;s<length-2;s+=26) {
+        box(ramps,m.rampLight,...axis(s,height(s/length)+2.19,edge),.40,.19,.54);
+        beam(ramps,m.rampReflector,axis(s-5,height((s-5)/length)+1.31,edge-side*.45),
+          axis(s+3,height((s+3)/length)+1.31,edge-side*.45),.23,.07);
+      }
+    }
+    for(let s=22;s<length-10;s+=43) {
+      const [x,y,z]=axis(s,height(s/length)-1.08);
+      const floor=ground(x,z)-.30;
+      if(y-floor>2.8) cylinder(ramps,m.pier,x,(y+floor)*.5,z,1.3,1.58,y-floor,10);
+    }
+  }
+}
+
 function railway(node,m,axis) {
   for(const a of [604,879]) for(const side of [-1,1]){
     const rib=(u,chord)=>axis(a+275*u,24.5+48*4*u*(1-u)+(chord?3.5:0),side*(chord?6.15:5.7));
@@ -122,6 +158,11 @@ function railway(node,m,axis) {
     levelBeam(node,m.pier,axis(s-4.9,10),axis(s+4.9,10),11,22);
     levelBeam(node,m.trim,axis(s-7.9,21),axis(s+7.9,21),13.8,3.2);
   }
+  // The lit deck edge ties the two spans together in the night aerial photograph.
+  for(let s=604;s<1154;s+=8.5) for(const side of [-1,1])
+    beam(node,m.railWash,axis(s,24.35,side*6.58),axis(Math.min(s+8.35,1154),24.35,side*6.58),.27,.31);
+  for(const side of [-1,1])
+    levelBeam(node,m.railPierLight,axis(879+side*4.98,11,-5.40),axis(879+side*4.98,11,5.40),.18,15.2);
   for(let s=10;s<2030;s+=48){
     beam(node,m.rail,axis(s,25.1,-5.2),axis(s,32.9,-5.2),.20,.21);
     beam(node,m.rail,axis(s,32.75,-5.2),axis(s,32.75,4.6),.14,.15);
@@ -197,7 +238,7 @@ function damWall(parent,m) {
   batchStatic(site);
 }
 
-export function buildAvenueBridges(parent,mat) {
+export function buildAvenueBridges(parent,mat,ground) {
   const m={
     pier:mat('延伸段实心混凝土桥构','#afafa5',{surface:'concrete'}),
     girder:mat('沿江桥梁箱梁下缘','#697174',{surface:'concrete'}),
@@ -211,7 +252,12 @@ export function buildAvenueBridges(parent,mat) {
     seam:mat('桥塔红色棱线','#d4634d',{roughness:.78,emissive:'#c95e46',emissiveIntensity:.35}),
     lily:mat('伍家岗桥暖白花冠索塔','#e3d2ac',{surface:'concrete',emissive:'#dfb477',emissiveIntensity:.45}),
     cream:mat('花冠波纹与透空花格','#efe3c2',{roughness:.82,emissive:'#efcfa0',emissiveIntensity:.53}),
-    arch:mat('宜万铁路钢管拱肋','#806052',{roughness:.68,emissive:'#aa8269',emissiveIntensity:.39}),
+    arch:mat('宜万铁路钢管拱肋','#a0a1ab',{roughness:.68,emissive:'#a6abc5',emissiveIntensity:.41}),
+    railWash:mat('宜万铁路桥临江蓝白灯线','#c9dbea',{emissive:'#71cafa',emissiveIntensity:2.15}),
+    railPierLight:mat('宜万铁路桥共用桥墩淡紫受光','#727685',{emissive:'#bb75a0',emissiveIntensity:.56}),
+    rampAsphalt:mat('至喜桥匝道路面','#54575a',{surface:'asphalt',roughness:.78,emissive:'#796e5d',emissiveIntensity:.12}),
+    rampLight:mat('至喜桥匝道暖白灯','#eadaca',{emissive:'#fff0cf',emissiveIntensity:1.75}),
+    rampReflector:mat('至喜桥匝道路缘反光','#b3a58c',{emissive:'#f4c88b',emissiveIntensity:.62}),
     hoist:mat('坝顶门机与大江桥暖色涂装','#c28546',{roughness:.66,emissive:'#b77942',emissiveIntensity:.35}),
     light:mat('桥面间隔轮廓灯','#f3dbbd',{emissive:'#e5c395',emissiveIntensity:1.7}),
   };
@@ -224,7 +270,11 @@ export function buildAvenueBridges(parent,mat) {
   ]){
     const axis=bridgeAxis(data.axes[key]),node=group(parent,key+' 江桥');
     deck(node,m,axis,run,height,width,piers);
-    if(key==='zhixi') {suspension(node,m,axis,165,1003,height,120,width,'ochre');stayTowers(node,m,axis);}
+    if(key==='zhixi') {
+      suspension(node,m,axis,165,1003,height,120,width,'ochre');
+      stayTowers(node,m,axis);
+      zhixiRamps(node,m,ground);
+    }
     if(key==='rail') railway(node,m,axis);
     if(key==='wujia') suspension(node,m,axis,402,1562,height,157,width,'lily');
     if(key==='g50') suspension(node,m,axis,128,1088,height,117,width,'red');
