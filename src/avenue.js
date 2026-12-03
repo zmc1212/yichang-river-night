@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildAvenueBlocks } from './architecture.js';
 import { lightRoadSurface } from './atmosphere.js';
-import { across, avenueLength, avenueSection, coreEnd, coreStart, fromWater } from './avenue-layout.js';
+import { across, avenueGrade as grade, avenueLength, avenueSection, coreEnd, coreStart, fromWater } from './avenue-layout.js';
 import { buildAvenueLandmarks } from './avenue-landmarks.js';
 import { buildAvenueBridges } from './avenue-bridges.js';
 import { buildRiverside } from './avenue-riverside.js';
@@ -12,7 +12,6 @@ import { batchStatic, beam, box, fixLocalTransforms, group, instances, instances
 import data from './avenue.json';
 import aerialContext from './avenue-context.json';
 
-const grade=9.35;
 const {clamp,lerp,smoothstep}=THREE.MathUtils;
 const riverMouth=[15100,15190];
 const courtsAt=16043;
@@ -103,10 +102,15 @@ function hills(parent,mat,maps,aerialView,aerialNight) {
   heights.setIndex(Array.from(triangles).filter((_,i)=>!clipped.has(Math.floor(i/6))));
   heights.computeVertexNormals();mesh(terrain,heights,surface);
   const points=new Float32Array(decode(shore)),bank=new THREE.BufferGeometry(),bankColors=[],bankClearance=[];
+  const shoreCells=new Map();
   // Keep the land normals upwards regardless of GEOS ring winding.
   for(let i=0;i<points.length;i+=9){
     const winding=(points[i+5]-points[i+2])*(points[i+6]-points[i])-(points[i+3]-points[i])*(points[i+8]-points[i+2]);
     if(winding<0)for(let j=0;j<3;j++)[points[i+3+j],points[i+6+j]]=[points[i+6+j],points[i+3+j]];
+    const x=(points[i]+points[i+3]+points[i+6])/3,z=(points[i+2]+points[i+5]+points[i+8])/3;
+    const cell=Math.floor((x-x0)/step)+(cols-1)*Math.floor((z-z0)/step);
+    if(!shoreCells.has(cell))shoreCells.set(cell,[]);
+    shoreCells.get(cell).push(i);
     for(let j=i;j<i+9;j+=3) {
       bankColors.push(...groundColor(points[j],points[j+1],points[j+2]).toArray());
       bankClearance.push(clearanceAt(points[j],points[j+2]));
@@ -116,9 +120,19 @@ function hills(parent,mat,maps,aerialView,aerialNight) {
   bank.setAttribute('color',new THREE.Float32BufferAttribute(bankColors,3));
   bank.setAttribute('bankClearance',new THREE.Float32BufferAttribute(bankClearance,1));
   bank.computeVertexNormals();mesh(terrain,bank,surface);
-  const heightAt=(x,z)=>{
+  const heightAt=(x,z,followShore=false)=>{
     const u=clamp((x-x0)/step,0,cols-1),v=clamp((z-z0)/step,0,rows-1);
     const i=Math.min(cols-2,Math.floor(u)),j=Math.min(rows-2,Math.floor(v));
+    // Waterside pavements follow the visible, clipped bank. In a cut DEM cell
+    // the coarse triangle may include an underwater corner several metres below it.
+    if(followShore)for(const t of shoreCells.get(i+j*(cols-1))??[]){
+      const ax=points[t],az=points[t+2],bx=points[t+3]-ax,bz=points[t+5]-az;
+      const cx=points[t+6]-ax,cz=points[t+8]-az,det=bx*cz-bz*cx;
+      if(Math.abs(det)<.00001)continue;
+      const b=((x-ax)*cz-(z-az)*cx)/det,c=(bx*(z-az)-bz*(x-ax))/det;
+      if(b>=-.00002&&c>=-.00002&&b+c<=1.00002)
+        return (1-b-c)*points[t+1]+b*points[t+4]+c*points[t+7]-.64;
+    }
     const a=u-i,b=v-j,east=read(i+1,j),south=read(i,j+1);
     const ground=a+b<=1 ? read(i,j)*(1-a-b)+east*a+south*b
       : east*(1-b)+south*(1-a)+read(i+1,j+1)*(a+b-1);
@@ -158,6 +172,14 @@ function joinWeight(distance) {
 
 function joinedPoint(s,section,offset,y,cityZ,cityY) {
   const point=across(section,offset,y),weight=joinWeight(s);
+  // In plan the two terraces peel away from the channel towards the Yangtze.
+  // Ease down the last paved steps and carry their trees and lamps with them.
+  if(s>14990&&s<15300&&offset>18.25) {
+    const west=s<15144,edge=riverMouth[west?0:1];
+    const taper=(1-smoothstep(Math.abs(s-edge),0,108))*smoothstep(offset,18.25,Math.max(39,section.bank));
+    point[0]+=(west?-45:54)*taper;
+    point[1]-=4.8*taper*clamp(y/grade,0,1);
+  }
   if(weight>0) {
     const {x}=section;
     point[0]=lerp(point[0],x,weight);
@@ -252,7 +274,7 @@ function streetscape(node,m,start,end,inlet,roadLamps) {
       }
     }
     if(inlet){
-      for(const n of [-18.36,18.36]) {
+      if(s<riverMouth[0]||s>riverMouth[1])for(const n of [-18.36,18.36]) {
         rails.push(pose(s,p,n,grade+.87,[12,.087,.093]));
         rails.push(pose(s,p,n,grade+.46,[.09,.91,.09]));
       }
@@ -365,14 +387,14 @@ function buildInlandRoads(parent,mat,heightAt) {
   mesh(parent,geometry,surface);
 }
 
-export function buildAvenue(parent,mat,maps,addTraffic,aerialNight,roadNight) {
+export function buildAvenue(parent,mat,maps,addTraffic,aerialNight,roadNight,boat) {
   const root=group(parent,'沿江大道 · 葛洲坝至宜昌长江公路大桥');
   const shoreView={value:0};
   const {terrain,heightAt}=hills(root,mat,maps,shoreView,aerialNight);
   const m=avenueMaterials(mat,maps,shoreView,aerialNight),chunks=[],roadLamps=[];
   m.bank.emissiveMap=m.bank.map;m.bank.emissive.set('#8d8374');
-  const updateBlocks=buildAvenueBlocks(root,mat,maps,data.blocks,heightAt,data.axes.locks.flat());
-  const updateBridges=buildAvenueBridges(root,mat,heightAt),updateLandmarks=buildAvenueLandmarks(root,mat);
+  const blocks=buildAvenueBlocks(root,mat,maps,data.blocks,heightAt,data.axes.locks.flat());
+  const bridges=buildAvenueBridges(root,mat,heightAt,addTraffic),landmarks=buildAvenueLandmarks(root,mat,m,maps);
   const animated=addTraffic(root,mat,136,(fraction,time,lane,index)=>{
     const sign=lane<2?1:-1;
     // The downtown traffic is already part of the detailed scene.
@@ -401,36 +423,38 @@ export function buildAvenue(parent,mat,maps,addTraffic,aerialNight,roadNight) {
   }
   lightRoadSurface(m.road,roadNight,roadLamps,{first:0,last:avenueLength,left:-13,right:13,unit:1/.37,columns:8192});
   sportsCourt(root,mat,m);tunnelEnds(root,m);
-  const animateBoats=buildRiverside(root,mat,m);
+  const animateBoats=buildRiverside(root,mat,m,boat,heightAt);
   const updateZhongnan=buildZhongnan(root,mat,m);
   const context=group(root,'江岸后排街区');
   const terrainAt=(x,z)=>heightAt(x,z)+.64;
-  const updateContext=buildAvenueBlocks(context,mat,maps,aerialContext.blocks,terrainAt,[],.91);
-  buildInlandRoads(context,mat,terrainAt);
+  const background=buildAvenueBlocks(context,mat,maps,aerialContext.blocks,terrainAt,[],.91);
+  const inlandRoads=group(context,'后排街网');
+  buildInlandRoads(inlandRoads,mat,terrainAt);
   root.matrixAutoUpdate=false;
   fixLocalTransforms(terrain);
   fixLocalTransforms(context);
   let lastDistance,lastDusk,lastAlongWater,lastAerial;
-  return {root,update(distance,dusk,time,alongWater,aerial) {
+  return {root,update(distance,dusk,time,alongWater,aerial,entering) {
     if(distance!==lastDistance||alongWater!==lastAlongWater) {
       shoreView.value=Number(alongWater);
-      context.visible=alongWater;
+      inlandRoads.visible=alongWater||distance<coreStart||distance>coreEnd;
       terrain.visible=alongWater||distance<coreStart||distance>coreEnd;
       for(const {piece,a,b} of chunks) piece.visible=alongWater||(distance>a-3600&&distance<b+3600);
     }
     if(dusk!==lastDusk) {
-      updateBlocks(dusk);updateBridges(dusk);
-      updateContext(dusk);
+      blocks.setDusk(dusk);bridges.setDusk(dusk);
+      background.setDusk(dusk);
       m.bank.emissiveIntensity=.17-.14*dusk;
       m.roadLamp.emissiveIntensity=1.48*(1-.91*dusk);
       m.sprigs.emissiveIntensity=.09+.12*dusk;
       m.pool.opacity=.75*(1-.93*dusk);m.lamp.emissiveIntensity=2.75*(1-.90*dusk);
     }
     if(distance!==lastDistance||dusk!==lastDusk||alongWater!==lastAlongWater||aerial!==lastAerial) {
-      updateLandmarks(dusk,distance,alongWater,aerial);
+      landmarks.updateLighting(dusk,distance,alongWater,aerial);
     }
     lastDistance=distance;lastDusk=dusk;lastAlongWater=alongWater;lastAerial=aerial;
-    animated(time);animateBoats(time);
+    animated(time);bridges.animate(time,distance);landmarks.updateTime(time);blocks.setTime(time);
     updateZhongnan(distance,dusk,time,alongWater);
+    return animateBoats(time,distance,dusk,entering);
   }};
 }

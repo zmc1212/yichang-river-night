@@ -1,4 +1,5 @@
 import map from './map.json';
+import {yilingDeckDetail} from './bridge-layout.js';
 
 export const walkStart=3728;
 export const walkEnd=48;
@@ -55,7 +56,7 @@ export const walkStops=[
       eye:[3554.6,11.02,-619.9],look:[3558.0,19.0,-683.6],width:61,narrowWidth:39}},
   {key:'wharf',x:3584,title:'九码头',short:'九码头',note:'沿游客中心木构挑檐下的步道，可经台阶和引桥走到浮趸。',look:[3505,14,-544]},
   {key:'peace',x:3095,title:'世界和平公园',short:'和平公园',note:'十八株友谊树分列草坡两翼，园路从树间通向临江平台。',look:[3041,11,-434]},
-  {key:'bridge',x:2643,title:'夷陵大桥北桥头',short:'夷陵桥',note:'沿江穿过桥底，石砌护坡上的步道逐层下到江边。',look:[2690,9.3,-296],narrowLook:[2662,9.3,-310]},
+  {key:'bridge',x:2643,title:'夷陵大桥北桥头',short:'夷陵桥',note:'沿江穿过桥底，石砌护坡上的步道逐层下到江边。',look:[2690,9.3,-296],narrowLook:[2662,9.3,-310],detail:yilingDeckDetail},
   {key:'memorial',x:2615,title:'宜昌大撤退纪念园',short:'纪念园',note:'石壁上的镂刻日期、船队浮雕与蓝色船锚。',look:[2586,13.5,-330]},
   {key:'hotel',x:2282,title:'宜昌国际大酒店',short:'胜利四路',note:'从江边看国酒的折面幕墙和圆形旋转餐厅。',look:[2253,48,-328],
     detail:{key:'entry',button:'看门厅',title:'国酒门厅',note:'从沿江大道对面看朱红雨棚、旗杆和石铺落客区。',

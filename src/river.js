@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import map from './map.json';
+import {bridgePoint} from './bridge-layout.js';
+import {highway,highwayPoint} from './highway-layout.js';
 
 const noise = `
 float hash(vec2 p) {
@@ -16,7 +18,7 @@ float noise2(vec2 p) {
 `;
 
 export const skyRadianceGLSL = `
-vec3 skyRadiance(vec3 d, float dusk, sampler2D photograph) {
+vec3 skyRadiance(vec3 d, float dusk, sampler2D photograph, float bridgeEvening) {
   float elevation = max(d.y, 0.0);
   float west = pow(max(0.0, dot(normalize(vec2(d.x, d.z) + vec2(.0001)), vec2(-.97,.243))), 3.2);
   vec3 upper = mix(vec3(.014,.020,.046), vec3(.032,.058,.114), dusk);
@@ -31,7 +33,20 @@ vec3 skyRadiance(vec3 d, float dusk, sampler2D photograph) {
   float luma = dot(captured,vec3(.2126,.7152,.0722));
   vec3 clouds = captured/(.95+luma);
   vec3 tint = mix(vec3(.63,.76,1.06),vec3(.88,.91,1.00),dusk);
-  return mix(color,clouds*tint*mix(.081,.183,dusk),.74);
+  vec3 radiance=mix(color,clouds*tint*mix(.081,.183,dusk),.74);
+  if(bridgeEvening>0.) {
+    float lowSky=exp(-elevation*5.4);
+    float city=smoothstep(-.2,.9,-d.z);
+    vec3 twilight=mix(vec3(.012,.037,.083),vec3(.060,.097,.144),lowSky);
+    twilight+=city*lowSky*vec3(.031,.014,.006);
+    float cloudLight=mix(.53,1.23,smoothstep(.35,1.38,luma));
+    vec3 clearNight=mix(vec3(.0175,.0172,.0185),vec3(.031,.029,.030),lowSky);
+    clearNight*=mix(.83,1.08,smoothstep(.36,1.45,luma));
+    clearNight+=city*lowSky*vec3(.0024,.0015,.0012);
+    vec3 bridgeSky=mix(clearNight,radiance*.96+twilight*mix(cloudLight,1.,lowSky*.53)*1.22,dusk);
+    radiance=mix(radiance,bridgeSky,bridgeEvening);
+  }
+  return radiance;
 }
 `;
 
@@ -39,7 +54,8 @@ export function addSky(scene, photograph) {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: { dusk: { value: 0 }, aerialNight: { value:0 }, photograph: { value: photograph } },
+    uniforms: { dusk: { value: 0 }, aerialNight: { value:0 }, quayNight:{value:0}, railNight:{value:0}, bridgeEvening: { value:0 }, yilingRiver:{value:0},
+      middleTower:{value:new THREE.Vector3(...bridgePoint(0,44,0))},southTower:{value:new THREE.Vector3(...bridgePoint(-348,39,0))},photograph: { value: photograph } },
     vertexShader: `
       varying vec3 skyPoint;
       void main() {
@@ -55,13 +71,37 @@ export function addSky(scene, photograph) {
       varying vec3 skyPoint;
       uniform float dusk;
       uniform float aerialNight;
+      uniform float quayNight;
+      uniform float railNight;
+      uniform float bridgeEvening;
+      uniform float yilingRiver;
+      uniform vec3 middleTower,southTower;
       uniform sampler2D photograph;
       ${skyRadianceGLSL}
       void main() {
         vec3 d = normalize(skyPoint - cameraPosition);
-        vec3 radiance=skyRadiance(d,dusk,photograph);
+        vec3 radiance=skyRadiance(d,dusk,photograph,bridgeEvening);
         float nightHorizon=exp(-max(d.y,0.)*13.);
         radiance=mix(radiance,radiance*.71+vec3(.030,.021,.015)*nightHorizon,aerialNight);
+        // The two port photographs have a dark upper sky and a low glow towards the city.
+        float upstream=1.-smoothstep(3280.,3970.,cameraPosition.x);
+        vec3 quayGlow=mix(vec3(.0024,.0018,.0056),vec3(.011,.0034,.0014),upstream);
+        radiance=mix(radiance,radiance*.21+quayGlow*exp(-max(d.y,0.)*7.8),quayNight);
+        radiance=mix(radiance,radiance*vec3(.32,.49,.82)+vec3(.004,.012,.030)*nightHorizon,railNight);
+        if(yilingRiver>0.) {
+          vec3 blue=d-normalize(middleTower-cameraPosition),red=d-normalize(southTower-cameraPosition);
+          vec3 haze=vec3(.011,.012,.016)+vec3(.008,.039,.074)*exp(-7.*dot(blue,blue))
+            +vec3(.076,.014,.006)*exp(-9.*dot(red,red));
+          radiance=mix(radiance,.16*radiance+haze,yilingRiver);
+        }
+        float upperPool=aerialNight*(1.-smoothstep(250.,770.,length(cameraPosition.xz-vec2(-2100.,-3840.))));
+        if(upperPool>.001){
+          float city=max(0.,dot(d.xz,vec2(.42,.907)));
+          vec2 uv=vec2(fract(atan(d.z,d.x)*.159155+.13),asin(clamp(d.y,-1.,1.))*.318310+.5);
+          float cloud=dot(texture2D(photograph,uv).rgb,vec3(.2126,.7152,.0722));
+          float low=exp(-pow((max(0.,d.y)-.071)*6.8,2.));
+          radiance+=upperPool*city*city*low*(.21+.83*smoothstep(.12,1.5,cloud))*vec3(.095,.040,.011);
+        }
         gl_FragColor = vec4(radiance, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -73,10 +113,10 @@ export function addSky(scene, photograph) {
   sky.renderOrder = -100;
   sky.frustumCulled = false;
   scene.add(sky);
-  return {dusk:material.uniforms.dusk,aerialNight:material.uniforms.aerialNight,mesh:sky};
+  return {...material.uniforms,mesh:sky};
 }
 
-export function addRiver(scene, renderer) {
+export function addRiver(scene, renderer, bridgeEvening, quayNight, railNight) {
   const [[bridgeX,bridgeZ],bridgeYaw]=map.bridge;
   const wujiaAvenue=map.wujia.avenue;
   const west=map.north.find(([x])=>x>=wujiaAvenue[0][0]);
@@ -90,16 +130,20 @@ export function addRiver(scene, renderer) {
   });
   const mirrored = new THREE.PerspectiveCamera();
   const textureMatrix = new THREE.Matrix4();
+  const [highwayX,,highwayZ]=highwayPoint(0,0);
   const driver = {
     clock: { value: 0 },
     dusk: { value: 0 },
     aerialNight: { value: 0 },
+    bridgeEvening,quayNight,railNight,highwayNight:{value:0},
+    highwayAxis:{value:new THREE.Vector4(highwayX,highwayZ,...highway.direction)},
     distortion: { value: 1 },
     reflected: { value: reflection.texture },
     reflectedTransform: { value: textureMatrix },
     texel: { value: new THREE.Vector2() },
     lensScale: { value: new THREE.Vector2() },
     boat: { value: new THREE.Vector4(-9999, 0, 1, 0) },
+    wakeScale: {value:new THREE.Vector2(1,1)},
     wake: { value: 1 },
     bridgeLine: { value: new THREE.Vector4(bridgeX,bridgeZ,Math.sin(bridgeYaw),Math.cos(bridgeYaw)) },
     wujiaBank: { value: new THREE.Vector4(...west,...east) },
@@ -125,7 +169,13 @@ export function addRiver(scene, renderer) {
       uniform float distortion;
       uniform float dusk;
       uniform float aerialNight;
+      uniform float bridgeEvening;
+      uniform float quayNight;
+      uniform float highwayNight;
+      uniform float railNight;
+      uniform vec4 highwayAxis;
       uniform vec4 boat;
+      uniform vec2 wakeScale;
       uniform float wake;
       uniform vec4 bridgeLine;
       uniform vec4 wujiaBank;
@@ -165,6 +215,30 @@ export function addRiver(scene, renderer) {
         return texture2DLodEXT(reflected,clamp(uv,.002,.998),mip).rgb;
       }
 
+      // At this range the mirror mipmap loses subpixel road lanterns. Find the
+      // actual nearest lantern on each rail at this bearing. The half-angle
+      // between it and the eye selects the facets returning light to the lens.
+      float highwayGlints(vec2 p,vec2 ray,float viewSlope,float footprint,float textureCrest){
+        vec2 axis=highwayAxis.zw,across=vec2(-axis.y,axis.x),crossRay=vec2(-ray.y,ray.x);
+        float denominator=dot(axis,crossRay);
+        if(abs(denominator)<.10)return 0.;
+        float sum=0.;
+        for(int rail=0;rail<2;rail++){
+          vec2 origin=highwayAxis.xy+across*((float(rail)*2.-1.)*${(highway.width/2-highway.lampInset).toFixed(2)});
+          float station=dot(p-origin,crossRay)/denominator;
+          float pole=${highway.lampStart.toFixed(1)}+${highway.lampStep.toFixed(1)}*floor((station-${highway.lampStart.toFixed(1)})/${highway.lampStep.toFixed(1)}+.5);
+          if(pole<0.||pole>${highway.run.toFixed(1)})continue;
+          vec2 toLight=origin+axis*pole-p;
+          float reach=dot(toLight,ray);
+          if(reach<45.)continue;
+          float tilt=(${(highway.surface+highway.lampHeight).toFixed(2)}/reach-viewSlope)*.5;
+          float breadth=.65+min(reach,1250.)*.0028+min(footprint,3.)*.35;
+          float offset=dot(toLight,crossRay)/breadth;
+          sum+=exp(-offset*offset-pow(tilt/.039,2.))/(1.+.00066*reach);
+        }
+        return sum*(.11+.72*textureCrest);
+      }
+
       void main() {
         vec2 p = positionOnRiver.xz, current = p - vec2(clock * 1.11, clock * .14);
         vec3 eye = cameraPosition - positionOnRiver;
@@ -179,6 +253,7 @@ export function addRiver(scene, renderer) {
         float alongRiver=dot(fromBridge,bridgeLine.zw);
         float acrossRiver=dot(fromBridge,vec2(bridgeLine.w,-bridgeLine.z));
         float bridgeReach=1.-smoothstep(370.,860.,abs(alongRiver));
+        float bridgeNight=bridgeEvening*(1.-dusk);
         float nearBridgeWater=bridgeReach*(1.-smoothstep(42.,238.,distanceToEye));
         float wujiaWater=smoothstep(wujiaBank.x-200.,wujiaBank.x+80.,p.x)
           *(1.-smoothstep(wujiaBank.z,wujiaBank.z+360.,p.x));
@@ -195,9 +270,9 @@ export function addRiver(scene, renderer) {
           *smoothstep(.36,.86,-view.z)*(1.-.70*dusk);
 
         vec2 fromBoat = p - boat.xy;
-        float along=dot(fromBoat,boat.zw);
+        float along=dot(fromBoat,boat.zw)/wakeScale.x;
         float behind=-along-25.;
-        float across = dot(fromBoat, vec2(-boat.w, boat.z));
+        float across = dot(fromBoat, vec2(-boat.w, boat.z))/wakeScale.y;
         float stern=max(0.,behind), side=abs(across);
         float boundary=side-3.5-.236*stern;
         float wakeFade=smoothstep(0.,8.,behind)*(1.-smoothstep(42.,154.,behind))*wake;
@@ -230,8 +305,14 @@ export function addRiver(scene, renderer) {
         slope*=1.+wujiaWater*(windPatch-.54)*(.27+.18*bankCalm);
         slope*=mix(vec2(1.),vec2(.72,1.08),mojiWater);
         slope+=crossAxis*((crest-.5)*(.22+.31*windPatch));
+        // At the low port viewpoints the long swells are subdued. Short cross-ripples
+        // break up the narrow LED reflections without spreading them across the whole river.
+        float quayGrain=noise2(harbor*vec2(.59,1.42)+vec2(windPatch*2.7,broad*1.8));
+        float resolved=1.-smoothstep(.45,2.35,lateralFootprint);
+        slope=mix(slope,slope*.43+(vec2(quayGrain,flecks)-.5)*.72*resolved,quayNight);
         slope+=vec2(sign(across),-.37)*((hullWave-innerWave)*.37+bowWash*.38);
         float amplitude=(.019+view.y*.041)*distortion*(1.-nearBridgeWater*.11-bankCalm*.24);
+        amplitude*=1.-.17*bridgeNight;
         vec3 normal=normalize(vec3(slope.x*amplitude,1.,slope.y*amplitude));
         vec3 ray=reflect(-view,normal);
         vec4 roughProjection=reflectedTransform*vec4(ray,0.);
@@ -240,17 +321,20 @@ export function addRiver(scene, renderer) {
         vec2 boundaryUV=min(flatUV,1.-flatUV);
         float foreground=1.-smoothstep(95.,780.,distanceToEye);
         float drift=noise2(harbor*vec2(.057,.085)+vec2(19.,31.))-.5;
-        uv.x+=drift*(.003+.019*foreground)*lensScale.x*distortion;
+        uv.x+=drift*(.003+.019*foreground)*lensScale.x*distortion*(1.-.54*quayNight);
         uv=mix(flatUV,uv,smoothstep(.002,.038,min(boundaryUV.x,boundaryUV.y)));
         // A grazing view covers metres of water in depth but can still separate two adjacent
         // window stacks across the river. Filter their vertical spread independently.
         float detailFootprint=min(footprint,.62+2.15*lateralFootprint);
         float mip=.45+min(2.55,detailFootprint*.42)+.58*broad-bridgeReach*.23+nearBridgeWater*.49-wujiaWater*(.28-.40*windPatch)
-          -bankCalm*.38+mojiWater*.12+aerialNight*.31;
+          -bankCalm*.38+mojiWater*.12+aerialNight*.31+.75*bridgeNight;
         float grazing=pow(1.-clamp(view.y,0.,1.),2.);
         vec2 roughness=vec2(.004+.008*windPatch+.014*foreground,
           .007+.0085*broad+.0056*grazing+.010*foreground);
         roughness*=vec2(1.-.22*bankCalm,1.-.16*bridgeReach-.12*mojiWater);
+        roughness*=vec2(1.+.20*bridgeNight,1.+.40*bridgeNight);
+        roughness*=vec2(1.+1.6*quayNight,1.+.53*quayNight);
+        mip+=.62*quayNight;
         vec2 kernel=max(texel,roughness*lensScale)*distortion;
         vec3 sharp=mirrorColor(uv,mip);
         vec3 spread=mirrorColor(uv+vec2(0.,kernel.y*1.72),mip+1.22)*.20;
@@ -294,14 +378,44 @@ export function addRiver(scene, renderer) {
         vec3 hillGlints=max(sharp-.76*spread-vec3(.014),vec3(0.));
         light+=hillGlints*mojiWater*(.07+.36*brightCrests)*(.32+.68*reach);
         ripple*=1.-mojiWater*(.29*(1.-reach)+.15*(1.-brightCrests));
+        // Aerial distance integrates many small ripples across each tower light.
+        light=mix(light,spread,.55*bridgeNight*smoothstep(.07,.50,radiance));
+        light=mix(light,spread,.66*quayNight);
+        vec3 hue=light/max(.001,max(light.r,max(light.g,light.b)));
+        light*=mix(vec3(1.),(.88+.48*(quayGrain-.5)*resolved)*sqrt(hue),quayNight);
         vec3 darkWater=mix(vec3(.004,.009,.014),vec3(.018,.029,.044),dusk);
         darkWater=mix(darkWater,vec3(.003,.0055,.010),aerialNight);
+        // Only twilight supplies broad blue fill. At night the open channel
+        // reflects the dark sky between the streaks from the actual fixtures.
+        float channelLight=.87+.14*windPatch+.10*broad+(crest-.5)*(.24+.21*windPatch);
+        darkWater+=bridgeEvening*dusk*vec3(.011,.023,.030)*channelLight;
+        darkWater=mix(darkWater,vec3(.0168,.0176,.0156)*channelLight,bridgeNight);
         float reflectance=mix(.45+.60*fresnel,.24+.74*fresnel,nearBridgeWater);
         reflectance*=1.-aerialNight*.11;
+        reflectance+=bridgeEvening*(.10+.18*facet)*smoothstep(.04,.40,radiance);
+        float lampStreak=smoothstep(.055,.48,radiance);
+        float nightReflectance=mix(.22+.46*fresnel,.33+.07*facet+.10*fresnel,lampStreak);
+        reflectance=mix(reflectance,nightReflectance,bridgeNight);
         vec3 color=darkWater + light*reflectance*ripple*vec3(1.043,.99,.966);
+        if(railNight>.001) {
+          // Blue foreground and green water beyond the shared pier in the registered night view.
+          float beforeBridge=1.-smoothstep(7310.,7480.,positionOnRiver.x);
+          float nearBank=1.-smoothstep(-710.,-475.,positionOnRiver.z);
+          vec3 beyond=mix(vec3(.003,.013,.047),vec3(.002,.038,.042),nearBank);
+          vec3 washColor=mix(beyond,vec3(.006,.035,.126),beforeBridge);
+          color+=railNight*washColor*(.22+.75*broad+.40*windPatch+.48*brightCrests);
+        }
+        if(highwayNight>.001){
+          vec2 sight=-view.xz/max(length(view.xz),.001);
+          float currentPatch=noise2(harbor*vec2(.006,.013)+vec2(3.2,8.1));
+          float textureCrest=smoothstep(.39,.79,.68*cityCrests+.32*windPatch);
+          float fleck=highwayGlints(p,sight,view.y/max(length(view.xz),.001),lateralFootprint,textureCrest);
+          color+=vec3(.33,.112,.018)*fleck*highwayNight*(.22+.93*smoothstep(.23,.75,currentPatch));
+        }
         color+=vec3(.065,.084,.093)*(foam*.53+wash*.44+bowWash*fine*.41);
         float fog=1.-exp(-distanceToEye*.00020);
-        color=mix(color,mix(vec3(.027,.033,.048),vec3(.072,.089,.121),dusk),fog*.71);
+        vec3 waterHaze=mix(vec3(.027,.033,.048),vec3(.072,.089,.121),dusk);
+        color=mix(color,mix(waterHaze,vec3(.025,.024,.024),bridgeNight),fog*.71);
         gl_FragColor = vec4(color,1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

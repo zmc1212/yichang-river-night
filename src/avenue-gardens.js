@@ -9,6 +9,24 @@ export function gardenZ(x,road) {
   return THREE.MathUtils.lerp(walkZ(x)-8,road(x)+17,.43+.15*Math.sin(x*.020));
 }
 
+export function plantLandmarkTrees(parent,park,locations,seed) {
+  const foliage=[], random=randomFrom(seed);
+  for (const [x,z,h] of locations) {
+    cylinder(parent,park.bark,x,h*.29,z,.11,.24,h*.59,9);
+    for (let j=0;j<8;j++) {
+      const angle=j*2.4, reach=h*(.27-.015*j);
+      const tx=x+Math.cos(angle)*reach,tz=z+Math.sin(angle)*reach,ty=h*(.64+.045*j);
+      beam(parent,park.bark,[x,h*.37,z],[tx,ty,tz],.095);
+      for (let k=0;k<17;k++) {
+        const a=k*2.4+random()*.49,b=random()*2-1,r=h*.205*Math.sqrt(1-b*b);
+        foliage.push({pos:[tx+Math.cos(a)*r,ty+b*h*.15,tz+Math.sin(a)*r],scale:[h*.26,h*.25,1],
+          rotation:[random()-.5,a,random()-.5],color:new THREE.Color().setHSL(.22+random()*.05,.25,.65+random()*.16)});
+      }
+    }
+  }
+  instances(parent,new THREE.PlaneGeometry(),park.sprigs,foliage);
+}
+
 export function buildAvenueGardens(shore,mat,mats,lamps,{walkGround,park,road}) {
   const garden=group(shore,'滨江公园林下通勤道、观豚台与友谊林');
   const pavement=mat('林下通行道灰绿透水铺面','#72827b',{surface:'asphalt',side:THREE.DoubleSide});

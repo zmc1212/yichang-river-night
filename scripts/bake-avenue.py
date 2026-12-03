@@ -12,7 +12,7 @@ from pathlib import Path
 import requests
 from shapely import constrained_delaunay_triangles, prepare
 from shapely.geometry import LineString, Point, Polygon, box, shape
-from shapely.ops import linemerge, nearest_points, substring, transform, unary_union
+from shapely.ops import linemerge, nearest_points, polygonize, substring, transform, unary_union
 from shapely.strtree import STRtree
 
 
@@ -25,6 +25,7 @@ HEIGHT_RASTER = (
     "GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0.tif"
 )
 BUILDING_TILE = "https://ndownloader.figshare.com/files/54107237"
+BUILDING_USES = {"garage","garages","shed","warehouse","industrial","commercial","retail","office","apartments","residential"}
 
 
 def elements(name, query):
@@ -94,10 +95,10 @@ def water_polygon(records):
     for rel in records:
         if rel["type"] != "relation":
             continue
-        outer = [LineString(points(m)) for m in rel["members"] if m["role"] == "outer"]
-        shell = linemerge(outer) if len(outer) > 1 else outer[0]
-        holes = [points(m) for m in rel["members"] if m["role"] == "inner" and m["geometry"][0] == m["geometry"][-1]]
-        shapes.append(Polygon(shell.coords, holes).buffer(0))
+        def rings(role):
+            segments = [LineString(points(m)) for m in rel["members"] if m["role"] == role and m.get("geometry")]
+            return unary_union(list(polygonize(segments)))
+        shapes.append(rings("outer").difference(rings("inner")))
     return unary_union(shapes)
 
 
@@ -198,8 +199,10 @@ def neighborhood_heights(centres):
 
 
 def infill_buildings(line,water,known):
-    """Add satellite-mapped footprints behind the main road in the urban reach."""
+    """Retain actual building footprints along the whole route at two levels of detail."""
+    import numpy as np
     import shapefile
+    from runpy import run_path
 
     path = CACHE / "3dglobfp-2318.zip"
     if not path.exists():
@@ -215,34 +218,53 @@ def infill_buildings(line,water,known):
         temporary.replace(path)
     with zipfile.ZipFile(path) as archive:
         name = next(name for name in archive.namelist() if name.endswith(".shp"))
-    coverage = line.buffer(1360).difference(line.buffer(112)).difference(water.buffer(25))
-    coverage = coverage.intersection(box(2650,-3900,9400,-160))
+    city = box(2650,-3900,9400,-160)
+    coverage = line.buffer(1360).difference(line.buffer(88)).difference(water.buffer(25))
     prepare(coverage)
+    with run_path(str(ROOT / "scripts/bake-avenue-cover.py"))["land_cover"]() as cover:
+        classes = np.asarray(cover)
+        dx, dy, _ = cover.tag_v2[33550]
+        _, _, _, west, north, _ = cover.tag_v2[33922]
     index = STRtree(known)
     cells = {}
     with shapefile.Reader(f"{path.as_posix()}/{name}") as buildings:
-        for item in buildings.iterShapeRecords(bbox=(111.285,30.638,111.389,30.729)):
+        for item in buildings.iterShapeRecords(bbox=(111.2495,30.555,111.424,30.749)):
             height = item.record["Height"]
             if not height or height < 6.5:
                 continue
+            w,s,e,n = item.shape.bbox
+            lon,lat = (w+e)/2,(s+n)/2
+            if not coverage.contains(Point(project({"lon":lon,"lat":lat}))):
+                continue
             polygon = transform(lambda lon,lat: project({"lon":lon,"lat":lat}),shape(item.shape)).buffer(0)
-            if polygon.geom_type != "Polygon" or not 130 <= polygon.area <= 3800:
+            if polygon.geom_type != "Polygon" or not 130 <= polygon.area <= 8800:
                 continue
             center = polygon.representative_point()
             if not coverage.contains(center):
                 continue
-            anchor = line.interpolate(line.project(center))
-            if center.y > anchor.y or any(
-                polygon.intersection(known[i]).area > .17 * polygon.area for i in index.query(polygon)
-            ):
+            dense = city.contains(center) and 111.285 <= lon <= 111.389 and 30.638 <= lat <= 30.729
+            if dense:
+                if polygon.area > 3800 or line.distance(center) < 112 or center.y > line.interpolate(line.project(center)).y:
+                    continue
+            else:
+                # Accept new footprints only on land that still reads as built in 2024.
+                col,row = math.floor((lon-west)/dx),math.floor((north-lat)/dy)
+                if not (0 <= row < classes.shape[0] and 0 <= col < classes.shape[1] and classes[row,col] == 7):
+                    continue
+            if any(polygon.intersection(known[i]).area > .17 * polygon.area for i in index.query(polygon)):
                 continue
             outline = [compact(p) for p in list(polygon.simplify(.9).exterior.coords)[:-1]]
             if len(outline) < 3:
                 continue
-            key = (math.floor(center.x/105),math.floor(center.y/105))
+            scale = 105 if dense else 145
+            key = (dense,math.floor(center.x/scale),math.floor(center.y/scale))
             record = [10_000_000_000_000+item.record.oid,round(height,1),outline]
-            cells.setdefault(key,[]).append((polygon.area,record))
-    return [record for cell in cells.values() for _,record in sorted(cell,reverse=True)[:8]]
+            # In the outer reaches retain the forms that contribute most to the skyline.
+            rank = polygon.area if dense else polygon.area**.65 * height**.85
+            if not dense:
+                record.append("satellite")
+            cells.setdefault(key,[]).append((rank,record))
+    return [record for key,cell in cells.items() for _,record in sorted(cell,reverse=True)[:8 if key[0] else 3]]
 
 
 def aerial_context(line, water, avenue_blocks, neighborhood):
@@ -302,7 +324,11 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
                     if poly.area >= 118 and tags["building"] not in ("garage","garages","shed","industrial","warehouse"):
                         centroid = poly.centroid
                         untagged.append((len(blocks),centroid.x,centroid.y,height))
-                blocks.append([id, round(height, 1), outline])
+                block = [id, round(height, 1), outline]
+                use = tags.get("building:use") or tags["building"]
+                if use in BUILDING_USES:
+                    block.append(use)
+                blocks.append(block)
         elif tags.get("highway") in widths and len(coords) >= 2 and not (tags.get("bridge") or tags.get("tunnel")):
             if tags.get("name") in ("沿江大道", "伍临路"):
                 continue
@@ -317,11 +343,38 @@ def aerial_context(line, water, avenue_blocks, neighborhood):
         if typical >= 9:
             # The raster gives the neighborhood scale. Keep the footprint-based estimate in the blend.
             blocks[index][1] = round(.27*fallback + .73*typical,1)
-    infill = infill_buildings(line,water,footprints+[Polygon(outline).buffer(0) for _,_,outline in blocks])
+    infill = infill_buildings(line,water,footprints+[Polygon(block[2]).buffer(0) for block in blocks])
     blocks.extend(infill)
-    ramp_ids = (431940509, 431940511, 723783694, 723783695, 970562944, 1016020434, 1119912867, 1171876567)
+    ramp_ids = (431940509, 431940511, 723783694, 723783695, 970562944, 1016020434, 1171876567)
     ramps = {id: [compact(xy) for xy in LineString(points(features[id])).simplify(.42).coords] for id in ramp_ids}
-    (ROOT / "src/avenue-context.json").write_text(json.dumps({"blocks":blocks,"streets":streets,"zhixiRamps":ramps},
+    # Both surveyed carriageways run through the northern interchange to Xiling Second Road.
+    # Store them in the same cityward direction, beginning just past the last stay tower.
+    joint = LineString(points(features[431940516])).interpolate(1980)
+    approaches = []
+    for ids, reverse in [((431940516,1119912867,442059546),False), ((442059543,431940515),True)]:
+        coords = []
+        for id in ids:
+            path = points(features[id])
+            if reverse:
+                path.reverse()
+            if coords and math.dist(coords[-1],path[0]) > 1:
+                raise ValueError(f"Disconnected Zhixi approach at {id}")
+            coords.extend(path[1:] if coords else path)
+        road = LineString(coords)
+        start = road.project(joint)
+        approaches.append([compact(p) for p in substring(road,start,start+680).simplify(.24).coords])
+    # The opposite bank in the north approach photograph follows Xiba Road.
+    # Keep one surveyed carriageway and the visible end of Fourth Road at its junction.
+    xiba_west = substring(LineString(points(features[473795177])),0,460)
+    xiba_east = substring(LineString(points(features[517890985])),0,345)
+    fourth = LineString(points(features[115977157]))
+    island_roads = [LineString([*reversed(xiba_west.coords),*list(xiba_east.coords)[1:]]),
+                    substring(fourth,fourth.length-130,fourth.length)]
+    island = [[compact(p) for p in road.simplify(.32).coords] for road in island_roads]
+    # The same G50 carriageway continues inland at both ends of the bridge.
+    g50_approaches = [[compact(p) for p in points(features[id])] for id in (553635852,228084728)]
+    (ROOT / "src/avenue-context.json").write_text(json.dumps({"blocks":blocks,"streets":streets,"zhixiRamps":ramps,
+        "zhixiApproaches":approaches,"xibaFront":island,"g50Approaches":g50_approaches},
         ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
     print(f"Aerial context: {len(blocks)} inland footprints ({len(infill)} from 3D-GloBFP) and {len(streets)} mapped road segments")
 
@@ -335,7 +388,12 @@ def main():
     ways = {w["id"]:w for w in [*named,*roads,*spans,*ends]}
     line = corridor(ways)
     waters = elements("riverways", '(way[waterway~"riverbank|river|dam"]'+AREA+';rel[natural=water][water=river]'+AREA+';);out geom;')
-    water = water_polygon(waters)
+    reservoir = elements("gezhouba-reservoir", 'rel(2308784);out geom;')
+    # The upstream pool has a separate reservoir multipolygon. Keep islands and
+    # clip its long upstream reach to the extent used for the public panorama.
+    reservoir_shape = water_polygon(reservoir)
+    upper_pool = reservoir_shape.intersection(line.envelope.buffer(9000))
+    water = water_polygon(waters).union(upper_pool)
     bailin = next(w for w in waters if w["id"] == 145546285)
     creek = LineString(points(bailin))
     middle = elements("zhongnan-detail",'(way[waterway](30.665,111.297,30.687,111.325);way[bridge](30.672,111.302,30.683,111.314);way[natural=water](30.67,111.30,30.69,111.32);way[highway~"^(footway|cycleway|path|steps)$"](30.665,111.298,30.687,111.325);nwr[public_transport=platform](30.665,111.29,30.687,111.325););out geom;')
@@ -351,7 +409,13 @@ def main():
                     (5575,-746),(5660,-748),(5898,-755),(5970,-759)]
     shore_edge = LineString(bank_profile)
     toe_water = Polygon(bank_profile + [(5970,-625),(4240,-535)])
-    floodplain = unary_union([water,creek.buffer(36),canal.buffer(8.7),mouth,toe_water])
+    # Leave room under the surveyed banks. The visible water edge and the two
+    # shelves are built from these same cross sections in avenue-riverside.js.
+    sections = json.loads((ROOT/"src/bailin-banks.json").read_text(encoding="utf-8"))
+    wet = Polygon([(west-3,z) for z,_,_,west,_ in sections] +
+                  [(east+3,z) for z,_,_,_,east in reversed(sections)])
+    mapped_creek = creek.buffer(36).difference(box(11600, sections[0][0], 12400, sections[-1][0]))
+    floodplain = unary_union([water,mapped_creek,wet,canal.buffer(8.7),mouth,toe_water])
     park_paths = {str(k):[compact(p) for p in LineString(points(mapped[k])).simplify(.42).coords]
                   for k in [1464359030,1392915376,1392915377,1392915378,1392915383,
                             1392915384,1392915374,1392915375,1392915370,1392915369]}
@@ -406,8 +470,9 @@ def main():
         except ValueError:
             height=0
         record = [w["id"], round(height,1), [compact(xy) for xy in list(poly.simplify(.8).exterior.coords)[:-1]]]
-        if tags.get("building") == "industrial":
-            record.append("industrial")
+        use = tags.get("building:use") or tags["building"]
+        if use in BUILDING_USES:
+            record.append(use)
         block_data.append(record)
     marks = {str(e["id"]):compact(project(e.get("center", e))) for e in elements("points",
         '(nwr[name~"天然塔|灯塔广场|江豚广场|葛洲坝公园|江豚乐园|杨岔路|王家河公园|至喜长江大桥|伍家岗长江大桥|三峡力量"]'+AREA+';);out center tags;')}
@@ -420,6 +485,13 @@ def main():
     axes["dam"]=[compact(xy) for xy in points(dam)]
     locks=elements("lock-geometry",'way(id:452417462,452419067);out geom;')
     axes["locks"]=[[compact(p) for p in points(w)] for w in locks]
+    # Painted light along three photographed reaches of the existing upstream quay.
+    # The endpoints select the reaches. Every intermediate turn comes from the water boundary.
+    waterfront = reservoir_shape.exterior
+    axes["upperQuays"] = []
+    for a,b in [((-1682,-3446),(-1705,-3407)),((-1700,-3386),(-1753,-3368)),((-1888,-3314),(-1944,-3244))]:
+        part = substring(waterfront,waterfront.project(Point(a)),waterfront.project(Point(b)))
+        axes["upperQuays"].append([compact(p) for p in part.simplify(.3).coords])
     chambers = [LineString(path).buffer(half, cap_style="flat") for path, half in zip(axes["locks"], (17, 9))]
     floodplain = unary_union([floodplain, *chambers])
     junctions=[]

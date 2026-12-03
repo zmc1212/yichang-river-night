@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import data from './avenue.json';
-import {across,avenueSection,fromWater} from './avenue-layout.js';
+import {across,avenueGrade as floor,avenueSection,fromWater} from './avenue-layout.js';
 import {canalGap,reachStart,reachEnd} from './zhongnan-layout.js';
 import {buildPlayground} from './zhongnan-playground.js';
 import {batchStatic,beam,box,cylinder,fixLocalTransforms,grid,group,instances,instancesByCell,lettering,mesh,orb,randomFrom,TAU,texture,tube} from './geometry.js';
 
 const {clamp,lerp}=THREE.MathUtils;
-const floor=9.35;
 const pavingUV={texture:([x,,z])=>[x*.27,z*.27]};
 function path(node,material,points,width,y=floor+.14){
   for(let i=1;i<points.length;i++){

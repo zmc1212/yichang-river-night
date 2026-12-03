@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildSkyline } from './architecture.js';
-import { lightRoadSurface } from './atmosphere.js';
+import { lampHaloMaterial, lightRoadSurface } from './atmosphere.js';
 import { cityShoreLimits } from './avenue-layout.js';
 import { batchStatic, beam, box, cylinder, group, instances, mesh, texture, tube } from './geometry.js';
 import { buildPromenade, lampHalo, riverStairs } from './promenade.js';
@@ -124,6 +124,7 @@ function strip(parent, material, first, last, sample, stride = 8, coordinates) {
 }
 
 function waterfront(parent, mat, roadNight) {
+  const pavilionBankLight={value:0};
   const shore=group(parent,'滨江公园防洪岸线和沿江大道');
   const outside=group(shore,'主城岸线外的近景补面');
   outside.removeFromParent();
@@ -147,9 +148,11 @@ function waterfront(parent, mat, roadNight) {
   const led=mat('步道侧光','#edb777',{emissive:'#ff9f52',emissiveIntensity:2.2});
 
   stone.onBeforeCompile=shader=>{
+    shader.uniforms.roadNight=roadNight;
+    shader.uniforms.pavilionBankLight=pavilionBankLight;
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 revetment;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nrevetment=position;');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 revetment;')
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 revetment;\nuniform float roadNight;\nuniform float pavilionBankLight;')
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         float dry = smoothstep(1.4,4.7,revetment.y+.34*sin(revetment.x*.14));
@@ -170,8 +173,13 @@ function waterfront(parent, mat, roadNight) {
         diffuseColor.rgb *= mix(.47,.95,dry)*mix(.90,1.06,flow);
         vec3 lamp = mix(vec3(.024,.019,.014),vec3(.135,.068,.032),central);
         lamp += vec3(.204,.109,.045)*quay + vec3(.154,.093,.049)*retail + vec3(.044,.077,.106)*glass;
+        float bridgePark=smoothstep(2020.,2200.,revetment.x)*(1.-smoothstep(3090.,3310.,revetment.x));
+        lamp+=roadNight*bridgePark*vec3(.165,.105,.064);
         vec3 response = mix(vec3(.27),vec3(1.3),clamp(diffuseColor.rgb*3.2,0.,1.));
         totalEmissiveRadiance += glow*lamp*(.55+.45*contrast)*response;
+        float oldQuay=smoothstep(-480.,-285.,revetment.x)*(1.-smoothstep(-59.,15.,revetment.x));
+        float slopeLight=exp(-pow((revetment.y-5.3)/2.3,2.))*(.28+.72*exp(-interval*interval*3.));
+        totalEmissiveRadiance+=pavilionBankLight*oldQuay*slopeLight*response*vec3(.68,.033,.018);
       `);
   };
   shoreStrip(gravel,left,max,x=>[[-.7,north(x)+1],[1.6,north(x)-7]]);
@@ -339,6 +347,23 @@ function waterfront(parent, mat, roadNight) {
   instances(shore,new THREE.CylinderGeometry(.72,1,1,8),rail,poles);
   instances(shore,new THREE.BoxGeometry(),rail,balusters);
   instances(shore,new THREE.BoxGeometry(),warm,lamps);
+  // Use the lights already on the upper walk. Their lenses alone fall below
+  // a pixel when viewed across the river from the bridge.
+  const parkLampTint=new THREE.Color('#ffda9f');
+  // The load-test aerial resolves a few brighter pools through the trees. Tie their
+  // observed colour to the nearest existing lamps along the promenade.
+  const observedPools=new Map([
+    [2171.5,['#ffe2ca',1.15]], [2265.5,['#d3e581',1.65]], [2336,['#eaf19d',2.65]],
+    [2359.5,['#d7e689',1.95]], [2406.5,['#fff1b5',1.60]], [2759,['#d6de99',1.55]],
+  ]);
+  const visibleLamps=lamps.filter(({pos:[x]})=>x>=2020&&x<=3310)
+    .map(({pos})=>{
+      const pool=observedPools.get(pos[0]);
+      if(!pool)return {pos,scale:[8.2,6.4,1],color:parkLampTint};
+      const [hue,gain]=pool,spread=Math.sqrt(gain);
+      return {pos,scale:[8.2*spread,6.4*spread,1],color:new THREE.Color(hue).multiplyScalar(gain)};
+    });
+  instances(shore,new THREE.PlaneGeometry(),lampHaloMaterial(roadNight),visibleLamps);
   instances(shore,new THREE.BoxGeometry(),roadLamp,roadHeads);
   instances(shore,new THREE.BoxGeometry(),led,markers);
   instances(shore,glowGeometry,glowMaterial,glowInstances);
@@ -373,11 +398,11 @@ function waterfront(parent, mat, roadNight) {
   });
   return {
     setWaterfrontDusk(dusk){roadLamp.emissiveIntensity=1.55*(1-.91*dusk);},
-    setShoreView(touring){outside.visible=!touring;},
+    setShoreView(touring,flood){outside.visible=!touring;pavilionBankLight.value=flood;},
   };
 }
 
-export async function buildCity(root, mat, maps, checkpoint, roadNight) {
+export async function buildCity(root, mat, maps, checkpoint, roadNight, skyEvening) {
   const centralPark=group(root,'主城精细地形与滨江公园');
   await checkpoint(0,'建立两岸地形');
   const {ground,surface:terrainSurface,setTerrainDusk,mojiLighting}=buildTerrain(centralPark,{left,max,north,south,pathY});
@@ -386,13 +411,13 @@ export async function buildCity(root, mat, maps, checkpoint, roadNight) {
   buildPromenade(centralPark,mat,maps,{left,max,north,park,pathY,bankHeight});
   const setWalkDusk=buildWalkingShore(centralPark,mat,{pathY,road,north,park,bankHeight,walkGround,strip});
   await checkpoint(2,'搭建两岸楼群和窗灯');
-  const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight,walkGround,road});
+  const setSkylineDusk=buildSkyline(root,mat,maps,{north,park,pathY,ground,bankHeight,walkGround,road,skyEvening});
   await checkpoint(3,'布置沿岸林带');
   const breeze=buildVegetation(centralPark,mat,maps,{left,max,south,hill:ground,park,road,pathY,bankHeight,mojiLighting});
-  const setDusk=(dusk,time,mojiColors)=>{
+  const setDusk=(dusk,time,mojiColors,wharfLook)=>{
     setWaterfrontDusk(dusk);
     setTerrainDusk(dusk,time,mojiColors);
-    setSkylineDusk(dusk,time);
+    setSkylineDusk(dusk,time,wharfLook);
     setWalkDusk(dusk);
   };
   return {breeze,setDusk,setShoreView,centralPark,terrainSurface};

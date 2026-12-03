@@ -48,6 +48,7 @@ function cabinGlass(index) {
     ctx.fillRect(w*.49,0,1.7,h);
   });
   return new THREE.MeshStandardMaterial({
+    name:'游轮舱窗 '+index,
     color:'#d4d9d4',map,emissiveMap:map,emissive:warm?'#ffe2b8':'#8fb3c9',
     emissiveIntensity:warm?1.32+(index%3)*.18:.19,
     roughness:.32,metalness:.20,side:THREE.DoubleSide,
@@ -283,4 +284,71 @@ export function buildBoat(parent, mat) {
   }
   batchStatic(boat);
   return boat;
+}
+
+// All three versions use the same hull, deck outlines and seven cabin interiors.
+// Only the lamps and finishes visible in the two photographs differ.
+export function harborVessel(template,look) {
+  const vessel=template.clone(),rail=look==='rail',cool=look==='cyan'||rail,crossing=look==='crossing';
+  const lamps=[],windows=[];
+  vessel.name=crossing?'长江三峡1':cool?'九码头青色舷灯游船':'九码头暖色舷灯游船';
+  vessel.traverse(node=>{
+    if(!node.isMesh)return;
+    const original=node.material,name=original.name;
+    const window=name.startsWith('游轮舱窗 ');
+    const trim=name==='游轮层间冷色轮廓灯'||name==='游轮甲板铜色灯线';
+    const plate=name==='游轮舷板与层间饰条',hull=name==='水线以上喷涂船板',canopy=crossing&&name==='甲板酒红篷布';
+    if(!window&&!trim&&!plate&&!hull&&!canopy)return;
+    const m=node.material=original.clone();
+    if(window) {
+      const dim=original.emissiveIntensity<.5;
+      m.emissive.set(cool?'#80eaff':crossing?'#ffdaa1':'#ffd19e');
+      m.emissiveIntensity=dim?(crossing?.91:.21):cool?3.4:crossing?original.emissiveIntensity*1.12:2.85;
+      windows[Number(name.slice(-1))]=m;
+      // Preserve each original room's curtains and furniture with a different illuminant.
+      m.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+          'totalEmissiveRadiance*=dot(texture2D(emissiveMap,vEmissiveMapUv).rgb,vec3(.45,.45,.10));');
+      };
+    } else if(canopy) {
+      m.color.set('#352a32');m.emissiveIntensity=.017;
+    } else if(hull) {
+      m.color.set(crossing?'#37424b':'#6a858c');
+    } else if(plate) {
+      m.color.set(crossing?'#3a3737':'#87969c');
+      m.emissive.set(cool?'#45cfff':'#ffad61');
+      m.emissiveIntensity=crossing?.035:1.18;
+    } else {
+      m.emissive.set(cool?'#39caff':crossing?'#ffe6b5':'#ffa24e');
+      m.emissiveIntensity=crossing?.44:cool?4.65:3.30;
+    }
+    if(rail) {
+      if(window) { m.emissive.set('#ffd4a6');m.emissiveIntensity*=.63; }
+      if(plate)m.emissiveIntensity=.23;
+      if(trim) { m.emissive.set('#579aff');m.emissiveIntensity=2.35; }
+    }
+    if(!hull)lamps.push([m,m.emissiveIntensity]);
+  });
+  if(crossing) {
+    // The forward upper salon and the red illuminated nameboard are visible above the three decks.
+    const pane=new THREE.PlaneGeometry(.83,.78);
+    for(const side of [-1,1]) {
+      for(let bay=0;bay<7;bay++) {
+        const window=mesh(vessel,pane,windows[bay%3],8.75+bay*.93,10.4,side*2.81);
+        window.rotation.y=side>0?0:Math.PI;
+      }
+    }
+    const sign=lettering(vessel,'长江三峡1',-2.1,11.13,3.50,7.62,1.31,
+      {glow:2.35,backing:'#5b1017',ink:'#fff2cc'});
+    const reverse=sign.clone();
+    reverse.position.z=-3.50;reverse.rotation.y=Math.PI;
+    vessel.add(reverse);
+    lamps.push([sign.material,sign.material.emissiveIntensity]);
+  }
+  let previous;
+  return {vessel,setDusk(dusk){
+    if(previous===dusk)return;
+    for(const [mat,energy] of lamps)mat.emissiveIntensity=energy*(1-.88*dusk);
+    previous=dusk;
+  }};
 }

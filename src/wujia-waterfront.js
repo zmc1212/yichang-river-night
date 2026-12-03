@@ -92,10 +92,14 @@ function terminal(solid,draw,mats,id,grade,portLights) {
   }
   grid(solid,mats.darkRoof,38,15,(u,v)=>roofPoint(u,v,.40),{texture:(_,u,v)=>[u*18,v*4.5]});
   grid(solid,mats.roofSoffit,38,15,(u,v)=>roofPoint(u,v,.012),{texture:(_,u,v)=>[u*31,v*7.7]});
+  const end=riverFace.point(0,0,.27),start=riverFace.point(0,0,0);
+  const lip=u=>{const p=roofPoint(u,0,.14);return [p[0]+end[0]-start[0],p[1],p[2]+end[2]-start[2]];};
   for(const v of [0,1]) {
     for(let i=0;i<30;i++) {
       beam(solid,mats.darkRoof,roofPoint(i/30,v,.223),roofPoint((i+1)/30,v,.223),.47,.33);
-      beam(solid,portLights.low,roofPoint(i/30,v,.043),roofPoint((i+1)/30,v,.043),.047,.066);
+      if(main&&v===0) {
+        beam(solid,portLights.blueEave,lip(i/30),lip((i+1)/30),.61,.27);
+      } else beam(solid,portLights.low,roofPoint(i/30,v,.043),roofPoint((i+1)/30,v,.043),.047,.066);
     }
   }
   for(const u of [0,1]) for(let i=0;i<12;i++) {
@@ -142,7 +146,7 @@ function clockTower(solid,draw,mats,portLights,grade) {
       facadeSign(draw,face,'三\n峡\n游\n客\n中\n心',center,grade+5.35,2.55,21.25,'#d9f8ff',.262);
       draw.panel(face,clockFace,center-1.49,grade+29.00,center+1.49,grade+31.98,.271,[1,0,0,1]);
     } else {
-      draw.panel(face,mats.towerWash,.04,grade+2.02,face.length-.04,grade+height-.75,.06,[0,0,1,1]);
+      draw.panel(face,face.riverFacing?mats.towerBlue:mats.towerWash,.04,grade+2.02,face.length-.04,grade+height-.75,.06,[0,0,1,1]);
       for(let floor=0;floor<4;floor++) {
         const y=grade+21.31+floor*3.15;
         draw.band(face,mats.frame,center-1.12,y,center+1.12,y+.49,-.028,.111);
@@ -150,7 +154,8 @@ function clockTower(solid,draw,mats,portLights,grade) {
     }
     for(const u of [.13,face.length-.21]) {
       draw.band(face,mats.frame,u,grade+2.06,u+.093,grade+height-.13,.018,.241);
-      draw.panel(face,index===1?portLights.amber:portLights.purple,u+.032,grade+2.07,u+.068,grade+height-.57,.249);
+      const lamp=face.riverFacing?portLights.clockBlue:index===1?portLights.amber:portLights.purple;
+      draw.panel(face,lamp,u+.017,grade+2.07,u+(face.riverFacing?.19:.068),grade+height-.57,.249);
     }
     draw.band(face,mats.darkRoof,0,grade+height-.68,face.length,grade+height+.22,-.046,.29);
   }
@@ -358,6 +363,7 @@ export function buildNineWharf(parent,mat,shared,context) {
   });
   const clockFaceWash=wash('#282e39','#3f474b','#ce8749');
   const clockReturnWash=wash('#363344','#74618f','#ae704b');
+  const clockRiverWash=wash('#19425b','#31a6bf','#59b9c0');
   const mats={
     terminalConcrete:mat('三峡游客中心桥台石材','#877f6f',{surface:'concrete'}),
     terminalGlass:glass,
@@ -371,6 +377,7 @@ export function buildNineWharf(parent,mat,shared,context) {
     towerStone:mat('九码头钟楼板缝石材','#767168',{surface:'concrete',roughness:.87}),
     clockPanel:light('钟楼临街深底及暖光','#aea2a0','#fff4e6',.89,{map:clockFaceWash,emissiveMap:clockFaceWash}),
     towerWash:light('钟楼转角淡紫及底部暖光','#b1a5a6','#f8ecff',.92,{map:clockReturnWash,emissiveMap:clockReturnWash}),
+    towerBlue:light('钟楼临江墙面青色洗墙灯','#638088','#74dfff',1.58,{map:clockRiverWash,emissiveMap:clockRiverWash}),
     pierPost:mat('九码头临水栏杆','#5a605d',{metalness:.32}),
     hull:mat('码头浮趸吃水漆','#314b57',{roughness:.69}),
     tread:mat('港站广场和踏步磨面花岗岩','#938c7d',{surface:'pavers',roughness:.87,side:THREE.DoubleSide}),
@@ -382,6 +389,8 @@ export function buildNineWharf(parent,mat,shared,context) {
   mats.rail=mats.frame;
   const lamps={
     amber:light('港站檐口与坡道暖光','#dcae77','#ffce84',2.26),
+    blueEave:light('游客中心临江檐口青蓝灯','#457a9e','#36baff',3.95),
+    clockBlue:light('九码头钟楼临江青色灯','#4c9aab','#37dcff',2.75),
     cabinWarm:light('九码头舱窗暖光','#b8aa92','#efcda6',.76),
     cabinCool:light('九码头舱窗冷光','#a1b1b7','#e4e9e9',.58),
     purple:light('九码头钟楼边灯','#8d688f','#ba88be',.96),

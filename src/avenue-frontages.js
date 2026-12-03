@@ -1,11 +1,14 @@
+import { AdditiveBlending, MathUtils, MeshBasicMaterial } from 'three';
 import { facadeMesh, outwardOutline, walls } from './facade-geometry.js';
 import { footprintTop, randomFrom, texture } from './geometry.js';
 import { facadeSign } from './wujia-waterfront.js';
+import { avenueGrade } from './avenue-layout.js';
 
 const fujiang={height:158.7,podium:13.6,head:5.3,floors:37,pitch:3.15,panes:3,fin:.34,glass:'teal',stone:'plinth',
   crownSlots:true,ribs:'silver',occupancy:.11};
+const fujiangTowerId=1391849039,fujiangPodiumId=1391849038;
 const riverOffices=new Map([
-  [1391849039,fujiang],
+  [fujiangTowerId,fujiang],
   [1070102859,{height:96,podium:17.8,head:3.3,floors:24,pitch:2.36,panes:2,fin:.19,glass:'pale',stone:'ivory',
     ribs:'silver',endStone:2.0,roofSign:'华夏银行',occupancy:.18}],
   [1391849059,{height:90,podium:8.4,head:.45,floors:23,pitch:8.55,panes:6,fin:1.36,glass:'teal',stone:'metal',
@@ -78,6 +81,14 @@ function towerFace(draw,face,mats,spec,levels,roof,rng) {
       draw.panel(face,mats.silver,x,roof-1.67,Math.min(x+.043,length-end),roof-.33,.12);
     }
     draw.band(face,mats.silver,0,roof-.33,length,roof,-.08,.19);
+    if(face.riverFacing) {
+      // Project the strips continuously across the surveyed curved frontage.
+      const u=along=>{
+        const [x,,z]=face.point(along,0,0);
+        return ((x-4547.6)*.84-(z+844.8)*.54)/75.5;
+      };
+      draw.panel(face,mats.media,0,bottom,length,roof,.42,[u(0),0,u(length),1]);
+    }
   } else if(spec.roofSign) {
     draw.band(face,mats.ivory,0,cap,length,roof,-.12,.17);
     draw.panel(face,mats.reveal,end,cap+.24,length-end,roof-.18,.26);
@@ -116,15 +127,28 @@ function podiumFace(draw,face,mats,spec,base) {
   }
 }
 
-function officeTower(parent,outline,grade,spec,id,mats) {
+function officePodium(parent,drawer,plan,ground,grade,spec,mats,exposedRoof) {
+  for(const face of walls(plan)) {
+    if(face.length<.35)continue;
+    if(ground<grade)drawer.panel(face,mats[spec.stone],0,ground,face.length,grade,-.15);
+    podiumFace(drawer,face,mats,spec,grade);
+  }
+  if(exposedRoof)footprintTop(parent,plan,grade+spec.podium,mats.roof);
+}
+
+function officeTower(parent,outline,ground,spec,id,mats,podiumOutline=outline) {
   const plan=outwardOutline(outline), drawer=facadeMesh(parent);
+  // The entrance opens onto the level avenue forecourt. The coarse terrain
+  // cell at the tower also contains the canal bed several metres below it.
+  const grade=spec===fujiang?avenueGrade:ground;
   const roof=grade+spec.height;
   const podium=grade+spec.podium;
   const upperGlass=spec===fujiang||spec.roofSign?roof-spec.head:roof-.12;
   const levels=floorHeights(spec,podium,upperGlass);
+  const terrace=podiumOutline!==outline;
+  officePodium(parent,drawer,terrace?outwardOutline(podiumOutline):plan,ground,grade,spec,mats,terrace);
   for(const [index,face] of walls(plan).entries()) {
     if(face.length<.35)continue;
-    podiumFace(drawer,face,mats,spec,grade);
     towerFace(drawer,face,mats,spec,levels,roof,randomFrom(id+index*73));
   }
   footprintTop(parent,plan,roof-.06,mats.roof);
@@ -168,9 +192,14 @@ function langqiaoHouse(parent,outline,base,height,id,mats) {
   draw.flush();
 }
 
-export function avenueFrontages(mat) {
+export function avenueFrontages(mat,records) {
+  // The panorama shows one three-storey podium. OSM supplies its outer ring
+  // and the inset tower as two building ways sharing the river-facing edge.
+  const podiumOutline=records.find(([id])=>id===fujiangPodiumId)?.[2];
+  const hasFujiangTower=podiumOutline&&records.some(([id])=>id===fujiangTowerId);
   const illuminated=[];
   const stripLevel=1.45, crownLevel=1.65;
+  let night=1;
   const light=(name,color,emissive,strength,options={})=>{
     const material=mat(name,color,{...options,emissive,emissiveIntensity:strength});
     illuminated.push([material,strength]);
@@ -186,6 +215,19 @@ export function avenueFrontages(mat) {
     ctx.fillStyle='#ece4ce';ctx.fillRect(w*.14,h*.19,w*.54,h*.044);
     ctx.fillStyle='#717670';ctx.fillRect(w*.78,0,w*.22,h);
   });
+  const broadcast=()=>texture(1024,256,(ctx,w,h)=>{
+    ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+    // Only the red field and the lit golden areas visible behind the crane in
+    // the night photograph are resolved on these narrow LED strips.
+    const patches=[[.23,.08,.085,.09],[.34,.36,.055,.075],[.34,.58,.056,.064],[.23,.77,.050,.060]];
+    for (let col=0;col<88;col++) for (let row=0;row<h;row+=2) {
+      const u=(col+.5)/88,v=row/h;
+      const gold=Math.max(...patches.map(([x,y,rx,ry])=>Math.exp(-(((u-x)/rx)**2+((v-y)/ry)**2))));
+      const energy=(.78+.22*Math.cos(col*1.71)**2)*(1-.26*v);
+      ctx.fillStyle=`rgb(${Math.round((237+18*gold)*energy)},${Math.round((18+196*gold)*energy)},${Math.round((29+55*gold)*energy)})`;
+      ctx.fillRect(u*w,row,4.8,2);
+    }
+  });
   const mats={
     teal:tint('福江与金悦府蓝绿幕墙',[['#365d69','#769cac'],['#36545e','#58788a'],['#427380','#6a9cb0']]),
     pale:tint('首信财富浅蓝幕墙',[['#496c80','#7db2cc'],['#345773','#668fae'],['#567887','#91b9d5']]),
@@ -196,6 +238,8 @@ export function avenueFrontages(mat) {
     entryLight:light('中南路入口下照','#d7c9ae','#ffd6a8',1.37),
     fujiangStrip:mat('福江幕墙细竖灯','#8a8f8f',{emissive:'#ffe7ca',emissiveIntensity:stripLevel}),
     fujiangCrown:mat('福江屋顶双排窗灯','#716359',{emissive:'#ffc581',emissiveIntensity:crownLevel}),
+    media:new MeshBasicMaterial({name:'福江铭座红金媒体灯',transparent:true,
+      blending:AdditiveBlending,depthWrite:false}),
     silver:mat('福江幕墙银灰竖梃','#9ca9af',{metalness:.36,roughness:.45}),
     reveal:mat('玻璃板深灰分缝','#445660',{metalness:.32,roughness:.54}),
     metal:mat('金悦府及九州方园深灰竖框','#394650',{metalness:.33,roughness:.47}),
@@ -208,16 +252,30 @@ export function avenueFrontages(mat) {
   };
   return {
     build(parent,id,outline,base,height){
+      if(id===fujiangPodiumId) {
+        if(!hasFujiangTower) {
+          const drawer=facadeMesh(parent);
+          officePodium(parent,drawer,outwardOutline(outline),base,avenueGrade,fujiang,mats,true);
+          drawer.flush();
+        }
+        return true;
+      }
       const office=riverOffices.get(id);
-      if(office)officeTower(parent,outline,base,office,id,mats);
+      if(office===fujiang&&!mats.media.map)mats.media.map=broadcast();
+      if(office)officeTower(parent,outline,base,office,id,mats,office===fujiang?podiumOutline:outline);
       else if(langqiao.has(id))langqiaoHouse(parent,outline,base,height,id,mats);
       else return false;
       return true;
     },
     setDusk(dusk){
+      night=1-dusk;
       for(const [mat,strength] of illuminated)mat.emissiveIntensity=strength*(1-.85*dusk);
-      mats.fujiangStrip.emissiveIntensity=stripLevel*(1-dusk);
-      mats.fujiangCrown.emissiveIntensity=crownLevel*(1-dusk);
+    },
+    setTime(time){
+      const show=MathUtils.smoothstep(.5+.5*Math.cos(time*.088),.18,.76);
+      mats.media.opacity=night*show;
+      mats.fujiangStrip.emissiveIntensity=stripLevel*night*(1-show*.96);
+      mats.fujiangCrown.emissiveIntensity=crownLevel*night*(1-show*.80);
     },
   };
 }

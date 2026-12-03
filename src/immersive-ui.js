@@ -8,7 +8,7 @@ export function createImmersiveUI(stage, {home, recording}) {
   const sceneClose=stage.querySelector('#scene-viewpoint-close');
   const pressedPointers=new Set();
   let ready=false, timer, touch;
-  let homeMenuOpen=true, sceneMenuOpen=false;
+  let homeMenuOpen=!matchMedia('(max-width: 700px)').matches, sceneMenuOpen=false;
 
   function updateMenu() {
     const open=home?homeMenuOpen:sceneMenuOpen;

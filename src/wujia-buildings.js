@@ -126,7 +126,7 @@ export function buildWujia(parent,mat,shared,context) {
   };
   const glass=(name,tint,emissive,intensity=.16)=>glow(name,tint,emissive,intensity,
     {roughness:.34,metalness:.29,envMapIntensity:.8});
-  const glazing=wujiaGlazing(glow,skyPhoto,buildWujiaHorizon(ground,grade));
+  const glazing=wujiaGlazing(glow,skyPhoto,buildWujiaHorizon(ground,grade),context.skyEvening);
   const materials={
     officeGlass:glass('万达深灰幕墙','#304751','#668795',.12),
     officeReturn:glass('万达幕墙阴面','#23333c','#507186',.08),
@@ -135,6 +135,7 @@ export function buildWujia(parent,mat,shared,context) {
     officeStone:glow('万达塔楼浅米灰竖向石材','#c0b9ae','#d0c5b4',.105,{roughness:.69,surface:'concrete'}),
     officeCrownWash:corniceWash('万达格栅内侧暖白光','#efcd9a',.84,retailDusk),
     hotelWash:corniceWash('皇冠假日石窗套暖光','#ffae69',1.80,retailDusk),
+    hotelCrown:glow('皇冠假日楼顶浅紫灯檐','#aaa0ab','#efc0ff',1.85),
     officeEdge:glow('万达银灰收边','#828f95','#aab7bd',.20,{metalness:.39,roughness:.47}),
     wandaEdgeLight:glow('万达临江立面收边灯','#b0aca1','#efdbb8',.87),
     wandaEdgeMuted:glow('万达立面银灰收边的弱光','#95918b','#ece1d0',.32),
@@ -154,7 +155,7 @@ export function buildWujia(parent,mat,shared,context) {
     ventBlade:glow('国际广场设备层百叶横片','#3b4853','#6f8da0',.16,{metalness:.38,roughness:.62}),
     ifcLobby:glow('国际广场塔楼门厅玻璃','#8499a6','#e0e8f1',1.18,{map:shared.rooms.map,emissiveMap:shared.rooms.map}),
     ifcEdge:glow('国际广场冰蓝线光','#78a0b8','#7dcdf7',1.95),
-    ifcCrown:glow('国际广场楼冠银白灯','#95b0ba','#ccdce1',1.21),
+    ifcCrown:glow('国际广场住宅楼冠淡紫竖灯','#a896ac','#d4a0ff',2.65),
     crownGlass:glass('塔楼楼冠深色玻璃','#253845','#546c7d',.11),
     crownShadow:mat('楼冠内层阴影','#202a30',{metalness:.24,roughness:.65}),
     ifcPodium:glow('国际广场退台裙房铝板','#586b77','#688eab',.13,{surface:'concrete'}),
@@ -168,10 +169,14 @@ export function buildWujia(parent,mat,shared,context) {
     wharfGlass:glass('九码头后排住宅烟蓝玻璃','#222e3b','#557589',.105),
     wharfWall:glow('九码头后排住宅灰蓝面砖','#67747d','#9aa9af',.095,{surface:'concrete'}),
     wharfSlab:glow('九码头后排住宅浅灰楼板','#aaa7a1','#bec8cd',.14,{surface:'concrete'}),
-    wharfAmber:glow('九码头住宅沿楼板金色檐灯','#bc8c59','#ffbd69',2.80),
-    wharfIndigo:glow('九码头住宅上层蓝紫灯带','#595c95','#868af8',1.60),
+    wharfAmber:glow('九码头住宅沿楼板金色檐灯','#c57835','#ff993d',3.65),
+    wharfIndigo:glow('九码头住宅上层钴蓝灯带','#334c82','#2850ee',2.38),
+    wharfCrownGlass:glass('九码头住宅上层蓝光玻璃','#192b45','#0d2d87',1.02),
+    wharfCrownWindow:glow('九码头住宅上层蓝光亮窗','#344c6f','#417eff',1.66,
+      {map:shared.rooms.map,emissiveMap:shared.rooms.map}),
     twinGrille:glow('国际广场住宅山墙金属竖框','#42515b','#768c97',.14,{metalness:.3,roughness:.49}),
-    twinTrace:glow('国际广场住宅阳台灯','#93a5aa','#83cbf5',2.05),
+    twinGlass:glass('国际广场住宅临江阳台玻璃','#242941','#3436a0',.58),
+    twinTrace:glow('国际广场住宅阳台紫色檐灯','#61578e','#7971ff',3.12),
     aluminum:mat('北岸商住银灰包边','#7d898e',{metalness:.34,roughness:.49}),
     storeRed:glow('万达裙房铜红覆板','#915045','#bc6a50',.12,{surface:'concrete'}),
     storeBlue:glow('万达裙房蓝灰覆板','#394e60','#53748a',.11,{metalness:.21,roughness:.58}),
@@ -182,10 +187,10 @@ export function buildWujia(parent,mat,shared,context) {
     roof:mat('北岸屋面灰色铺面','#525b64',{surface:'concrete',roughness:.88}),
     equipment:mat('北岸屋面空调机组','#42494d',{metalness:.36,roughness:.70}),
   };
-  for(const material of [materials.storeStone,materials.storeRed,materials.storeBlue])lightPodiumWall(material,retailDusk,grade);
-
   marketPodium(buildings,draw,shared,materials,517890989,grade,19.3);
-  buildWandaPodium(buildings,draw,materials,mat,glow,grade,road);
+  const frontage=buildWandaPodium(buildings,draw,materials,mat,glow,grade,road);
+  for(const material of [...frontage,materials.storeStone,materials.storeRed,materials.storeBlue])
+    lightPodiumWall(material,retailDusk,grade);
   marketPodium(buildings,draw,shared,materials,1002203063,grade,9.9);
   marketPodium(buildings,draw,shared,materials,1013100017,grade,15.3,true);
   marketPodium(buildings,draw,shared,materials,1551918390,grade,9.8);
@@ -196,10 +201,14 @@ export function buildWujia(parent,mat,shared,context) {
   batchStatic(buildings);
   const setStreetDusk=buildWujiaStreet(city,mat,context);
   const setPierDusk=buildNineWharf(city,mat,shared,context);
-  return (dusk,time)=>{
+  return (dusk,time,wharfLook)=>{
     for(const [material,strength] of lit) material.emissiveIntensity=strength*(1-.84*dusk);
+    materials.hotelCrown.emissiveIntensity*=1-.85*wharfLook;
+    materials.twinTrace.emissiveIntensity*=1-.88*wharfLook;
+    materials.twinGlass.emissiveIntensity*=1-.77*wharfLook;
+    materials.ifcCrown.emissiveIntensity*=1-.64*wharfLook;
     retailDusk.value=dusk;
-    glazing.update(dusk,time);
+    glazing.update(dusk,time,wharfLook);
     setStreetDusk(dusk);
     setPierDusk(dusk);
   };

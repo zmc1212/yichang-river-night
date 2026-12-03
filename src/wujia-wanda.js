@@ -212,4 +212,5 @@ export function buildWandaPodium(solid,draw,mats,mat,glow,grade,road) {
   }
   footprintTop(solid,plan,top-.10,mats.roof);
   forecourt(solid,mat,grade,road);
+  return [mats.wandaStone,mats.wandaTerracotta];
 }

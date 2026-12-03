@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { boatPose } from './boat.js';
 import { north, park, pathY, walkGround } from './city.js';
 import { walkStation, walkStops, walkX, walkZ } from './walk-layout.js';
-import data from './map.json';
+import {bridgePoint,yilingPierDetail} from './bridge-layout.js';
+export {homeBridgeView} from './bridge-layout.js';
 
 export const stops = [
   {title:'镇江阁', sub:'从江面看四层金檐，点「阁灯」近看楼体光影。', mark:0, boatX:-62, channel:.026},
@@ -97,13 +98,15 @@ export function waterfrontWalkView(distance,aspect) {
   return {...aim(eye,target.toArray(),lerp(56,stop.fov??60,scenic)),near:.13,fogDensity:.00038};
 }
 
-function bridgePoint(along,y,across) {
-  const [[x,z],yaw]=data.bridge;
-  return [x+Math.cos(yaw)*along+Math.sin(yaw)*across,y,z-Math.sin(yaw)*along+Math.cos(yaw)*across];
+
+export function detailView(detail,aspect) {
+  const wide=THREE.MathUtils.smoothstep(aspect,.48,1.70);
+  return {eye:detail.eye,target:detail.look,horizontalFov:lerp(detail.narrowWidth??detail.width,detail.width,wide),
+    near:.13,fogDensity:.00038,yilingRiver:detail.yilingRiver??0};
 }
 
-export function pierView() {
-  return aim(bridgePoint(41,12,-53),bridgePoint(0,14.6,0),55);
+export function pierView(aspect) {
+  return detailView(yilingPierDetail,aspect);
 }
 
 export function pavilionView(aspect) {

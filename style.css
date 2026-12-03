@@ -177,7 +177,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .location .location-pin { width: 19px; height: 21px; color: var(--gold); stroke-width: 2; }
 .location strong { font: 600 19px/1.18 var(--serif); letter-spacing: .06em; }
 .location p { margin: 4px 0 0; font-size: 12px; color: #e0e6e4; line-height: 1.4; }
-#stage[data-page="home"] .location { top: auto; left: max(19px,1.5vw); bottom: 20.8%; padding: 8px 13px; }
+#stage[data-page="home"] .location { top: auto; left: max(19px,1.5vw); bottom: 28%; padding: 8px 13px; }
 #stage[data-page="home"] .location p { display: none; }
 #stage[data-page="scene"] .location:not(.has-controls) { display: none; }
 .moji-colors, .bank-selector { display: flex; align-items: center; gap: 5px; margin-top: 8px; }
@@ -194,6 +194,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 .moji-colors [data-moji-color="ice"] { --swatch: #7dbbdf; }
 .moji-colors [data-moji-color="ember"] { --swatch: #f29a74; }
 .location .walk-link { margin-top: 8px; }
+#stay-tower { margin-inline-start: 5px; color: var(--paper); font-family: inherit; color-scheme: dark; }
+#stay-tower option { background: #14242c; }
 #avenue-views:not([hidden]) { display: inline-flex; }
 #avenue-views:not([hidden]) + #reach-link { margin-inline-start: 5px; }
 
@@ -258,6 +260,9 @@ input[type="range"] { accent-color: var(--gold); cursor: pointer; touch-action: 
 .route-head { display: flex; align-items: center; gap: 12px; min-height: 22px; }
 .route-title { color: var(--gold); font-size: 14px; }
 .route-hint { color: var(--muted); font-size: 12px; }
+.aerial-route .route-hint { display: none; }
+.flight-play { display: inline-flex; gap: 4px; align-items: center; color: var(--gold); border: 1px solid var(--edge); border-radius: 4px; font-size: 12px; min-height: 30px; padding: 3px 8px; white-space: nowrap; }
+.flight-play .icon { width: 13px; height: 13px; }
 .km { margin-inline-start: auto; color: #e0e8e8; font-size: 12px; font-variant-numeric: tabular-nums; }
 #walk-progress { display: block; width: 100%; margin: 3px 0; height: 15px; }
 .walk-stops button { padding-inline: 5px; font-size: 12px; }
@@ -376,15 +381,19 @@ input[type="range"] { accent-color: var(--gold); cursor: pointer; touch-action: 
   .location { top: 102px; padding: 5px 9px; }
   .location strong { font-size: 17px; }
   .location p { display: none; }
+  .location .tower-note { display: block; }
   #stage[data-page="home"] .location { bottom: calc(var(--dock-bottom) + 97px); left: var(--edge-x); }
   .bank-selector button, .moji-colors button, .location .walk-link { min-height: 42px; }
   .walk-dock { position: relative; grid-template-columns: minmax(0,1fr); padding: 8px; gap: 5px; }
   .walk-dock .route-head { padding-inline-end: 76px; }
+  .aerial-route .route-head { gap: 6px; }
+  .flight-play { min-height: 32px; padding-inline: 4px; font-size: 11px; }
   .route-title { font-size: 12px; }
   .route-hint { display: none; }
   .km { font-size: 10px; }
   .walk-stops { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); }
   .short-reach .walk-stops { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .full-avenue .walk-stops { grid-template-columns: repeat(7,minmax(0,1fr)); }
   .walk-stops button { min-height: 34px; padding: 3px; font-size: clamp(10px,2.9vw,12px); }
   #leave-walk { position: absolute; top: 5px; right: 7px; min-height: 29px; padding: 3px 7px; font-size: 11px; }
   .movement { bottom: calc(var(--dock-bottom) + 164px); }

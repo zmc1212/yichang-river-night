@@ -3,6 +3,7 @@ import { roomUV } from './facade-materials.js';
 import { batchStatic, box, footprintTop, group, randomFrom } from './geometry.js';
 import { buildInternationalHotel } from './international-hotel.js';
 import { buildOldCityFacade, oldCityMaterials, replacesOldCityFootprint } from './old-city.js';
+import { windowColorGLSL } from './skyline-lights.js';
 import map from './map.json';
 
 const hotelPodium=1077196996, hotelTower=1077196997;
@@ -61,6 +62,8 @@ function streetFacade(solid,draw,shared,mats,outline,base,style,floors,id) {
   const body=offices?shared.blueGrey:homes?mats.housing[theme]:mats.masonry[theme];
   const trim=theme%3===0?shared.sandstone:shared.concrete;
   const pitch=offices?2.82:homes?3.48:3.03;
+  const [x,z]=planCenter(outline);
+  const bridgeDistrict=x>1500&&x<3270;
   for(const [edge,face] of walls(outwardOutline(outline)).entries()) {
     const length=face.length;
     draw.panel(face,body,0,base-.24,length,top,-.71);
@@ -71,6 +74,9 @@ function streetFacade(solid,draw,shared,mats,outline,base,style,floors,id) {
     }
     const random=randomFrom(id+edge*3751);
     const columns=Math.max(1,Math.round(length/pitch)), unit=length/columns;
+    const lightRandom=randomFrom(Math.imul(id,48757)+edge*521);
+    const wingTone=lightRandom();
+    const stackTones=Array.from({length:Math.ceil(columns/2)},()=>.19*wingTone+.81*lightRandom());
     if(face.riverFacing||length>16) {
       const stores=Math.max(1,Math.round(length/4.9));
       for(let i=0;i<stores;i++) retail(draw,face,shared,mats,body,i*length/stores,length/stores,base,base+podium,random);
@@ -93,7 +99,12 @@ function streetFacade(solid,draw,shared,mats,outline,base,style,floors,id) {
         draw.panel(face,body,x,lower,left,upper);
         draw.panel(face,body,right,lower,x+unit,upper);
         draw.reveal(face,shared.recess,left,lower,right,upper,-reveal,.018);
-        draw.panel(face,on?shared.rooms:shared.unlit,left+.08,lower+.08,right-.08,upper-.10,-reveal+.008,roomUV(room));
+        let pane=on?shared.rooms:shared.unlit;
+        if(on&&bridgeDistrict) {
+          const tone=stackTones[Math.floor(column/2)]+((room%4)-1.5)*.063;
+          if(tone>.26)pane=tone>.71?mats.coolRooms:mats.neutralRooms;
+        }
+        draw.panel(face,pane,left+.08,lower+.08,right-.08,upper-.10,-reveal+.008,roomUV(room));
         draw.panel(face,shared.metal,center-.036,lower,center+.038,upper,-reveal+.026);
         if(balcony) {
           draw.band(face,trim,x+.09,y+.02,x+unit-.08,y+.19,-.49,.69,shared.recess);
@@ -105,25 +116,39 @@ function streetFacade(solid,draw,shared,mats,outline,base,style,floors,id) {
     }
   }
   footprintTop(solid,outline,top+.035,shared.roof);
-  const [x,z]=planCenter(outline);
   const extent=Math.min(...walls(outwardOutline(outline)).filter(face=>face.length>3).map(face=>face.length));
   if(extent>4) {
     const support=Math.min(extent*.39,8.2);
     box(solid,body,x,top+1.03,z,support*1.18,2.06,support*.86);
     box(solid,shared.roof,x,top+2.12,z,support*1.24,.17,support*.91);
   }
+  return top;
 }
 
-export function buildWalkBuildings(parent,mat,shared,ground) {
+export function buildWalkBuildings(parent,mat,shared,ground,{mappedFacades,windowNight}) {
   const solid=group(parent,'滨江步行沿线首排建筑');
   const districts=new Map();
   const stone=(label,color)=>mat(label,color,{surface:'concrete',roughness:.77});
   const palette=(name,colors)=>colors.map((color,i)=>stone(`${name} ${i+1}`,color));
   const historic=oldCityMaterials(mat,shared);
+  function roomsAt(name,temperature) {
+    const surface=shared.rooms.clone();
+    surface.name=name;
+    surface.onBeforeCompile=shader=>{
+      shader.uniforms.windowTemperature={value:temperature};
+      shader.uniforms.windowNight=windowNight;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>',
+        '#include <common>\nuniform float windowNight, windowTemperature;\n'+windowColorGLSL)
+        .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+          totalEmissiveRadiance=northBankWindow(totalEmissiveRadiance,windowTemperature,windowNight);`);
+    };
+    return surface;
+  }
   const mats={
     housing:palette('滨江首排住宅外墙',['#bab3a0','#b0a394','#a9afb0','#a18d80']),
     masonry:palette('沿江中低层外墙',['#aba091','#c3b69e','#8f9290','#9e8877']),
     shopWindows:shared.rooms.clone(),
+    neutralRooms:roomsAt('沿江住宅灰白窗灯',.54),coolRooms:roomsAt('沿江住宅冷白窗灯',.92),
     shopFronts:palette('底商雨檐',['#504843','#3f4a50','#705949','#49524a']),
     shopLight:mat('临街店铺灯槽','#bfb098',{emissive:'#e3ba86',emissiveIntensity:.70}),
   };
@@ -137,7 +162,10 @@ export function buildWalkBuildings(parent,mat,shared,ground) {
     const draw=districts.get(district);
     const base=Math.max(9.24,ground(x,z)+.035);
     if(oldCity) buildOldCityFacade(solid,draw,shared,historic,outline,base,id);
-    else streetFacade(solid,draw,shared,mats,outline,base,...profile,id);
+    else {
+      const top=streetFacade(solid,draw,shared,mats,outline,base,...profile,id);
+      mappedFacades.set(id,{outline,base,top});
+    }
   }
   const podium=map.buildings.find(([, , ,id])=>id===hotelPodium)[0];
   const [x,z]=planCenter(podium);
@@ -146,6 +174,7 @@ export function buildWalkBuildings(parent,mat,shared,ground) {
   for(const draw of districts.values()) draw.flush();
   return dusk=>{
     setHotelDusk(dusk);
+    mats.neutralRooms.emissiveIntensity=mats.coolRooms.emissiveIntensity=shared.rooms.emissiveIntensity;
     historic.rooms.emissiveIntensity=.48*(1-.88*dusk);
     historic.downlight.emissiveIntensity=1.04*(1-.91*dusk);
     for(const wall of historic.masonry) wall.emissiveIntensity=.21*(1-.91*dusk);

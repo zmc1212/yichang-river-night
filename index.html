@@ -7,7 +7,7 @@
   <meta name="description" content="从镇江阁走到夷陵长江大桥，搭一班可以自己选机位的宜昌长江夜游。">
   <title>宜昌 · 长江夜航</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -76,7 +76,7 @@
           <button type="button" data-viewpoint="pavilion"><img src="assets/ui/pavilion.webp" width="352" height="160" alt=""><span>镇江阁灯光</span></button>
           <button type="button" data-viewpoint="banks"><img src="assets/ui/banks.webp" width="352" height="160" alt=""><span>江心两岸</span></button>
           <button type="button" data-viewpoint="moji"><img src="assets/ui/moji.webp" width="352" height="160" alt=""><span>磨基山</span></button>
-          <button type="button" data-viewpoint="pier"><img src="assets/ui/pier.webp" width="352" height="160" alt=""><span>夷陵桥墩</span></button>
+          <button type="button" data-viewpoint="pier"><img src="assets/ui/pier.webp?v=2" width="352" height="160" alt=""><span>夷陵桥墩</span></button>
           <button type="button" data-viewpoint="north"><img src="assets/ui/north.webp" width="352" height="160" alt=""><span>江北主城</span></button>
           <button type="button" data-viewpoint="south"><img src="assets/ui/south.webp" width="352" height="160" alt=""><span>点军南岸</span></button>
         </div>
@@ -87,9 +87,20 @@
     <div class="location">
       <svg class="icon location-pin" aria-hidden="true"><use href="#icon-pin"/></svg>
       <div>
-        <div aria-live="polite"><strong id="place">镇江阁</strong><p id="place-note">从江面看四层飞檐和沿江灯火。</p></div>
+        <div aria-live="polite"><strong id="place">夷陵长江大桥</strong><p id="place-note">从江南沿桥面望向江北城区。</p></div>
         <button id="open-north-walk" class="walk-link" type="button" data-open-walk hidden>从万达步行</button>
         <button id="walk-detail" class="walk-link" type="button" hidden>看近处</button>
+        <select id="stay-tower" class="walk-link" aria-label="塔端观察位置" hidden>
+          <option value="tower-sockets">北塔 · 索口特写</option>
+          <option value="middle-sockets">中塔 · 索列对照</option>
+          <option value="north-sockets">北塔 · 索列对照</option>
+          <option value="south-sockets">南塔 · 索列对照</option>
+        </select>
+        <div id="stay-views" class="bank-selector" role="group" aria-label="拉索观察位置" hidden>
+          <button type="button" data-stay-view="stays" aria-pressed="false">沿桥面看</button>
+          <button type="button" data-stay-view="deck-anchor" aria-pressed="false">桥面锚头</button>
+          <button type="button" data-stay-view="tower-sockets" aria-pressed="false">塔端索口</button>
+        </div>
         <div id="avenue-views" class="bank-selector" role="group" aria-label="沿江大道观察位置" hidden>
           <button type="button" data-avenue-side="land" aria-pressed="true">岸上步行</button>
           <button type="button" data-avenue-side="river" aria-pressed="false">江上看岸</button>
@@ -136,6 +147,7 @@
         <div class="route-head">
           <span class="route-title" id="walk-title">万达 → 镇江阁</span>
           <span class="route-hint">W / S 移动 · 拖动转头</span>
+          <button class="flight-play" id="flight-play" type="button" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg><span>播放航线</span></button>
           <output class="km" id="walk-distance" for="walk-progress" aria-live="off"></output>
         </div>
         <label class="visually-hidden" for="walk-progress">滨江步行里程</label>
@@ -176,16 +188,22 @@
     <h2>场景资料</h2>
     <p>夜游取景自宜昌滨江公园、镇江阁和夷陵长江大桥。岸线与部分建筑轮廓采用 OpenStreetMap 数据。背景楼层、灯光、船型与机位经过取景调整，六十余秒导览压缩了实际航程。</p>
     <ul>
+      <li>沿江航拍取景 <a href="https://www.cac.gov.cn/2026-10/20/c_1794249419023085.htm" target="_blank" rel="noopener">周星亮 · 镇江阁江湾夜景</a> · <a href="https://www.hipoled.com/article/1.html" target="_blank" rel="noopener">南浦照明 · 伍家岗大桥航拍与试灯</a></li>
+      <li>天然塔西门和旧砖取自 Fxqf 于 2016 年 2 月 24 日拍摄的《Tianran Pagoda 6》和《Tianran Pagoda 7》。网页贴图经过裁切、透视校正与调色，沿用原许可。 <a href="https://commons.wikimedia.org/wiki/File:Tianran_Pagoda_6.jpg" target="_blank" rel="noopener">门额与门扇</a> · <a href="https://commons.wikimedia.org/wiki/File:Tianran_Pagoda_7.jpg" target="_blank" rel="noopener">塔身砖墙</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></li>
+      <li>宜万铁路桥双拱与中墩按周星亮的江上夜拍取景。伍家岗桥的百合塔冠和双向六车道按工程实拍与建设资料建模。 <a href="https://www.cac.gov.cn/rootimages/2026/10/20/1794249419023085-1794249419218906.jpg" target="_blank" rel="noopener">铁路桥夜拍</a> · <a href="https://www.crecg.com/ztjqgc/xwzx/xmxw/2025120513374752230/index.html" target="_blank" rel="noopener">中铁九桥 · 塔冠吊装</a></li>
+      <li>首页取景与灯光 <a href="https://www.cn3x.com.cn/pic/202501/01/3831812b-7732-4af0-bb8b-7c4678ef49cc.jpeg" target="_blank" rel="noopener">夷陵大桥夜景原图</a> · <a href="https://www.cn3x.com.cn/article/202501/01/c697938.html" target="_blank" rel="noopener">三峡宜昌网 · 现场组图</a> · <a href="https://www.thepaper.cn/newsDetail_forward_7400695" target="_blank" rel="noopener">点军发布 · 黄昏航拍</a></li>
       <li>江岸与建筑轮廓 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a></li>
       <li>万达到中南路 <a href="https://ylj.yichang.gov.cn/content-43955-959687-1.html" target="_blank" rel="noopener">太平桥与滨江绿道</a> · <a href="https://news.hubeidaily.net/pc/771503.html" target="_blank" rel="noopener">江豚乐园实拍</a> · <a href="https://news.hubeidaily.net/mobile/c_3307942.html" target="_blank" rel="noopener">中南路花坡</a></li>
       <li>镇江阁形制 <a href="https://ylj.yichang.gov.cn/content-43970-961458-1.html" target="_blank" rel="noopener">宜昌市城市园林绿化建设管护中心</a></li>
       <li>镇江阁夜间演出 <a href="https://news.hubeidaily.net/pc/c_5464648.html" target="_blank" rel="noopener">湖北日报现场照片</a>。网页山水光纹为取景创作。</li>
       <li>夷陵长江大桥结构 <a href="https://ptmc.tongji.edu.cn/yyljs/article/pdf/200403008" target="_blank" rel="noopener">设计图</a> · <a href="https://ptmc.tongji.edu.cn/yyljs/article/pdf/201102006" target="_blank" rel="noopener">成桥检测</a></li>
-      <li>夷陵长江大桥灯具与倒影 <a href="https://news.hubeidaily.net/pc/c_3504377.html" target="_blank" rel="noopener">湖北日报近景</a> · <a href="https://www.thepaper.cn/newsDetail_forward_30695332" target="_blank" rel="noopener">澎湃夜航实拍</a></li>
+      <li>夷陵大桥桥面与倒影 <a href="https://m.cnhubei.com/content/2024-12/31/content_18813052.html" target="_blank" rel="noopener">湖北日报 · 2024 年 12 月通车桥面</a> · <a href="https://news.hubeidaily.net/pc/c_3504377.html" target="_blank" rel="noopener">塔脚灯具近景</a> · <a href="https://www.thepaper.cn/newsDetail_forward_30695332" target="_blank" rel="noopener">澎湃新闻 · 2025 年 4 月江上夜拍</a></li>
       <li>江北隔江视角 <a href="https://www.sina.cn/news/detail/5214178501199046.html" target="_blank" rel="noopener">万达江边夜拍</a> · <a href="https://dp.pconline.com.cn/dphoto/list_3453511.html" target="_blank" rel="noopener">北岸三塔夜景</a></li>
       <li>伍家岗江北岸 <a href="https://www.ctdsb.net/c1676_202605/2741758.html" target="_blank" rel="noopener">九码头夜景</a> · <a href="https://www.ihg.com.cn/crowneplaza/hotels/cn/zh/yichang/yihry/hoteldetail" target="_blank" rel="noopener">皇冠假日与万达</a> · <a href="http://www.archina.com/index.php?a=show&amp;g=works&amp;id=9183&amp;m=index" target="_blank" rel="noopener">宜昌国际广场</a></li>
+      <li>九码头与万达灯光 <a href="https://www.thepaper.cn/newsDetail_forward_31354541" target="_blank" rel="noopener">伍家岗江上斜拍</a> · <a href="https://www.cac.gov.cn/rootimages/2026/10/20/1794249419023085-1794249419151235.jpg" target="_blank" rel="noopener">董晓斌隔江夜拍</a> · <a href="https://www.ctg.com.cn/sxjt/xwzx55/ttxw15/2024081103325841928/index.html" target="_blank" rel="noopener">长江三峡1船舶规格</a></li>
       <li>滨江步行路线 <a href="https://ylj.yichang.gov.cn/content-43955-959687-1.html" target="_blank" rel="noopener">滨江绿道工程</a> · <a href="https://www.yichang.gov.cn/html/zhengwuyizhantong/zhengwuzixun/tupianxinwen/2022/0915/1045037.html" target="_blank" rel="noopener">沿线实拍</a> · <a href="https://www.krzzjn.com/show-917-146251.html" target="_blank" rel="noopener">大撤退纪念园</a> · <a href="https://you.ctrip.com/sight/yichang313/51550.html" target="_blank" rel="noopener">双亭广场</a></li>
       <li>沿江大道全线 <a href="https://daj.yichang.gov.cn/content-62300-974474-1.html" target="_blank" rel="noopener">道路沿革</a> · <a href="https://mzj.yichang.gov.cn/content-63849-997288-1.html" target="_blank" rel="noopener">天然塔</a> · <a href="https://ylj.yichang.gov.cn/content-43970-961427-1.html" target="_blank" rel="noopener">灯塔广场</a></li>
+      <li>地标实拍 <a href="https://news.hubeidaily.net/pc/c_1638704.html" target="_blank" rel="noopener">宜港吊机水幕和磨盘港江面</a> · <a href="https://pic.hubeidaily.net/post.jsp?id=58998" target="_blank" rel="noopener">天然塔砖檐夜景</a> · <a href="https://zrzy.yichang.gov.cn/content-42390-986944-1.html" target="_blank" rel="noopener">磨盘溪灯塔和旧传送架</a></li>
       <li>胜利四路的宜昌国际大酒店 <a href="https://international.hotelyichang.cn/picture-1.html" target="_blank" rel="noopener">楼体与门厅实拍</a> · <a href="https://blog.creaders.net/u/6080/201806/323205.html" target="_blank" rel="noopener">历史夜景实拍</a></li>
       <li>滨江楼群与立面照明 <a href="https://hb.people.com.cn/n2/2026/1018/c194063-41725141.html" target="_blank" rel="noopener">人民网湖北频道</a> · <a href="https://m.thepaper.cn/newsDetail_forward_14212228" target="_blank" rel="noopener">国际广场媒体立面实拍</a></li>
       <li>镇江阁沿江楼座 <a href="https://www.bilibili.com/video/BV16L4y1K7yM" target="_blank" rel="noopener">建行大厦航拍</a> · <a href="https://yc.newhouse.fang.com/2019-05-27/32478061.htm" target="_blank" rel="noopener">美岸观邸施工航拍</a></li>
@@ -204,6 +222,6 @@
     <video id="film-player" controls playsinline preload="metadata"></video>
     <p id="film-status" role="status" hidden>无法读取成片。请确认工作区的 video-series 目录中有本集 MP4。</p>
   </dialog>
-  <script defer src="assets/night.js?v=12" onerror="document.getElementById('loading').dataset.state='error';document.getElementById('stage').setAttribute('aria-busy','false');document.getElementById('loadStatus').textContent='场景程序加载失败，请检查 assets/night.js 后重试。'"></script>
+  <script defer src="assets/night.js?v=29" onerror="document.getElementById('loading').dataset.state='error';document.getElementById('stage').setAttribute('aria-busy','false');document.getElementById('loadStatus').textContent='场景程序加载失败，请检查 assets/night.js 后重试。'"></script>
 </body>
 </html>

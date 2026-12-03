@@ -5,6 +5,7 @@ import * as THREE from 'three';
 const projection = `
   uniform float pavilionTime;
   uniform float pavilionNight;
+  uniform float pavilionFlood;
   uniform float pavilionShow;
   uniform vec2 pavilionResponse;
   uniform mat4 pavilionFromWorld;
@@ -48,7 +49,7 @@ const projection = `
 export function createPavilionLighting(root) {
   root.updateWorldMatrix(true,false);
   const fromWorld={value:root.matrixWorld.clone().invert()};
-  const night={value:1}, show={value:0}, time={value:0};
+  const night={value:1}, show={value:0}, time={value:0}, flood={value:0};
   const emitters=new Map();
 
   function finish(material,warmWash,projected,paving=false) {
@@ -57,7 +58,7 @@ export function createPavilionLighting(root) {
     const response={value:new THREE.Vector2(warmWash,projected)};
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{pavilionFromWorld:fromWorld,pavilionTime:time,pavilionNight:night,
-        pavilionShow:show,pavilionResponse:response});
+        pavilionShow:show,pavilionResponse:response,pavilionFlood:flood});
       shader.vertexShader=shader.vertexShader
         .replace('#include <common>','#include <common>\nuniform mat4 pavilionFromWorld;\nvarying vec3 pavilionPoint;')
         .replace('#include <project_vertex>',`
@@ -79,6 +80,8 @@ export function createPavilionLighting(root) {
           vec3 spill=vec3(.88,.44,.18)*(threshold+stoneLight*.68)+vec3(1.,.65,.35)*steps;
           spill+=mix(vec3(.35,.26,.17),vec3(.61,.35,.44),pavilionShow)*sideLamp;
           totalEmissiveRadiance+=(.035+diffuseColor.rgb)*spill*pavilionNight;
+          totalEmissiveRadiance+=pavilionFlood*pavilionNight*(.06+sqrt(diffuseColor.rgb))
+            *(.63*stoneLight+steps+.52*sideLamp)*vec3(1.1,.89,.70);
         `:`
           #include <emissivemap_fragment>
           vec3 local=pavilionPoint;
@@ -98,6 +101,10 @@ export function createPavilionLighting(root) {
             .07+1.26*scallop,1.-smoothstep(-.28,-.08,local.y));
           totalEmissiveRadiance+=grain*pavilionNight*pavilionResponse.x*warm
             *mix(vec3(1.34,.37,.052),vec3(1.24,.66,.26),footing);
+          float tileLight=(.46+.79*max(receiver.y,0.))*(.79+.21*bay);
+          vec3 floodColor=mix(vec3(2.80,.69,.065)*tileLight,vec3(.94,.72,.56)*(.33+.67*pool),footing);
+          totalEmissiveRadiance+=pavilionFlood*pavilionNight*pavilionResponse.x
+            *(.042+sqrt(diffuseColor.rgb))*floodColor;
           if(pavilionShow>.001) {
             vec3 pigment=lanternLandscape(sheet);
             float heightInBay=local.y<8.8?(local.y-3.2)/5.6:local.y<13.65?(local.y-8.8)/4.85:
@@ -111,13 +118,14 @@ export function createPavilionLighting(root) {
     return material;
   }
 
-  function update(dusk,showing,seconds) {
+  function update(dusk,showing,seconds,floodLevel=0) {
     const level=1-dusk;
     const playing=showing?1:0;
     if(level!==night.value) {
       for(const [material,emission] of emitters) material.emissiveIntensity=emission*(.13+.87*level);
     }
     night.value=level;
+    flood.value=floodLevel;
     show.value=playing;
     time.value=seconds;
   }

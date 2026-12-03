@@ -4,7 +4,7 @@ import { buildAvenue } from './avenue.js';
 import { coreStart,coreEnd } from './avenue-layout.js';
 import { buildCity, north, pathY, park, road } from './city.js';
 import { buildPavilion } from './pavilion.js';
-import { buildBoat, boatPose } from './boat.js';
+import { buildBoat, boatPose, harborVessel } from './boat.js';
 import { batchStatic, beam, box, cylinder, fixLocalTransforms, group, instances, mesh, randomFrom, texture } from './geometry.js';
 import map from './map.json';
 
@@ -273,7 +273,7 @@ function prepareTourLights(scene, renderer) {
   };
 }
 
-export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=>{}) {
+export async function makeWorld(scene, maps, interactiveRenderer, skyEvening, checkpoint=()=>{}) {
   const mat=materials(maps);
   const ambient=new THREE.HemisphereLight('#9baccc','#786352',1.06);
   const moon=new THREE.DirectionalLight('#b0bcd2',1.21);
@@ -284,7 +284,7 @@ export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=
   const aerialNight={value:0};
   const roadNight={value:1};
   const city=group(centre,'宜昌两岸与磨基山');
-  const {breeze,setDusk,setShoreView,centralPark,terrainSurface}=await buildCity(city,mat,maps,checkpoint,roadNight);
+  const {breeze,setDusk,setShoreView,centralPark,terrainSurface}=await buildCity(city,mat,maps,checkpoint,roadNight,skyEvening);
   await checkpoint(4,'搭建镇江阁与夷陵长江大桥');
   const pavilion=group(centre,'镇江阁');
   pavilion.position.set(-3,pathY,7);
@@ -326,13 +326,12 @@ export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=
   await checkpoint(5,'布置游船和街道车流');
   const animatePeople=walkers(centre,mat);
   const boat=buildBoat(centre,mat);
-  const moored=buildBoat(city,mat);
-  moored.name='九码头靠泊游船';
-  const secondMooring=moored.clone();
-  city.add(secondMooring);
+  const coolMooring=harborVessel(boat,'cyan'),warmMooring=harborVessel(boat,'amber');
   for(const [vessel,x,setback,direction,scale] of [
-    [moored,3383,42,0,1.16],[secondMooring,3491,43,Math.PI,.93],
+    [coolMooring.vessel,3383,42,0,1.04],[coolMooring.vessel.clone(),3484,43,Math.PI,1.19],
+    [warmMooring.vessel,3553,41,0,.86],
   ]) {
+    city.add(vessel);
     vessel.position.set(x,.13,north(x)+setback);
     vessel.rotation.y=direction-Math.atan2(north(x+22)-north(x-22),44);
     vessel.scale.set(scale,scale*.94,scale*.93);
@@ -348,46 +347,60 @@ export async function makeWorld(scene, maps, interactiveRenderer, checkpoint=()=
   // Construct that geometry once while the opening view is being prepared.
   if(interactiveRenderer) {
     await checkpoint(6,'连接沿江大道十二站');
-    avenue=buildAvenue(scene,mat,maps,addTraffic,aerialNight,roadNight);
+    avenue=buildAvenue(scene,mat,maps,addTraffic,aerialNight,roadNight,boat);
     avenue.root.visible=false;
     centre.matrixAutoUpdate=false;
     for(const fixed of [city,bridge,pavilion]) fixLocalTransforms(fixed);
   }
   const selectLights=interactiveRenderer?prepareTourLights(scene,interactiveRenderer):null;
+  const bridgeHillColors=new THREE.Vector3();
   function update({time, boatX, channel, dusk, mojiColors, pavilionShow, pavilionTime, avenueDistance, aerial=false,
-    avenueFromRiver=false}, river) {
+    avenueFromRiver=false,bridgeEvening=false,yilingRiver=0,pavilionNight=0}, river) {
     const touring=avenueDistance!==undefined;
     const alongWater=touring&&(aerial||avenueFromRiver);
-    if(touring&&!avenue)avenue=buildAvenue(scene,mat,maps,addTraffic,aerialNight,roadNight);
-    aerialNight.value=aerial?1-dusk:0;
-    roadNight.value=1-.91*dusk;
+    if(touring&&!avenue)avenue=buildAvenue(scene,mat,maps,addTraffic,aerialNight,roadNight,boat);
+    aerialNight.value=aerial?(1-dusk)*(1-bridgeEvening):0;
+    const bridgeNight=Math.max(bridgeEvening,.80*yilingRiver)*(1-dusk);
+    roadNight.value=1-.91*dusk-.54*bridgeNight;
+    let cruiseWake;
     if(avenue) {
+      const entering=touring&&!avenue.root.visible;
       avenue.root.visible=touring;
-      if(touring) avenue.update(avenueDistance,dusk,time,alongWater,aerial);
+      if(touring)cruiseWake=avenue.update(avenueDistance,dusk,time,alongWater,aerial,entering);
     }
     // Both river cameras can see adjacent districts beyond the current stop.
     centre.visible=!touring||alongWater||(avenueDistance>1100&&avenueDistance<9650);
     centralPark.visible=!touring||alongWater||(avenueDistance>coreStart-55&&avenueDistance<coreEnd+55);
     terrainSurface.visible=!alongWater;
-    setShoreView(touring);
+    setShoreView(touring,pavilionNight*(1-dusk));
     const pose=boatPose(boatX,time,channel);
     boat.position.set(pose.x,pose.y,pose.z);
     boat.rotation.set(.016*Math.sin(time*.74),-pose.angle,.008*Math.sin(time*1.14));
-    river.driver.boat.value.set(pose.x,pose.z,Math.cos(pose.angle),Math.sin(pose.angle));
+    if(cruiseWake) {
+      river.driver.boat.value.copy(cruiseWake.pose);
+      river.driver.wakeScale.value.copy(cruiseWake.scale);
+    } else {
+      river.driver.boat.value.set(pose.x,pose.z,Math.cos(pose.angle),Math.sin(pose.angle));
+      river.driver.wakeScale.value.set(1,1);
+    }
     if(centre.visible) {
       animateBridge(time);
       animateStreet(time);
       animatePeople(time);
     }
-    lightPavilion(dusk,pavilionShow,pavilionTime);
+    lightPavilion(dusk,pavilionShow,pavilionTime,pavilionNight);
     pavilionSpots.forEach((light,i)=>{
       light.intensity=wash[i].intensity*(1-.86*dusk)*(pavilionShow?.73:1);
     });
-    setDusk(dusk,time,mojiColors);
-    info.setDusk(dusk);
+    const wharfLook=touring?THREE.MathUtils.smoothstep(avenueDistance,6295,6680)*(1-THREE.MathUtils.smoothstep(avenueDistance,6680,6900)):0;
+    coolMooring.setDusk(dusk);
+    warmMooring.setDusk(dusk);
+    bridgeHillColors.z=yilingRiver;
+    setDusk(dusk,time,mojiColors??bridgeHillColors,wharfLook);
+    info.setDusk(dusk,bridgeEvening,yilingRiver);
     breeze.value=time;
-    ambient.intensity=1.13+dusk*.59-aerialNight.value*.16;
-    moon.intensity=1.05+dusk*.76-aerialNight.value*.39;
+    ambient.intensity=1.13+dusk*.59-aerialNight.value*.16-.61*bridgeNight;
+    moon.intensity=1.05+dusk*.76-aerialNight.value*.39-.73*bridgeNight;
   }
   return {update, selectLights, boat, info};
 }

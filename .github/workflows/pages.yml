@@ -33,10 +33,11 @@ jobs:
       - name: Prepare site files
         run: |
           site="$RUNNER_TEMP/pages"
-          mkdir -p "$site/assets"
+          mkdir -p "$site/assets/materials"
           sed 's|href="\.\./index\.html"|href="https://zmc1212.github.io/gpt-sites-pages/"|' index.html > "$site/index.html"
           cp style.css "$site/"
-          cp assets/night.js "$site/assets/"
+          cp assets/night.js assets/tianran-detail.js "$site/assets/"
+          cp assets/materials/tianran-brick.webp assets/materials/tianran-portal.webp "$site/assets/materials/"
           cp -R assets/ui "$site/assets/"
       - uses: actions/upload-pages-artifact@v4
         with:

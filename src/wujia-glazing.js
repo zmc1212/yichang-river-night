@@ -1,6 +1,8 @@
-import { AdditiveBlending, Color, ShaderMaterial } from 'three';
+import { AdditiveBlending, Color, DataTexture, LinearFilter, ShaderMaterial, SRGBColorSpace, Vector2 } from 'three';
 import { randomFrom, texture } from './geometry.js';
 import { skyRadianceGLSL } from './river.js';
+import fields from './wharf-light-zones.json';
+import map from './map.json';
 
 const tileSize=128;
 const atlasWidth=4;
@@ -125,13 +127,29 @@ export function officeWindows(count, levels, random, usage, hotelFloor=Infinity)
   });
 }
 
-function mediaFacade(dusk,clock,{
-  name, strips=1, stripWidth=.22, strength=1, cyan=[.026,.095,.64], bright=[.087,.35,.91],
-}) {
+function facadeLights(dusk,clock,wharfLook) {
+  const {columns,rows,ids,rgba}=fields;
+  const atlas=new DataTexture(Uint8Array.from(atob(rgba),c=>c.charCodeAt(0)),columns*ids.length,rows*2);
+  atlas.colorSpace=SRGBColorSpace;
+  atlas.magFilter=atlas.minFilter=LinearFilter;
+  atlas.needsUpdate=true;
+  return new Map(ids.map((id,index)=>{
+    const hotel=id===1002203064,ifc=id===1013100018;
+    const xs=map.wujia.buildings[id].map(([x])=>x);
+    const material=mediaFacade({
+      dusk,clock,wharfLook,atlas:{value:atlas},building:{value:index},
+      bounds:{value:new Vector2(Math.min(...xs),Math.max(...xs))},
+      stripWidth:{value:hotel?.18:ifc?.24:.20},strength:{value:hotel?2.4:ifc?3.95:2.6},
+      stripsAround:{value:78},
+    });
+    material.name=hotel?'皇冠假日临江窗间柱灯':ifc?'宜昌国际广场竖向媒体灯带':'万达写字楼竖向媒体灯带 '+(index+1);
+    return [id,material];
+  }));
+}
+
+function mediaFacade(uniforms) {
   return new ShaderMaterial({
-    name,transparent:true,depthWrite:false,blending:AdditiveBlending,
-    uniforms:{dusk,clock,stripsAround:{value:strips},stripWidth:{value:stripWidth},strength:{value:strength},
-      deepColor:{value:new Color(...cyan)},brightColor:{value:new Color(...bright)}},
+    transparent:true,depthWrite:false,blending:AdditiveBlending,uniforms,
     vertexShader:`
       varying vec2 led;
       varying vec3 worldPoint;
@@ -148,8 +166,10 @@ function mediaFacade(dusk,clock,{
       uniform float stripsAround;
       uniform float stripWidth;
       uniform float strength;
-      uniform vec3 deepColor;
-      uniform vec3 brightColor;
+      uniform float wharfLook;
+      uniform float building;
+      uniform vec2 bounds;
+      uniform sampler2D atlas;
       varying vec2 led;
       varying vec3 worldPoint;
       float litWidth(float x) {
@@ -159,19 +179,22 @@ function mediaFacade(dusk,clock,{
         // Average each strip over the pixel footprint to keep far-off strips from sparkling.
         float width=max(.035,fwidth(led.x));
         float coverage=(litWidth(led.x+width*.5)-litWidth(led.x-width*.5))/width;
-        // A long sweep wraps continuously across the four faces and their rounded corners.
+        // Each cell measures light colour and peak intensity; the glass in between stays unlit.
+        vec2 position=clamp(vec2((worldPoint.x-bounds.x)/(bounds.y-bounds.x),led.y),0.,1.);
+        vec2 uv=(vec2(building*${fields.columns}.+.5,.5)+position*vec2(${fields.columns-1}.,${fields.rows-1}.))
+          /vec2(${fields.columns*fields.ids.length}.,${fields.rows*2}.);
+        vec4 front=texture2D(atlas,uv),oblique=texture2D(atlas,uv+vec2(0.,.5));
+        vec3 light=mix(pow(front.rgb,vec3(1.35))*pow(front.a,2.),oblique.rgb*pow(oblique.a,2.),wharfLook);
         float azimuth=6.2831853*led.x/stripsAround;
-        float phase=led.y*7.8-azimuth*2.-clock*.25+.93*sin(azimuth+led.y*5.2);
-        float current=.5+.5*cos(phase);
-        float crest=smoothstep(.63,.99,current);
-        float second=.5+.5*cos(led.y*12.+azimuth-clock*.15);
-        float lane=.73+.27*cos(floor(led.x)*1.798+.47);
-        float throat=.35+.65*smoothstep(.015,.16,led.y);
+        float ripple=.95+.05*cos(7.8*led.y-azimuth-clock*.18);
+        float lane=.91+.09*cos(floor(led.x)*1.798+.47);
         float falloff=exp(-length(worldPoint-cameraPosition)*.00018);
-        vec3 cool=mix(deepColor,brightColor,current);
-        cool+=vec3(.30,.38,.20)*crest*(.27+.73*second);
-        float outputLevel=(.53+.76*current+.23*crest)*coverage*lane*throat*falloff*(1.-.985*dusk);
-        gl_FragColor=vec4(cool*1.65,outputLevel*strength);
+        // A little spill on the adjacent pane carries the photographed colour across
+        // subpixel strips. The hotel window recesses are much darker in the oblique view.
+        float shoulder=mix(.103,.018,wharfLook);
+        float hotelFade=mix(1.,.32,wharfLook*step(2.9,building)*(1.-step(3.1,building)));
+        float outputLevel=(coverage+(1.-coverage)*shoulder)*lane*falloff*hotelFade*(1.-.989*dusk);
+        gl_FragColor=vec4(light*ripple*strength,outputLevel);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -179,10 +202,11 @@ function mediaFacade(dusk,clock,{
   });
 }
 
-export function wujiaGlazing(glow, skyPhoto, horizon) {
+export function wujiaGlazing(glow, skyPhoto, horizon, skyEvening) {
   const windows=texture(tileSize*atlasWidth,tileSize*atlasHeight,drawWindowAtlas);
   const dusk={value:0};
   const clock={value:0};
+  const wharfLook={value:0};
 
   function pane(name, color, reflection, roughness, strength, nightReflection=1) {
     const material=glow(name,color,'#ffffff',strength,{
@@ -191,6 +215,7 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
     material.customProgramCacheKey=()=> 'wujia-curtain-wall';
     material.onBeforeCompile=shader=>{
       shader.uniforms.facadeDusk=dusk;
+      shader.uniforms.bridgeEvening=skyEvening;
       shader.uniforms.facadeTint={value:new Color(reflection)};
       shader.uniforms.facadeNightReflection={value:nightReflection};
       shader.uniforms.facadeSky={value:skyPhoto};
@@ -205,6 +230,7 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
         .replace('#include <common>', `#include <common>
           varying vec3 facadePosition;
           uniform float facadeDusk;
+          uniform float bridgeEvening;
           uniform vec3 facadeTint;
           uniform float facadeNightReflection;
           uniform sampler2D facadeSky;
@@ -251,7 +277,7 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
         .replace('#include <opaque_fragment>', `
           // The same sky and cloud photograph light the visible sky and the glass.
           vec3 skyRay=normalize(vec3(mirrorRay.x,max(.004,mirrorRay.y),mirrorRay.z));
-          vec3 skySample=skyRadiance(skyRay,facadeDusk,facadeSky);
+          vec3 skySample=skyRadiance(skyRay,facadeDusk,facadeSky,bridgeEvening);
           float skyLuminance=dot(skySample,vec3(.2126,.7152,.0722));
           float skyExposure=clamp(skyLuminance/mix(.050,.109,facadeDusk),.45,1.72);
           vec3 skyTint=clamp(skySample/max(.012,skyLuminance),vec3(.59),vec3(1.44));
@@ -287,9 +313,7 @@ export function wujiaGlazing(glow, skyPhoto, horizon) {
     ifcSide:pane('国际广场塔身深蓝侧向玻璃','#14232e','#597b97',.25,1.48,1.00),
     ifcSpandrel:pane('国际广场深蓝层间玻璃','#152632','#577a9c',.36,.80,1.08),
     ifcBalcony:pane('国际广场住宅阳台后窗','#263640','#68869e',.31,1.46,1.10),
-    wandaMedia:mediaFacade(dusk,clock,{name:'万达三座写字楼竖向媒体灯带',strips:78,stripWidth:.144,strength:.69,
-      cyan:[.042,.115,.52],bright:[.17,.41,.76]}),
-    ifcMedia:mediaFacade(dusk,clock,{name:'宜昌国际广场竖向媒体灯带'}),
-    update(duskValue,time) { dusk.value=duskValue; clock.value=time; },
+    media:facadeLights(dusk,clock,wharfLook),
+    update(duskValue,time,appearance) { dusk.value=duskValue; clock.value=time; wharfLook.value=appearance; },
   };
 }

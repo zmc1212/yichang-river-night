@@ -3,6 +3,9 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import facadeUrl from '../assets/materials/facade.webp';
 import avenueCoverUrl from '../assets/materials/avenue-cover.png';
 import windowsUrl from '../assets/materials/windows.webp';
+import interiorsUrl from '../assets/materials/window-interiors.png';
+import pagodaBrickUrl from '../assets/materials/tianran-brick-preview.webp';
+import pagodaPortalUrl from '../assets/materials/tianran-portal-preview.webp';
 import sprigUrl from '../assets/materials/sprig-c.png';
 import woodUrl from '../assets/materials/wood-c.jpg';
 import woodNormalUrl from '../assets/materials/wood-n.jpg';
@@ -34,6 +37,9 @@ export async function loadSurfaces(onDecoded=()=>{}) {
     facade: [facadeUrl, true, false],
     avenueCover: [avenueCoverUrl, false, false],
     windows: [windowsUrl, true, false],
+    interiors: [interiorsUrl, false, false],
+    pagodaBrick: [pagodaBrickUrl, true, true],
+    pagodaPortal: [pagodaPortalUrl, true, false],
     sprig: [sprigUrl, true, false],
     wood: [woodUrl, true, true],
     woodNormal: [woodNormalUrl, false, true],

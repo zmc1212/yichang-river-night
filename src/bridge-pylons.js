@@ -1,61 +1,14 @@
 import * as THREE from 'three';
 import { deckHeightAt, staysForTower, towerLengthAt, towerSpecs } from './bridge-layout.js';
 import { bridgeLightColor } from './bridge-lighting.js';
-import { addTowerCoordinates, finishPierGuard, finishTower } from './bridge-finishes.js';
+import { addTowerCoordinates, finishPierGuard, finishPierSteel, finishTower } from './bridge-finishes.js';
+import { centerPierFixtures, centerPierGuard, upstreamLanding } from './bridge-pier.js';
+import { addStayJoints, jointPose, towerFaceSampler, towerSeatPose } from './bridge-stay-joints.js';
 
 const up = new THREE.Vector3(0,1,0);
 const shoulderY = -6.85;
 const openingHalf = 11.62;
 const edgeBevel = .24;
-
-function roundedRect(width,depth,corner,Path=THREE.Shape) {
-  const a=width*.5, b=depth*.5, r=corner;
-  const path=new Path();
-  path.moveTo(-a+r,-b); path.lineTo(a-r,-b); path.quadraticCurveTo(a,-b,a,-b+r);
-  path.lineTo(a,b-r); path.quadraticCurveTo(a,b,a-r,b);
-  path.lineTo(-a+r,b); path.quadraticCurveTo(-a,b,-a,b-r);
-  path.lineTo(-a,-b+r); path.quadraticCurveTo(-a,-b,-a+r,-b);
-  return path;
-}
-
-function ring(api,{width,depth,corner,bottom,height,hole},material) {
-  const section=roundedRect(width,depth,corner);
-  if(hole) section.holes.push(roundedRect(...hole,THREE.Path));
-  const geometry=new THREE.ExtrudeGeometry(section,{
-    depth:height,bevelEnabled:true,bevelThickness:.082,bevelSize:.092,bevelSegments:2,curveSegments:10,
-  });
-  geometry.rotateX(-Math.PI/2);
-  return api.mesh(geometry,material,0,bottom,0);
-}
-
-function centerPierGuard(api,{wall,rim,oxidized,rubber,steel,red}) {
-  const opening=[15.65,22.48,2.02];
-  ring(api,{width:18.3,depth:25.5,corner:2.9,bottom:.08,height:4.04,hole:opening},wall).name='中墩围护外墙';
-  ring(api,{width:18.57,depth:25.75,corner:3,bottom:4.09,height:.21,hole:opening},rim).name='防撞围护压顶与开口';
-  ring(api,{width:21.35,depth:28.55,corner:3.87,bottom:-.61,height:.99},oxidized).name='中墩水线护圈';
-  ring(api,{width:21.48,depth:28.67,corner:3.94,bottom:.081,height:.18},rubber).name='水线护舷';
-  ring(api,{width:20.95,depth:28.16,corner:3.74,bottom:.39,height:.12},oxidized);
-  for(const side of [-1,1]){
-    for(let x=-6.0;x<=6.0;x+=1.05){
-      api.box(.18,.29,.21,x,.30,side*14.24,rubber);
-    }
-    for(let z=-8.4;z<=8.4;z+=1.05){
-      api.box(.21,.29,.18,side*10.66,.30,z,rubber);
-    }
-    for(const end of [-1,1]){
-      api.box(.34,.14,.39,side*7.6,4.44,end*11.6,steel);
-      api.cyl(.081,.105,.94,side*7.6,4.98,end*11.6,rim,14);
-      for(const level of [4.73,5.04,5.35]) api.cyl(.083,.084,.128,side*7.6,level,end*11.6,red,14);
-      api.box(.45,2.30,.077,side*7.48,2.16,end*12.76,rim);
-      for(let i=0;i<6;i++){
-        api.box(i%2===0?.27:.19,.035,.026,side*7.48+(i%2)*.04,1.23+i*.34,end*12.81,rubber);
-      }
-    }
-    for(const shift of [-1,1]){
-      api.beam([side*9.22,.54,shift*8.4],[side*9.22,3.97,shift*8.4],.048,.048,oxidized);
-    }
-  }
-}
 
 function silhouette(tower) {
   const {baseDepth,halfAtBase,halfAtShoulder,crownHalf,opening,rise,split}=tower;
@@ -81,11 +34,12 @@ function silhouette(tower) {
   section.closePath();
 
   const arch=new THREE.Path();
-  arch.moveTo(-openingHalf,0);
-  arch.lineTo(-1.62,opening-1.32);
-  arch.quadraticCurveTo(-1.13,opening+.11,0,opening+.11);
-  arch.quadraticCurveTo(1.13,opening+.11,1.62,opening-1.32);
-  arch.lineTo(openingHalf,0);
+  // Wind the opening opposite the outer silhouette so its soffit faces out.
+  arch.moveTo(openingHalf,0);
+  arch.lineTo(1.62,opening-1.32);
+  arch.quadraticCurveTo(1.13,opening+.11,0,opening+.11);
+  arch.quadraticCurveTo(-1.13,opening+.11,-1.62,opening-1.32);
+  arch.lineTo(-openingHalf,0);
   arch.closePath();
   section.holes.push(arch);
   return section;
@@ -95,7 +49,7 @@ function capAt(tower,y) {
   return towerLengthAt(tower,y)*(.5+edgeBevel/tower.lengthAtHead);
 }
 
-function pylon(api,tower,concrete,blue) {
+function pylon(api,tower,concrete) {
   const y=deckHeightAt(tower.x);
   const shape=silhouette(tower);
   const depth=tower.lengthAtHead;
@@ -117,29 +71,7 @@ function pylon(api,tower,concrete,blue) {
   addTowerCoordinates(geometry,tower,y);
   const node=api.mesh(geometry,concrete,tower.x,y,0);
   node.name=tower.x===0?'中塔 · 长直塔柱与实腹宽肩墩':'边塔 · 倒Y塔柱与实腹宽肩墩';
-
-  for(const face of [-1,1])for(const side of [-1,1]){
-    const points=[], indices=[];
-    const last=tower.rise-1.10;
-    for(let i=0;i<=42;i++){
-      const level=THREE.MathUtils.lerp(3.2,last,i/42);
-      const outer=THREE.MathUtils.lerp(tower.halfAtShoulder,tower.crownHalf,
-        THREE.MathUtils.clamp((level-shoulderY)/(tower.split-shoulderY),0,1));
-      const inner=THREE.MathUtils.lerp(openingHalf,1.62,THREE.MathUtils.clamp(level/(tower.opening-1.32),0,1));
-      const lower=level<tower.opening-1.32;
-      const z=lower?(outer+inner)*.5:Math.max(tower.crownHalf*.47,outer*.53);
-      const width=lower?Math.min(1.09,(outer-inner)*.57):.72;
-      const x=face*(capAt(tower,level)+.027);
-      points.push(x,level,side*z-width*.5,x,level,side*z+width*.5);
-      if(i){const n=2*i;indices.push(n-2,n-1,n,n-1,n+1,n);}
-    }
-    const paint=new THREE.BufferGeometry();
-    paint.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-    addTowerCoordinates(paint,tower,y);
-    paint.setIndex(indices);
-    paint.computeVertexNormals();
-    api.mesh(paint,blue,tower.x,y,0).name='塔柱蓝色饰带';
-  }
+  return node;
 }
 
 function towerFixtures(api,tower,{steel,deck,shadow,marker},fixtures) {
@@ -149,14 +81,20 @@ function towerFixtures(api,tower,{steel,deck,shadow,marker},fixtures) {
   const {x}=tower;
   for(const side of [-1,1]){
     const outer=tower.halfAtShoulder;
-    const rim=side*(outer+1.20), inner=side*(outer-3.6);
+    const rim=side*(outer+1.20), inner=tower.x===0?0:side*(outer-3.6);
+    const hasLanding=tower.x===0 && side===-1;
+    const endRail=half+1.22;
+    const spans=hasLanding ? [[-endRail,upstreamLanding.x-upstreamLanding.halfOpening],
+      [upstreamLanding.x+upstreamLanding.halfOpening,endRail]] : [[-endRail,endRail]];
     api.box(half*2+2.52,.24,1.82,x,platformY,side*(outer+.45),deck);
     api.box(half*2+2.53,.21,.18,x,platformY-.19,rim,shadow);
     for(const level of [.43,.93]){
-      api.beam([x-half-1.22,platformY+level,rim],[x+half+1.22,platformY+level,rim],.06,.062,steel);
+      for(const [start,end] of spans) api.beam([x+start,platformY+level,rim],[x+end,platformY+level,rim],.06,.062,steel);
     }
     for(let at=-half-1.22;at<=half+1.26;at+=1.25){
-      api.box(.065,1.06,.065,x+at,platformY+.55,rim,steel);
+      if(!hasLanding || Math.abs(at-upstreamLanding.x)>upstreamLanding.halfOpening) {
+        api.box(.065,1.06,.065,x+at,platformY+.55,rim,steel);
+      }
       api.box(.10,.046,1.68,x+at,platformY+.145,side*(outer+.42),steel);
     }
 
@@ -166,7 +104,7 @@ function towerFixtures(api,tower,{steel,deck,shadow,marker},fixtures) {
       for(const level of [.43,.93]){
         api.beam([end,platformY+level,inner],[end,platformY+level,rim],.057,.057,steel);
       }
-      for(let distance=0;distance<4.9;distance+=1.15){
+      for(let distance=.18;distance<Math.abs(rim-inner);distance+=1.15){
         api.box(.057,1.02,.057,end,platformY+.56,inner+side*distance,steel);
       }
       for(const across of [outer-1.65,outer+.63]){
@@ -175,16 +113,18 @@ function towerFixtures(api,tower,{steel,deck,shadow,marker},fixtures) {
         api.box(.22,.30,.38,x+face*(half-.19),platformY-1.47,z,steel);
       }
 
-      const atLevel=level=>[x+face*(capAt(tower,level)+.23),y+level,
-        side*(outer-1.47-(level-shoulderY)*.275)];
-      for(const rail of [-.245,.245]){
-        const a=atLevel(shoulderY+.24), b=atLevel(-.53);
-        a[2]+=rail; b[2]+=rail;
-        api.beam(a,b,.051,.055,steel);
-      }
-      for(let level=shoulderY+.42;level<-.56;level+=.34){
-        const [lx,ly,lz]=atLevel(level);
-        api.beam([lx,ly,lz-.24],[lx,ly,lz+.24],.040,.042,steel);
+      if(tower.x!==0){
+        const atLevel=level=>[x+face*(capAt(tower,level)+.23),y+level,
+          side*(outer-1.47-(level-shoulderY)*.275)];
+        for(const rail of [-.245,.245]){
+          const a=atLevel(shoulderY+.24), b=atLevel(-.53);
+          a[2]+=rail; b[2]+=rail;
+          api.beam(a,b,.051,.055,steel);
+        }
+        for(let level=shoulderY+.42;level<-.56;level+=.34){
+          const [lx,ly,lz]=atLevel(level);
+          api.beam([lx,ly,lz-.24],[lx,ly,lz+.24],.040,.042,steel);
+        }
       }
 
       if(face===1 || tower.x===0) {
@@ -199,6 +139,7 @@ function towerFixtures(api,tower,{steel,deck,shadow,marker},fixtures) {
       }
     }
   }
+  if(tower.x===0) centerPierFixtures(api,platformY,half,{steel,shadow},fixtures,color);
   const crown=y+tower.rise;
   api.cyl(.052,.112,1.8,x,crown+.34,0,steel,12);
   api.cyl(.13,.17,.31,x,crown+.52,.015,shadow,14);
@@ -212,7 +153,7 @@ function cylinderItem(from,to,radius) {
     quaternion:new THREE.Quaternion().setFromUnitVectors(up,delta.normalize())};
 }
 
-function lightStays(material,night) {
+function lightStays(material,night,violetWash,riverWash) {
   const viewport=new THREE.Vector4();
   const pixelHeight={value:900};
   material.onBeforeRender=renderer=>{
@@ -221,19 +162,21 @@ function lightStays(material,night) {
   };
   material.onBeforeCompile=shader=>{
     shader.uniforms.stayViewportHeight=pixelHeight;
+    shader.uniforms.violetWash=violetWash;
+    shader.uniforms.riverWash=riverWash;
     shader.uniforms.bridgeNight=night;
     // Keep distant stays visible near one pixel without changing the close-up diameter.
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>',`#include <common>
         uniform float stayViewportHeight;
         varying vec3 stayTint;
-        varying vec2 staySheath;
+        varying vec3 staySheath;
         varying float stayCoverage;
       `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         stayTint = vec3(1.);
-        staySheath = vec2(position.y + .5,0.);
+        staySheath = vec3(position.y + .5,0.,0.);
         stayCoverage = 1.;
         #ifdef USE_INSTANCING_COLOR
           stayTint = instanceColor;
@@ -245,90 +188,98 @@ function lightStays(material,night) {
           float stayScale = clamp(.50/(stayRadius*stayPixelsPerMeter),1.,3.0);
           transformed.xz *= stayScale;
           stayCoverage = 1./stayScale;
-          staySheath.y = (position.y + .5) * length(instanceMatrix[1].xyz) * .81 + uv.x;
+          staySheath.z=length(instanceMatrix[1].xyz);
+          staySheath.y=staySheath.x*staySheath.z*2.20+uv.x;
         #endif
       `);
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>',`#include <common>
         uniform float bridgeNight;
+        uniform float violetWash;
+        uniform float riverWash;
         varying vec3 stayTint;
-        varying vec2 staySheath;
+        varying vec3 staySheath;
         varying float stayCoverage;
       `)
       .replace('#include <color_fragment>',`#include <color_fragment>
         diffuseColor.rgb /= max(vec3(.002),stayTint);
-        float wrap = (1.-smoothstep(.025,.13,abs(fract(staySheath.y)-.5))) * (1.-smoothstep(.12,.47,fwidth(staySheath.y)));
+        float wrap = (1.-smoothstep(.015,.075,abs(fract(staySheath.y)-.5))) * (1.-smoothstep(.10,.42,fwidth(staySheath.y)));
+        wrap *= mix(.20,1.,smoothstep(1.5,4.5,staySheath.x*staySheath.z));
         diffuseColor.rgb *= (1.-wrap*.14)*mix(.74,1.,stayCoverage);
+        diffuseColor.rgb *= mix(vec3(1.),.10+.23*stayTint,riverWash);
       `)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         float alongStay = clamp(staySheath.x,0.,1.);
         vec3 light = mix(stayTint,vec3(.91,.92,1.),.13+.23*(1.-alongStay));
-        totalEmissiveRadiance += light * (.32+.61*pow(alongStay,1.38)) * bridgeNight * mix(.53,1.,stayCoverage);
+        vec3 wash=light*(.32+.61*pow(alongStay,1.38));
+        if(violetWash>0.) {
+          float fromAnchor=(1.-alongStay)*staySheath.z;
+          float nearTower=1.-smoothstep(60.,186.,staySheath.z);
+          vec3 sheath=mix(vec3(.40,.25,1.10),vec3(1.10,.32,.50),alongStay);
+          vec3 anchor=vec3(2.0,.83,1.38)*exp(-fromAnchor/8.8);
+          wash=mix(wash,sheath*(.10+.49*nearTower+.61*exp(-fromAnchor/37.))+anchor,violetWash);
+        }
+        vec3 riverLight=mix(pow(stayTint,vec3(1.4)),vec3(.94,.91,.84),.08+.11*alongStay);
+        wash=mix(wash,riverLight*(.73+1.20*alongStay),riverWash);
+        // Individual wraps and the rounded underside resolve from the bridge deck.
+        float detail=1.-smoothstep(9.,54.,1./gl_FragCoord.w);
+        float facing=max(dot(normal,normalize(vViewPosition)),0.);
+        float sky=max(dot(normal,viewMatrix[1].xyz),0.);
+        wash*=mix(1.,(.23+.43*facing+.34*sky)*(1.-.22*wrap),detail);
+        totalEmissiveRadiance+=wash*bridgeNight*mix(.53,1.,stayCoverage);
       `);
   };
 }
 
-export function buildPylons(api,{steel,concreteLight},night,fixtures) {
-  const {material,customMaterial,box,instance}=api;
+export function buildPylons(api,{steel},night,fixtures,violetWash,riverWash) {
+  const {material,instance}=api;
   const towerMaterial=finishTower(material('#d9ddda',{
     surface:'concrete',roughness:.86,normalScale:new THREE.Vector2(.38,.38),
-  }),night);
-  const paint=finishTower(customMaterial({color:'#386ea5',side:THREE.DoubleSide,roughness:.77}),night);
+  }),night,violetWash,riverWash);
   const darkSteel=material('#39434b',{roughness:.77,metalness:.24});
-  const fenderPlate=finishPierGuard(material('#626b69',{roughness:.92,surface:'concrete'}));
-  const wornSteel=finishPierGuard(material('#68554a',{roughness:.83,metalness:.18,surface:'concrete'}));
-  const platform=material('#777e7b',{surface:'concrete',roughness:.91});
+  const enclosure=finishPierGuard(material('#cbd0ca',{roughness:.88,surface:'concrete'}),night,violetWash,riverWash);
+  const rim=material('#aba99b',{roughness:.95,surface:'concrete'});
+  const wornSteel=finishPierSteel(material('#94664c',{roughness:.81,metalness:.23,surface:'concrete'}));
+  const platform=material('#818987',{roughness:.74,metalness:.36});
   const rubber=material('#323b3c',{roughness:.95});
-  const ferrule=material('#909c9f',{roughness:.63,metalness:.43});
-  const socket=material('#d5d8d6',{roughness:.77});
-  const bands=material('#414c51',{roughness:.69,metalness:.27});
-  const cables=[], sleeves=[], anchorShoes=[], collars=[], mouths=[], ferrules=[];
+  const cables=[], deckItems=[], towerItems=[], seats=[];
   const byTower=[];
 
-  centerPierGuard(api,{wall:fenderPlate,rim:concreteLight,oxidized:wornSteel,rubber,steel,
-    red:material('#a23831',{roughness:.79})});
+  centerPierGuard(api,{wall:enclosure,rim,oxidized:wornSteel,rubber,steel,
+    red:material('#ab3734',{roughness:.77}),yellow:material('#d6b442',{roughness:.79})});
   for(const tower of towerSpecs){
-    pylon(api,tower,towerMaterial,paint);
+    const sampleFace=towerFaceSampler(pylon(api,tower,towerMaterial));
     towerFixtures(api,tower,{steel,deck:platform,shadow:darkSteel,marker:api.emitting('#e95049',1.09)},fixtures);
     const stays=staysForTower(tower);
     byTower.push(stays.length);
-    for(const {head,foot,direction} of stays){
+    for(const stay of stays){
+      const {foot,direction}=stay;
+      const {head,normal}=sampleFace(stay);
       const start=new THREE.Vector3(...foot);
       const finish=new THREE.Vector3(...head);
       const delta=finish.clone().sub(start);
       const length=delta.length();
       const tangent=delta.normalize();
       const radius=.08+.03*THREE.MathUtils.clamp((length-47)/157,0,1);
-      const anchorDistance=distance=>start.clone().addScaledVector(tangent,distance).toArray();
       const color=bridgeLightColor(foot[0]);
       cables.push({...cylinderItem(head,foot,radius),color});
-      anchorShoes.push(cylinderItem(anchorDistance(-.42),anchorDistance(1.34),radius+.205));
-      sleeves.push(cylinderItem(anchorDistance(1.04),anchorDistance(5.24),radius+.064));
-      collars.push(cylinderItem(anchorDistance(.89),anchorDistance(1.17),radius+.218));
-      for(const distance of [1.51,3.39,5.14]){
-        ferrules.push(cylinderItem(anchorDistance(distance),anchorDistance(distance+.073),radius+.078));
-      }
-      mouths.push(cylinderItem(finish.clone().addScaledVector(tangent,-.28).toArray(),
-        finish.clone().addScaledVector(tangent,-.77).toArray(),radius+.105));
-      const road=deckHeightAt(foot[0],foot[2]);
-      const base=box(.88,.20,.54,foot[0],road+.28,foot[2],concreteLight);
-      base.rotation.z=-direction*.075;
+      deckItems.push(jointPose(foot,tangent,radius));
+      const outward=tangent.clone().negate();
+      towerItems.push(jointPose(head,outward,radius));
+      seats.push(towerSeatPose(head,outward,normal,radius));
+      const lampX=foot[0]+direction*1.13, lampZ=Math.sign(foot[2])*1.29;
+      const kerb=deckHeightAt(lampX,lampZ)+.365;
       fixtures.push({
-        position:[foot[0]+direction*.62,road+.475,foot[2]+Math.sign(foot[2])*.38],
-        base:road+.22,direction:[-direction*.68,.66,-Math.sign(foot[2])*.11],size:[.73,.32,.24],color,
+        position:[lampX,kerb+.18,lampZ],base:kerb,
+        direction:[0,.80,-Math.sign(lampZ)*.60],widthAxis:[1,0,0],size:[.61,.205,.21],color,
       });
     }
   }
 
   const cableMaterial=material('#b3bdbd',{roughness:.61});
-  lightStays(cableMaterial,night);
-  const tube=new THREE.CylinderGeometry(1,1,1,11);
-  const rope=instance(tube,cableMaterial,cables);
+  lightStays(cableMaterial,night,violetWash,riverWash);
+  const rope=instance(new THREE.CylinderGeometry(1,1,1,11),cableMaterial,cables);
   rope.name='中央索面 · 236根成对斜拉索';
-  instance(tube,ferrule,sleeves).name='桥面斜拉索钢护套';
-  instance(new THREE.CylinderGeometry(.76,1,1,14),socket,anchorShoes).name='白色锥形锚头';
-  instance(tube,socket,collars);
-  instance(tube,bands,ferrules);
-  instance(new THREE.CylinderGeometry(.71,1,1,12),darkSteel,mouths).name='塔面索口';
+  addStayJoints(rope.parent,deckItems,towerItems,seats,night,violetWash);
   return {cableCount:rope.count,byTower};
 }

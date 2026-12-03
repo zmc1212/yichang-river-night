@@ -36,6 +36,7 @@ def main():
     dimensions = (WIDTH * 2, ROW * ROWS * 2)
     facade = Image.new("RGB", dimensions)
     windows = Image.new("RGB", dimensions)
+    interiors = Image.new("RGB", dimensions)
     for family, (x0, x1, edges) in enumerate(SHEET):
         for row in range(ROWS):
             course = (row * 5 + row // 3 + family) % (len(edges) - 1)
@@ -60,15 +61,36 @@ def main():
                 tone = np.array([.97, .80, .62]) if row % 3 else np.array([.80, .90, .99])
                 emissive[top:low, a:b] = np.maximum(emissive[top:low, a:b], detail * tone)
             em = Image.fromarray(np.round(emissive * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.28))
+            # Linear coverage of warm, neutral and cool interiors. The exterior slabs,
+            # balcony returns and mullions keep their diffuse material at every distance.
+            lamps = np.zeros_like(pixels)
+            rooms = np.random.default_rng(9657 + family*53 + row*137)
+            for room in rooms.choice(4, size=(1, 2, 3, 2, 1, 3, 2, 2)[row], replace=False):
+                a, b = (round(value*WIDTH) for value in ROOMS[family][room])
+                top = int(rooms.integers(12,22)) if family != 2 else 15
+                bottom = int(rooms.integers(43,55)) if family != 3 else 44
+                pane = pixels[top:bottom,a:b].mean(axis=-1)
+                yy, xx = np.mgrid[0:bottom-top,0:b-a]
+                sill = np.minimum(1, np.minimum(yy+1,bottom-top-yy)/2.8)
+                jamb = np.minimum(1, np.minimum(xx+1,b-a-xx)/3.4)
+                frame = np.where(np.abs(xx-(b-a)*rooms.uniform(.40,.65))<1.7,.12,1)
+                # Weight panes on the unlit elevation. This leaves recognizable curtain
+                # and glazing detail while letting the aerial mip retain the lamp's area.
+                glass = np.clip((pane-.08)*1.2,.25,.90)
+                curtain = .62+.38*np.cos((xx/(b-a)*.7+rooms.uniform(0,1))*np.pi)**2
+                band = rooms.choice(3,p=(.45,.39,.16) if family != 2 else (.16,.53,.31))
+                lamps[top:bottom,a:b,band] = glass*curtain*frame*sill*jamb*rooms.uniform(.70,1)
+            lamp_tile = Image.fromarray(np.rint(lamps*255).astype(np.uint8))
             x = (family % 2) * WIDTH
             y = (family // 2 * ROWS + row) * ROW
-            for atlas, tile in ((facade, crop), (windows, em)):
+            for atlas, tile in ((facade, crop), (windows, em), (interiors, lamp_tile)):
                 atlas.paste(tile, (x, y + PADDING))
                 atlas.paste(tile.crop((0, 0, WIDTH, 1)).resize((WIDTH, PADDING)), (x, y))
                 atlas.paste(tile.crop((0, tile.height-1, WIDTH, tile.height)).resize((WIDTH, PADDING)), (x, y + ROW - PADDING))
     args.output.mkdir(parents=True, exist_ok=True)
     facade.save(args.output / "facade.webp", quality=90, method=6)
     windows.save(args.output / "windows.webp", quality=88, method=6)
+    interiors.resize((640,704),Image.Resampling.BOX).save(args.output / "window-interiors.png", optimize=True)
 
 
 if __name__ == "__main__":
